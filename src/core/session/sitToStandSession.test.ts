@@ -176,12 +176,14 @@ describe('sit-to-stand set on synthetic traces', () => {
   });
 
   it('pauses within unreliableAfterMs, discards the rise in progress and keeps completed reps (AC 16, 17)', () => {
-    const { log, summary } = run(trace([...STS_SETTLE, ...cycle(),
+    const { log, summary, snapshots } = run(trace([...STS_SETTLE, ...cycle(),
       { ms: 1500, from: 0, to: 0.7 }, { ms: 1500, noPose: true }, // covered mid-rise
       ...STS_RESUME, ...cycle()]));
     const lost = log.events.find((e) => e.type === 'tracking_lost')!;
     expect(lost.type === 'tracking_lost' && lost.t - lost.firstBadT).toBeGreaterThanOrEqual(config.tracking.unreliableAfterMs);
     expect(lost.type === 'tracking_lost' && lost.t - lost.firstBadT).toBeLessThanOrEqual(config.tracking.unreliableAfterMs + 40);
+    // A covered camera has no distance hint, only "can't see you well".
+    expect(snapshots.every((s) => s.lostText === null)).toBe(true);
     // Resume runs the short framing check and then both calibration holds again.
     expect(phases(log)).toEqual(['framing', 'calibration', 'countdown', 'active', 'trackingLost', 'framing', 'calibration', 'countdown', 'active', 'summary']);
     expect(summary.reps).toBe(2);
@@ -261,6 +263,10 @@ describe('sit-to-stand set on synthetic traces', () => {
       expect(f).toMatchObject({ trackingOk: false, cue: null, angles: { standProgress: null } });
     }
     expect(logInvariantProblems(log)).toEqual([]);
+    // The pause says what to fix until Resume is offered, even after the camera is covered.
+    const paused = snapshots.filter((s) => s.phase === 'trackingLost');
+    expect(paused.filter((s) => !s.readyToResume).every((s) => /same distance/.test(s.lostText ?? ''))).toBe(true);
+    expect(paused.filter((s) => s.readyToResume).every((s) => s.lostText === null)).toBe(true);
     // Without the guard, the approach would have counted as a second repetition.
     expect(run(t, withSts({ maxScaleChange: 1 })).summary.reps).toBe(2);
   });

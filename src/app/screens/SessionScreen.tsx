@@ -277,6 +277,11 @@ function Hud({
           <p role="alert" className={styles.lost}>
             {rule?.kind === 'status' ? rule.text : getRule('ST-TRACKING-LOST')!.text}
           </p>
+          {view?.lostText && (
+            <p role="status" aria-label="What to fix" className={styles.message}>
+              {view.lostText}
+            </p>
+          )}
           <div className={styles.actions}>
             <button type="button" className={styles.primary} disabled={!view?.readyToResume} onClick={() => runner.resume()}>
               Resume

@@ -16,6 +16,8 @@ export interface LiveView {
   calibrationStage: CalibrationStage | null;
   /** What to fix when tracking fails during calibration. */
   calibrationText: string | null;
+  /** While paused: what to fix, when the pause has a specific cause (the body-size guard). */
+  lostText: string | null;
   countdownRemainingS: number | null;
   /** Whole degrees of knee flexion; null while tracking is unreliable. */
   angle: number | null;
@@ -41,7 +43,7 @@ function sameDiscrete(a: LiveView, b: LiveView): boolean {
     a.shown === b.shown && a.readyToResume === b.readyToResume && (a.holdRemainingS === null) === (b.holdRemainingS === null) &&
     (a.angle === null) === (b.angle === null) && a.calibrationStage === b.calibrationStage &&
     a.calibrationText === b.calibrationText && a.lastRiseS === b.lastRiseS && a.lastLowerS === b.lastLowerS &&
-    a.finishing === b.finishing
+    a.finishing === b.finishing && a.lostText === b.lostText
   );
 }
 
