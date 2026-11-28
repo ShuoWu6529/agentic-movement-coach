@@ -198,12 +198,14 @@ function Hud({
       const prompt =
         exercise === 'sitToStand'
           ? standing
-            ? 'Stand up and hold still while we note your standing position.'
+            ? // The first hold may have been taken standing (the holds count in either order), and only
+              // trunk joints are tracked, so the app can't tell which position is still to come.
+              'Stand up and hold still while we note your standing position. If you were already standing, sit down and hold still instead.'
             : 'Sit upright with your feet on the floor while we note your seated position.'
           : `Rest your ${side} foot on the floor with the knee bent while we note your starting position.`;
       return (
         <div className={styles.hud}>
-          <h1 className={styles.heading}>{standing ? 'Now stand still for a moment' : 'Sit still for a moment'}</h1>
+          <h1 className={styles.heading}>{standing ? 'Now change position and hold still' : 'Sit still for a moment'}</h1>
           <p role="status" className={styles.message}>
             {view?.calibrationText ?? prompt}
           </p>

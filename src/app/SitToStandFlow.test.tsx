@@ -54,8 +54,10 @@ describe('sit-to-stand set in the app', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/sit upright/i);
     expectDisclaimer();
     feed([{ ms: 2200, p: 0 }]);
-    expect(screen.getByRole('heading', { name: /now stand still/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /now change position/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/stand up and hold still/i);
+    // The holds count in either order, so the prompt also covers a patient who was standing.
+    expect(screen.getByRole('status')).toHaveTextContent(/if you were already standing, sit down/i);
     feed([{ ms: 1500, from: 0, to: 1 }, { ms: 2600, p: 1 }]);
     expect(screen.getByRole('heading', { name: /get ready/i })).toBeInTheDocument();
     expect(screen.getByText(/sit down when you are ready/i)).toBeInTheDocument();
