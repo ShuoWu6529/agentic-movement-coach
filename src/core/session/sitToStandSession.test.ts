@@ -212,6 +212,24 @@ describe('sit-to-stand set on synthetic traces', () => {
     expect(result!.calibration.t).toBeLessThan(log.events.find((e) => e.type === 'tracking_lost')!.t);
   });
 
+  it('recalibrates at the chair when Resume is pressed while standing at the laptop', () => {
+    // The patient walks to the laptop (the guard pauses the set), presses Resume there and reads the
+    // prompt standing still, then goes back, sits and stands. The laptop hold must not become the
+    // standing height, or no later stand reaches standFrac.
+    const atLaptop: StsSegment[] = [{ ms: 1200, p: 1, scale: 1.5 }, { ms: 3500, p: 1, scale: 1.5 }, { ms: 1500, p: 1, scale: 1.5, scaleTo: 1 }];
+    const t = trace([...STS_SETTLE, ...cycle(), { ms: 1000, from: 0, to: 1 }, { ms: 900, p: 1, scaleTo: 1.5 },
+      ...atLaptop, { ms: 1500, from: 1, to: 0 }, ...STS_SETTLE.slice(0), ...cycle(), ...cycle()]);
+    const { log, summary } = run(t);
+    expect(phases(log)).toEqual(['framing', 'calibration', 'countdown', 'active', 'trackingLost', 'framing', 'calibration', 'countdown', 'active', 'summary']);
+    expect(summary.reps).toBe(3);
+    expect(attempts(log).map((a) => a.counted)).toEqual([true, true, true]);
+    expect(logInvariantProblems(log)).toEqual([]);
+    // Recalibrated at the chair, so a full stand reaches about 1 (a laptop hold as standing gave 0.63).
+    const lostT = log.events.find((e) => e.type === 'tracking_lost')!.t;
+    const after = log.frames.filter((f) => f.t > lostT).map((f) => f.angles.standProgress ?? -Infinity);
+    expect(Math.max(...after)).toBeGreaterThan(0.95);
+  });
+
   it('calibrates and counts when the patient stands still before sitting down for calibration', () => {
     const standFirst: StsSegment[] = [{ ms: 1200, p: 1 }, { ms: 2500, p: 1 }, { ms: 1500, from: 1, to: 0 }, { ms: 6000, p: 0 }];
     const { summary, result } = run(trace([...standFirst, ...cycle(), ...cycle()]));

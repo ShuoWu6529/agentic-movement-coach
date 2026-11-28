@@ -202,8 +202,11 @@ function shoulderWidthPx(lm: readonly number[], width: number, height: number): 
  * height, the higher one the standing height. The patient is asked to sit first and then stand, but
  * the holds may come in either order: a patient who stands still for a moment before sitting down
  * (after walking back from the laptop, say) is otherwise recorded as "seated" and could never stand
- * high enough above it. A second still pose too close to the first is ignored. Any restart begins
- * again from the first hold.
+ * high enough above it. A second still pose too close to the first is ignored. Both holds must also be
+ * taken at the same distance from the camera: a still hold whose shoulder width differs from the
+ * first's by more than `maxScaleChange` replaces the first hold instead of completing calibration, so
+ * a hold taken while standing at the laptop is dropped once the patient is back at the chair. Any
+ * restart begins again from the first hold.
  */
 export class SitToStandCalibration {
   private stageNow: CalibrationStage = 'seated';
@@ -214,7 +217,7 @@ export class SitToStandCalibration {
 
   constructor(
     private readonly cfg: TargetsConfig['calibration'],
-    private readonly minStandRise: number,
+    private readonly sts: Pick<TargetsConfig['exercises']['sitToStand'], 'minStandRise' | 'maxScaleChange'>,
   ) {
     this.first = new Calibration(cfg, TRUNK_JOINTS);
     this.second = new Calibration(cfg, TRUNK_JOINTS);
@@ -254,13 +257,22 @@ export class SitToStandCalibration {
       return { done: false, progress: 0, stage: 'standing' };
     }
     const a = this.firstHold!;
-    if (Math.abs(a.shoulderY! - y) < this.minStandRise * a.trunkPx!) {
+    // Order-independent: the larger width over the smaller, since either hold may be the nearer one.
+    const sizeChanged = Math.max(w, a.shoulderWidthPx!) / Math.min(w, a.shoulderWidthPx!) - 1 > this.sts.maxScaleChange;
+    if (!sizeChanged && Math.abs(a.shoulderY! - y) < this.sts.minStandRise * a.trunkPx!) {
       this.second.reset();
       return { done: false, progress: 0, stage: 'standing' };
     }
     const s = this.second.step(f, sample);
     if (!s.done) return { done: false, progress: s.progress, stage: 'standing' };
     const b = this.second.baseline!.baseline;
+    if (sizeChanged) {
+      // A different distance from the camera: the two holds can't share one progress scale. The most
+      // recent still pose becomes the first hold, and the other position is still to come.
+      this.firstHold = b;
+      this.second = new Calibration(this.cfg, TRUNK_JOINTS);
+      return { done: false, progress: 0, stage: 'standing' };
+    }
     // y grows downwards: the seated hold has the larger shoulder y.
     const [seated, standing] = b.shoulderY! > a.shoulderY! ? [b, a] : [a, b];
     this.result = {
@@ -298,7 +310,7 @@ export class SitToStandExercise implements Exercise {
   }
 
   private newCalibration(): SitToStandCalibration {
-    return new SitToStandCalibration(this.config.calibration, this.config.exercises.sitToStand.minStandRise);
+    return new SitToStandCalibration(this.config.calibration, this.config.exercises.sitToStand);
   }
 
   get targetReps(): number {

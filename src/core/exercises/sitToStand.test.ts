@@ -184,8 +184,27 @@ describe('sit-to-stand calibration', () => {
     expect(b.trunkPx).toBeCloseTo(120, 0);
   });
 
+  it('drops a hold taken at a different distance from the camera, then calibrates at the chair', () => {
+    // Standing still at the laptop (body 1.5× larger), then back at the chair: sit, then stand.
+    const { ex } = calibrate([
+      { ms: 2500, p: 1, scale: 1.5 }, { ms: 1500, p: 1, scale: 1.5, scaleTo: 1 },
+      // Holds of 3.5 s leave room for one restart when noise reaches maxMotion (as in STS_SETTLE).
+      { ms: 1500, from: 1, to: 0 }, { ms: 3500, p: 0 }, { ms: 1500, from: 0, to: 1 }, { ms: 3500, p: 1 },
+    ]);
+    const b = ex.calibration!.baseline;
+    expect(b.seatedShoulderY).toBeCloseTo(220, 0);
+    expect(b.standingShoulderY).toBeCloseTo(124, 0);
+    expect(b.standingShoulderWidthPx! / b.seatedShoulderWidthPx!).toBeCloseTo(1, 1);
+    // Without the size check (maxScaleChange 1), the laptop hold would have been taken as standing.
+    const cfg = structuredClone(config);
+    cfg.exercises.sitToStand.maxScaleChange = 1;
+    const loose = calibrate([{ ms: 2500, p: 1, scale: 1.5 }, { ms: 1500, p: 1, scale: 1.5, scaleTo: 1 },
+      { ms: 1500, from: 1, to: 0 }, { ms: 3500, p: 0 }], cfg).ex.calibration!.baseline;
+    expect(loose.standingShoulderY).toBeLessThan(80);
+  });
+
   it('starts again from the seated stage after a reset', () => {
-    const cal = new SitToStandCalibration(config.calibration, sts.minStandRise);
+    const cal = new SitToStandCalibration(config.calibration, sts);
     const ex = new SitToStandExercise(config, video);
     const frames = sitToStandTrace({ segments: [{ ms: 2500, p: 0 }] }).frames;
     for (const f of frames) cal.step(f, ex.measure(f));
