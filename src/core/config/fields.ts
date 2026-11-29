@@ -70,6 +70,14 @@ export function draftOf(fields: readonly ConfigField[], config: TargetsConfig): 
 }
 
 /**
+ * A number as a therapist writes it: optional sign, digits with an optional decimal point, and an
+ * optional exponent (so a value such as 1e-7 shown from a file can be applied unchanged). `Number()`
+ * alone would also take hex, binary and octal forms (`0x10` → 16), so the applied value would not be
+ * the one on screen.
+ */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+/**
  * Builds a config from the draft and validates it exactly as the JSON loader does. `base` gives only
  * the object shape: every leaf is overwritten from the draft. A blank or non-numeric number field is a
  * problem at that field; nothing is filled in for it (AC 15).
@@ -80,7 +88,7 @@ export function checkDraft(fields: readonly ConfigField[], base: TargetsConfig, 
   for (const f of fields) {
     const text = draft[f.key] ?? '';
     if (f.kind === 'number') {
-      const n = text.trim() === '' ? NaN : Number(text);
+      const n = DECIMAL.test(text.trim()) ? Number(text) : NaN;
       if (Number.isFinite(n)) {
         setAt(value, f.path, n);
       } else {
