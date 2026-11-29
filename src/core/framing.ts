@@ -2,7 +2,10 @@
 // continuously reliable frames at an effective frame rate of at least `tracking.minFps`. For a
 // side-view exercise (knee extension) the chosen side's leg joints must also be more visible than the
 // other side's, because the model can swap near and far legs; sit-to-stand (45° front-side) has no
-// side check. Brightness only chooses the message; it never passes the check.
+// side check. A measured frame brightness below `framing.minLuma` also blocks the check, even when the
+// gate passes: in the M0.5 dim-room take (brightness 17 / 255) every frame passed the gate with 3.8×
+// the good-light jitter (docs/spike-notes.md). Brightness never passes the check by itself, and a frame
+// whose brightness was not measured (trace replay) is judged by the gate alone.
 
 import type { TargetsConfig } from './config/schema';
 import { imagePoint, jointLabel, legJoints, otherSide, type PoseFrame } from './pose';
@@ -80,14 +83,20 @@ export class FramingCheck {
 
   private findIssue(frame: PoseFrame, gate: GateResult): FramingIssue | null {
     if (!gate.ok) return gateIssue(frame, gate, this.config);
+    if (isDim(frame, this.config)) return { kind: 'dim' };
     if (this.side && frame.lm && !chosenSideMoreVisible(frame.lm, this.side)) return { kind: 'side' };
     return null;
   }
 }
 
+/** True when the frame's brightness was measured and is below `framing.minLuma`. */
+export function isDim(frame: PoseFrame, config: TargetsConfig): boolean {
+  return frame.luma !== undefined && frame.luma < config.framing.minLuma;
+}
+
 /** What is wrong with a frame the gate refused, for the framing message (also used in calibration). */
 export function gateIssue(frame: PoseFrame, gate: GateResult, config: TargetsConfig): FramingIssue {
-  if (frame.luma !== undefined && frame.luma < config.framing.minLuma) return { kind: 'dim' };
+  if (isDim(frame, config)) return { kind: 'dim' };
   if (gate.reason === 'scale') return { kind: 'distance' };
   if (gate.reason === 'noPose' || gate.joint === null) return { kind: 'noPose' };
   return { kind: 'joint', joint: gate.joint, problem: gate.reason === 'outOfFrame' ? 'outOfFrame' : 'lowVisibility' };

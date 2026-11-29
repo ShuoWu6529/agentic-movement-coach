@@ -1,4 +1,4 @@
-// Framing check (AC 3, AC 19, PLANS.md §3). The side check is mandatory while M0.5 is deferred.
+// Framing check (AC 3, AC 19, PLANS.md §3): side check, dim-light block (M5) and frame-rate floor.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -82,8 +82,36 @@ describe('framing check', () => {
     const s = check(kneeTrace({ side: 'left', segments: [{ ms: 2000, noPose: true }] }), config, 10);
     expect(s.at(-1)!.issue).toEqual({ kind: 'dim' });
     expect(s.some((x) => x.passed)).toBe(false);
-    // Dim but confidently tracked: passes (brightness only picks the message).
-    expect(check(still(2000), config, 10).at(-1)!.passed).toBe(true);
+  });
+
+  it('refuses a dim room even when every frame is confidently tracked (AC 19, M0.5 S5)', () => {
+    // M0.5 S5: brightness 17 / 255, every frame passed the gate. Framing must still refuse to start.
+    const s = check(still(4000), config, 17);
+    expect(s.some((x) => x.passed)).toBe(false);
+    expect(s.every((x) => x.issue?.kind === 'dim')).toBe(true);
+    expect(framingMessage({ kind: 'dim' }, 'left')).toMatch(/dim/);
+    // The threshold is the config's: at minLuma it passes, just below it does not.
+    expect(check(still(2000), config, config.framing.minLuma).at(-1)!.passed).toBe(true);
+    expect(check(still(2000), config, config.framing.minLuma - 0.1).some((x) => x.passed)).toBe(false);
+    const brighter = structuredClone(config);
+    brighter.framing.minLuma = 60;
+    expect(check(still(2000), brighter, 50).some((x) => x.passed)).toBe(false);
+  });
+
+  it('passes only after stableMs of bright frames once the light comes on', () => {
+    const frames = still(4000).frames;
+    const f = new FramingCheck(config, 'left');
+    const out = frames.map((fr) => f.step({ ...fr, luma: fr.t < 1500 ? 17 : 105 }, gateFrame(fr.lm, joints, config.tracking)));
+    const firstPass = out.findIndex((x) => x.passed);
+    expect(firstPass).toBeGreaterThan(0);
+    expect(frames[firstPass]!.t).toBeGreaterThanOrEqual(1500 + config.framing.stableMs);
+    // Dimming again after passing fails at once.
+    expect(f.step({ ...frames.at(-1)!, t: frames.at(-1)!.t + 33, luma: 17 }, gateFrame(frames.at(-1)!.lm, joints, config.tracking)))
+      .toEqual({ passed: false, issue: { kind: 'dim' } });
+  });
+
+  it('judges a frame with no brightness measurement by the gate alone (trace replay)', () => {
+    expect(check(still(2000), config, undefined).at(-1)!.passed).toBe(true);
   });
 
   it('fails below the frame-rate floor', () => {

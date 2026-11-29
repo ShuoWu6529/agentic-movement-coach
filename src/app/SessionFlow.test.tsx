@@ -29,11 +29,11 @@ function deps(source: () => Promise<ManualSource | ReturnType<typeof openTrace>>
   return { openCamera: source as AppDeps['openCamera'], openTrace: (t) => openTrace(t, { speed: Infinity }) };
 }
 
-/** Frames continue from the last pushed `t`. */
+/** Frames continue from the last pushed `t`. `luma`, if given, is the measured brightness of each frame. */
 function feeder(src: ManualSource) {
   let lastT = 0;
-  return (segments: Segment[]) => {
-    const frames = kneeTrace({ side: 'left', segments, seed: Math.round(lastT) + 1 }).frames.map((f): PoseFrame => ({ ...f, t: f.t + lastT + 1 }));
+  return (segments: Segment[], luma?: number) => {
+    const frames = kneeTrace({ side: 'left', segments, seed: Math.round(lastT) + 1 }).frames.map((f): PoseFrame => ({ ...f, t: f.t + lastT + 1, luma }));
     act(() => src.pushAll(frames));
     lastT = frames.at(-1)!.t;
   };
@@ -114,6 +114,37 @@ describe('knee extension set in the app', () => {
     expect(within(screen.getByRole('list', { name: /to adjust/i })).getByText(/lost sight/i)).toBeInTheDocument();
     expect(src.stopped).toBe(true);
     expectDisclaimer();
+  });
+
+  it('keeps Start set disabled in a dim room even when tracking is confident, until the light improves (AC 19)', async () => {
+    serveConfig();
+    const user = userEvent.setup();
+    const src = manualSource();
+    render(<App deps={deps(async () => src)} />);
+    await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
+    await screen.findByRole('heading', { name: /check your position/i });
+    const feed = feeder(src);
+
+    feed([{ ms: 3000, flexion: 90 }], 17);
+    expect(screen.getByRole('status')).toHaveTextContent(/room looks dim/i);
+    expect(screen.getByRole('button', { name: /start set/i })).toBeDisabled();
+    expectDisclaimer();
+
+    feed([{ ms: 1200, flexion: 90 }], 105);
+    expect(screen.getByRole('button', { name: /start set/i })).toBeEnabled();
+  });
+
+  it('keeps Start set disabled on a device too slow for the model, and says so (R-F1)', async () => {
+    serveConfig();
+    const user = userEvent.setup();
+    const src = manualSource();
+    render(<App deps={deps(async () => src)} />);
+    await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
+    await screen.findByRole('heading', { name: /check your position/i });
+    const frames = kneeTrace({ side: 'left', segments: [{ ms: 4000, flexion: 90 }], fps: 8 }).frames.map((f) => ({ ...f, t: f.t + 1 }));
+    act(() => src.pushAll(frames));
+    expect(screen.getByRole('status')).toHaveTextContent(/running slowly on this device/i);
+    expect(screen.getByRole('button', { name: /start set/i })).toBeDisabled();
   });
 
   it('runs a whole replayed set to the summary and exports a valid log with the observer note (AC 6, 20)', async () => {

@@ -228,9 +228,9 @@ Gating has two layers.
   - the log row is written with `trackingOk: false` and no cue.
 - **Debounced phase change.** If frames stay unreliable for `tracking.unreliableAfterMs` (target 500 ms or less), the app shows the "can't see you well" state, where only `status` messages appear. After `tracking.recoverAfterMs` of reliable frames it shows "Ready to continue — press Resume", then a short framing check and countdown. Completed repetitions are kept.
 - **Scope.** The gate runs from the framing check through the end of the set. Losing tracking during calibration restarts calibration. Losing it during the countdown returns to the framing check.
-- **Framing pass** needs reliable frames continuously for `framing.stableMs` (about 1 s) and an effective frame rate of at least `tracking.minFps`. For side-view exercises, the chosen side's joints must also be the more visible ones, because the model can swap the near and far legs. Mean brightness only chooses the message ("lighting looks dim"); it never lets a set start by itself (AC 19).
+- **Framing pass** needs reliable frames continuously for `framing.stableMs` (about 1 s) and an effective frame rate of at least `tracking.minFps`. For side-view exercises, the chosen side's joints must also be the more visible ones, because the model can swap the near and far legs. Since M5, a measured mean brightness below `framing.minLuma` also blocks the pass, even when every frame passes the gate, and shows "the room looks dim" (AC 19). Brightness never lets a set start by itself. Frames with no brightness measurement (trace replay; traces carry none) are judged by the gate alone. The same check runs after Resume. Brightness is not checked during calibration or the set, where the gate alone applies.
 
-M0.5 measured this signal on 2026-11-27 (`docs/spike-notes.md`). The gate above, at `minVisibility` 0.5 and `boundsMargin` 0.02, passed on the laptop webcam. It caught every bad frame within 0 ms and flagged 0.32% of good frames. Visibility alone was not enough: an off-frame knee kept visibility 0.80, and only the bounds check caught it. Dim light did not trip the gate, so framing gets a brightness or jitter term in M5. The framing side check stays mandatory.
+M0.5 measured this signal on 2026-11-27 (`docs/spike-notes.md`). The gate above, at `minVisibility` 0.5 and `boundsMargin` 0.02, passed on the laptop webcam. It caught every bad frame within 0 ms and flagged 0.32% of good frames. Visibility alone was not enough: an off-frame knee kept visibility 0.80, and only the bounds check caught it. Dim light did not trip the gate, so in M5 framing refuses to pass below `framing.minLuma` (see above). The framing side check stays mandatory.
 
 ## 4. Project structure
 
@@ -240,7 +240,7 @@ src/
   core/       Pure logic: types, geometry, smoothing, reliability, framing, calibration,
               exercises/ (kneeExtension, sitToStand, shoulderRaise), rules/ (registry, cueGate),
               summary, config/ (schema, load, hash), log/ (schema, recorder, invariants, export), trace/
-  pose/       Browser adapters: PoseEngine, camera, frameSource, brightness, watchdog
+  pose/       Browser adapters: PoseEngine, camera (also measures brightness), frameSource, watchdog
 public/config/targets.json    Therapist config, fetched at runtime without caching
 public/models/, public/wasm/  Fetched by script, not committed
 scripts/                      fetch-models, extract (video to trace), replay (trace to session log, in Node)

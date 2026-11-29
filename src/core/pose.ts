@@ -12,7 +12,10 @@ export interface PoseFrame {
   lm: readonly number[] | null;
   /** 33 × (x, y, z) in metres, hip-centred; null when no pose. */
   world: readonly number[] | null;
-  /** Mean frame brightness (0–255), when the adapter measured it. Only chooses a framing message. */
+  /**
+   * Mean frame brightness (0–255), when the adapter measured it. Below `framing.minLuma` it blocks the
+   * framing check and chooses the "room looks dim" message; it never affects the per-frame gate.
+   */
   luma?: number;
 }
 
