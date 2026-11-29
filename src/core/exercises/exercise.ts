@@ -96,6 +96,13 @@ export interface Exercise {
    */
   input(m: Measures): number | null;
   step(t: number, value: number, m: Measures): ExerciseStep;
+  /**
+   * After the last repetition, while its advice cue waits to be shown, counting has stopped but a
+   * live condition (shoulder raise's lean) must still clear when the patient corrects it. Updates
+   * live conditions only: no counting, no attempts. Exercises whose conditions are fixed once an
+   * attempt ends (knee extension, sit-to-stand) do nothing.
+   */
+  refresh(t: number, value: number, m: Measures): void;
   /** Advice conditions that hold now, for the cue gate. */
   conditions(): CueCandidate[];
   /** Tracking loss or end of set: drops the attempt in progress, or closes it if it already counted. */

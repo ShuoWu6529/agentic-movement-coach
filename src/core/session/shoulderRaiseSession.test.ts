@@ -134,6 +134,22 @@ describe('shoulder raise set on synthetic traces', () => {
     expect(logInvariantProblems(log)).toEqual([]);
   });
 
+  it('gives no lean cue when a brief lean on the final raise ends before its dwell (review, PR #16)', () => {
+    // The lean (shorter than the 300 ms dwell) overlaps the frame that counts the last repetition.
+    // Counting stops there, but the lean condition must still clear when the patient straightens.
+    const t = trace([...SR_SETTLE, ...raise(95), { ms: 1000, from: 5, to: 78 }, { ms: 150, from: 78, to: 90, lean: 15 },
+      { ms: 3000, elevation: 95 }]);
+    const { log, summary } = run(t, withSr({ reps: 2 }));
+    expect(summary.reps).toBe(2);
+    expect(advice(log, 'SR-LEAN')).toEqual([]);
+    expect(attempts(log).at(-1)!.issues).toEqual(['trunk_lean']); // the lean still marks the attempt
+    // The set ends as soon as the condition clears, not after a frozen dwell.
+    const leanEnd = log.frames.filter((f) => (f.angles.trunkLean ?? 0) > config.exercises.shoulderRaise.leanToleranceDeg).at(-1)!.t;
+    const end = (log.events.find((e) => e.type === 'phase' && e.phase === 'summary') as { t: number }).t;
+    expect(end - leanEnd).toBeLessThan(100);
+    expect(logInvariantProblems(log)).toEqual([]);
+  });
+
   it('changes the count and the cues with the config, not the code (AC 14)', () => {
     const t = trace([...SR_SETTLE, ...raise(75), ...raise(95), ...raise(95, { lean: 7 })]);
     expect(run(t).summary.reps).toBe(2);

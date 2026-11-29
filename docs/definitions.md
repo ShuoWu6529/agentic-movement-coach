@@ -77,7 +77,7 @@ The config loader rejects values that would make these definitions impossible:
 - `startFlexionDeg` must be greater than `targetFlexionAtMostDeg` + `toleranceDeg`.
 - `sitFrac` must be less than `standFrac`.
 - `minStandRise` is between 0.05 and 2 trunk lengths; `maxScaleChange` between 0.05 and 1.
-- `resetElevationDeg` must be less than `targetElevationDeg` − `toleranceDeg`.
+- `resetElevationDeg` must be less than `targetElevationDeg` − `toleranceDeg`, and at least 1°: elevation is unsigned, so with a 0° threshold no attempt could ever start (found in review, M3).
 - `cues.dwellMs` must have an entry for every `advice` rule.
 
 ## Tracking reliability
@@ -96,7 +96,7 @@ Every cue passes through one cue gate (PLANS.md §2). A condition must hold for 
 | `KE-HOLD-BREAK` | advice | From the frame a running hold breaks, until the knee re-enters the band, the hold completes, or the next attempt starts | The attempt whose hold broke |
 | `KE-HOLD-DONE` | positive | The frame a hold completes and the repetition is counted (an event, no dwell) | The counted attempt |
 
-A cue that would commit on the frame that completes the last repetition is not shown or logged, because the summary replaces the set screen on that frame. So the final `KE-HOLD-DONE` of a completed set has no cue event. The exception is advice about the final attempt (M2): if an advice condition holds on that frame, counting stops and the set screen stays up until that cue has been shown for `cues.displayMs`, or until it can no longer be shown (blocked by `cues.cooldownMs`). An unreliable frame ends the set at once. No knee rule holds on that frame, so knee behaviour is unchanged; for sit-to-stand it lets the last repetition's lower-tempo cue appear (AC 11).
+A cue that would commit on the frame that completes the last repetition is not shown or logged, because the summary replaces the set screen on that frame. So the final `KE-HOLD-DONE` of a completed set has no cue event. The exception is advice about the final attempt (M2): if an advice condition holds on that frame, counting stops and the set screen stays up until that cue has been shown for `cues.displayMs`, or until it can no longer be shown (blocked by `cues.cooldownMs`). A live condition (shoulder raise's `SR-LEAN`) is still re-checked during that window, without counting, so a lean that ends before its dwell gives no cue there either (found in review, M3). An unreliable frame ends the set at once. No knee rule holds on that frame, so knee behaviour is unchanged; for sit-to-stand it lets the last repetition's lower-tempo cue appear (AC 11).
 
 `KE-RANGE-LOW` is tied to the end of the attempt on purpose: it never fires during an attempt that later reaches the target, so per-attempt scoring (O-8) is not penalized for a patient who is still moving. Its feedback delay therefore includes the configured dwell.
 

@@ -270,6 +270,7 @@ export class KneeExtensionExercise implements Exercise {
       events: r.repCounted ? [{ ruleId: 'KE-HOLD-DONE', attemptIndex: r.countedAttempt }] : [],
     };
   }
+  refresh(): void {}
   conditions(): CueCandidate[] {
     return this.engine.conditions();
   }

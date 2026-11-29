@@ -93,12 +93,7 @@ export class ShoulderRaiseEngine {
 
     const a = this.attempt!;
     a.peak = Math.max(a.peak, elevation);
-    if (lean > this.cfg.leanToleranceDeg) {
-      a.leaned = true;
-      this.leanCue ??= { ruleId: 'SR-LEAN', attemptIndex: a.index };
-    } else {
-      this.leanCue = null;
-    }
+    this.trackLean(lean);
     if (!a.counted && elevation >= this.target) {
       a.counted = true;
       this.repCount++;
@@ -114,6 +109,24 @@ export class ShoulderRaiseEngine {
       this.st = 'rest';
     }
     return result;
+  }
+
+  /**
+   * Lean only, without counting: used after the last repetition while its cue waits, so a lean that
+   * ends before its dwell gives no cue (docs/definitions.md). The attempt's lean issue still counts it.
+   */
+  refreshLean(lean: number): void {
+    if (this.attempt) this.trackLean(lean);
+  }
+
+  private trackLean(lean: number): void {
+    const a = this.attempt!;
+    if (lean > this.cfg.leanToleranceDeg) {
+      a.leaned = true;
+      this.leanCue ??= { ruleId: 'SR-LEAN', attemptIndex: a.index };
+    } else {
+      this.leanCue = null;
+    }
   }
 
   private close(t: number): AttemptRecord {
@@ -237,6 +250,9 @@ export class ShoulderRaiseExercise implements Exercise {
     const r = this.engine.step(t, elevation, m.trunkLean!);
     this.best = this.best === null ? elevation : Math.max(this.best, elevation);
     return r;
+  }
+  refresh(_t: number, _elevation: number, m: Measures): void {
+    this.engine.refreshLean(m.trunkLean!);
   }
   conditions(): CueCandidate[] {
     return this.engine.conditions();

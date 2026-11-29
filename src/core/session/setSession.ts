@@ -13,7 +13,8 @@
 // - The frame that completes the last repetition ends the set, unless an advice condition about the
 //   final attempt holds on it (a sit-to-stand lowered too fast, say). Then counting stops and the set
 //   screen stays up until that cue has been shown for `cues.displayMs` (or can no longer be shown),
-//   and an unreliable frame ends it at once (docs/definitions.md).
+//   and an unreliable frame ends it at once (docs/definitions.md). A live condition (shoulder raise's
+//   lean) is still re-checked in that window, so one that clears before its dwell is not shown.
 
 import type { Baseline } from '../calibration';
 import type { TargetsConfig } from '../config/schema';
@@ -212,7 +213,11 @@ export class SetSession {
         }
         break;
       case 'active':
-        if (this.finalCues) break; // counting has stopped after the last repetition
+        if (this.finalCues) {
+          // Counting has stopped after the last repetition, but a live condition may still clear.
+          if (value !== null) ex.refresh(t, value, m);
+          break;
+        }
         if (value === null) {
           if (this.badSince === null) {
             this.badSince = t;
@@ -259,7 +264,9 @@ export class SetSession {
     if (this.phaseNow === 'active') {
       if (this.finalCues) {
         open = usable;
-        conditions = usable ? this.finalCues : [];
+        // Only the final attempt's conditions, and only while they still hold.
+        const now = new Set(ex.conditions().map((c) => `${c.ruleId}#${c.attemptIndex}`));
+        conditions = usable ? this.finalCues.filter((c) => now.has(`${c.ruleId}#${c.attemptIndex}`)) : [];
         finishNow = !usable;
       } else if (ex.reps >= ex.targetReps) {
         // The frame that completes the last repetition. Positive feedback is not shown on it, because
