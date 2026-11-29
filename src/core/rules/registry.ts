@@ -1,7 +1,8 @@
 // Draft rule registry (R-F4, PLANS.md §5). Rule IDs and categories are the vocabulary of the therapist's
 // labels and of feedback scoring, so they settle before M7 (PLANS.md §10). Texts are drafts: neutral and
 // encouraging (R-S3), and they never diagnose or touch the therapist's targets (R-S2).
-// A therapist read-through of every text is still to come (PLANS.md §9).
+// `test/patientText.test.ts` checks these and all other patient-facing text for banned wording (M5);
+// a therapist read-through of every text is still to come (PLANS.md §9, O-4).
 
 import type { ExerciseId } from '../types';
 
