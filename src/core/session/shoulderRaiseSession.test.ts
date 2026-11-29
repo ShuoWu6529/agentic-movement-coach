@@ -49,6 +49,7 @@ type Log = ReturnType<typeof run>['log'];
 const cueEvents = (log: Log) => log.events.filter((e): e is Extract<typeof e, { type: 'cue' }> => e.type === 'cue');
 const attempts = (log: Log) => log.events.filter((e): e is Extract<typeof e, { type: 'attempt' }> => e.type === 'attempt');
 const phases = (log: Log) => log.events.filter((e) => e.type === 'phase').map((e) => (e as { phase: string }).phase);
+const summaryT = (log: Log) => (log.events.find((e) => e.type === 'phase' && e.phase === 'summary') as { t: number }).t;
 const advice = (log: Log, ruleId: string) => cueEvents(log).filter((c) => c.ruleId === ruleId).map((c) => c.attemptIndex);
 
 describe('shoulder raise set on synthetic traces', () => {
@@ -126,11 +127,15 @@ describe('shoulder raise set on synthetic traces', () => {
   });
 
   it('shows the final raise’s lean cue before the summary', () => {
-    const { log, summary, snapshots } = run(trace([...SR_SETTLE, ...raise(95), { ms: 1200, from: 5, to: 95, lean: 15 }, { ms: 3000, elevation: 95, lean: 15 }]),
-      withSr({ reps: 2 }));
+    const { log, summary, snapshots } = run(trace([...SR_SETTLE, ...raise(95), { ms: 1200, from: 5, to: 95, lean: 15 }, { ms: 3000, elevation: 95, lean: 15 },
+      { ms: 1200, from: 95, to: 5 }, { ms: 3000, elevation: 5 }]), withSr({ reps: 2 }));
     expect(summary.reps).toBe(2);
     expect(advice(log, 'SR-LEAN')).toEqual([1]);
     expect(snapshots.some((s) => s.finishing)).toBe(true);
+    // The set ends once the arm is down (the cue has long been shown), not when the trace runs out.
+    const lowered = log.frames.find((f) => f.t > cueEvents(log)[1]!.confirmT && f.angles.shoulderElevation! < config.exercises.shoulderRaise.resetElevationDeg)!;
+    expect(summaryT(log)).toBe(lowered.t);
+    expect(attempts(log).at(-1)).toMatchObject({ index: 1, counted: true, issues: ['trunk_lean'], t: lowered.t });
     expect(logInvariantProblems(log)).toEqual([]);
   });
 
@@ -138,16 +143,81 @@ describe('shoulder raise set on synthetic traces', () => {
     // The lean (shorter than the 300 ms dwell) overlaps the frame that counts the last repetition.
     // Counting stops there, but the lean condition must still clear when the patient straightens.
     const t = trace([...SR_SETTLE, ...raise(95), { ms: 1000, from: 5, to: 78 }, { ms: 150, from: 78, to: 90, lean: 15 },
-      { ms: 3000, elevation: 95 }]);
+      { ms: 3000, elevation: 95 }, { ms: 1200, from: 95, to: 5 }, { ms: 3000, elevation: 5 }]);
     const { log, summary } = run(t, withSr({ reps: 2 }));
     expect(summary.reps).toBe(2);
     expect(advice(log, 'SR-LEAN')).toEqual([]);
     expect(attempts(log).at(-1)!.issues).toEqual(['trunk_lean']); // the lean still marks the attempt
-    // The set ends as soon as the condition clears, not after a frozen dwell.
-    const leanEnd = log.frames.filter((f) => (f.angles.trunkLean ?? 0) > config.exercises.shoulderRaise.leanToleranceDeg).at(-1)!.t;
-    const end = (log.events.find((e) => e.type === 'phase' && e.phase === 'summary') as { t: number }).t;
-    expect(end - leanEnd).toBeLessThan(100);
+    // With no cue left to show, the set ends on the frame the arm comes back below the reset threshold.
+    const lowered = log.frames.find((f) => f.t > 7000 + 4000 && f.angles.shoulderElevation! < config.exercises.shoulderRaise.resetElevationDeg)!;
+    expect(summaryT(log)).toBe(lowered.t);
     expect(logInvariantProblems(log)).toEqual([]);
+  });
+
+  it('follows the final raise to its end, so its peak is the highest elevation reached (review, M3)', () => {
+    // The last repetition counts at 80° on the way up; the arm goes on to 120° and the set stays open,
+    // without counting, until it comes back below the reset threshold.
+    const { log, summary, snapshots } = run(trace([...SR_SETTLE, ...raise(95), ...raise(120, { holdMs: 1500 }), { ms: 3000, elevation: 5 }]),
+      withSr({ reps: 2 }));
+    expect(summary.reps).toBe(2);
+    const last = attempts(log).at(-1)!;
+    expect(last).toMatchObject({ index: 1, counted: true, issues: [] });
+    expect(Math.abs(last.peak - 120)).toBeLessThan(2);
+    expect(Math.abs(summary.peaksDeg.at(-1)! - 120)).toBeLessThan(2);
+    expect(Math.abs(summary.bestElevation! - 120)).toBeLessThan(2);
+    // From the count to the end: counter held at 2, elevation still shown, "Set complete" up, no new attempt.
+    const countT = log.frames.find((f) => f.rep === 2)!.t;
+    const end = summaryT(log);
+    const window = snapshots.filter((s) => s.t >= countT && s.t < end);
+    expect(window.length).toBeGreaterThan(60);
+    expect(window.every((s) => s.reps === 2 && s.finishing && s.angle !== null)).toBe(true);
+    expect(Math.max(...window.map((s) => s.angle!))).toBeGreaterThan(115);
+    // The set ends on the first frame below the reset threshold, which is when the attempt ends.
+    const lowered = log.frames.find((f) => f.t > countT && f.angles.shoulderElevation! < config.exercises.shoulderRaise.resetElevationDeg)!;
+    expect(end).toBe(lowered.t);
+    expect(last.t).toBe(lowered.t);
+    expect(log.frames.at(-1)).toMatchObject({ t: end, cue: null, rep: 2 });
+    expect(attempts(log)).toHaveLength(2);
+    expect(logInvariantProblems(log)).toEqual([]);
+  });
+
+  it('cues a lean that starts after the final count, while the final raise is still up', () => {
+    const { log, summary } = run(trace([...SR_SETTLE, ...raise(95), { ms: 1200, from: 5, to: 95 }, { ms: 1500, elevation: 95, lean: 15 },
+      { ms: 1200, from: 95, to: 5 }, { ms: 4000, elevation: 5 }]), withSr({ reps: 2 }));
+    expect(summary.reps).toBe(2);
+    expect(advice(log, 'SR-LEAN')).toEqual([1]);
+    const cue = cueEvents(log).find((c) => c.ruleId === 'SR-LEAN')!;
+    expect(log.frames.find((f) => f.t === cue.confirmT)).toMatchObject({ trackingOk: true, rep: 2, cue: 'SR-LEAN' });
+    expect(attempts(log).at(-1)!.issues).toEqual(['trunk_lean']);
+    // The arm comes down while the cue is still on screen: the set ends when it has been shown for displayMs.
+    expect(summaryT(log) - cue.confirmT).toBeGreaterThanOrEqual(config.cues.displayMs);
+    expect(summaryT(log) - cue.confirmT).toBeLessThan(config.cues.displayMs + 100);
+    expect(logInvariantProblems(log)).toEqual([]);
+  });
+
+  it('ends the set at once on an unreliable frame after the final count, keeping that repetition', () => {
+    const { log, summary, snapshots } = run(trace([...SR_SETTLE, ...raise(95), { ms: 1200, from: 5, to: 110 }, { ms: 500, elevation: 110 },
+      { ms: 600, noPose: true }, { ms: 3000, elevation: 110 }]), withSr({ reps: 2 }));
+    expect(summary.reps).toBe(2);
+    const firstBad = log.frames.find((f) => !f.trackingOk && f.rep === 2)!;
+    expect(summaryT(log)).toBe(firstBad.t);
+    expect(log.events.some((e) => e.type === 'tracking_lost')).toBe(false);
+    const last = attempts(log).at(-1)!;
+    expect(last).toMatchObject({ index: 1, counted: true, t: firstBad.t });
+    expect(Math.abs(last.peak - 110)).toBeLessThan(2); // the peak reached before tracking was lost
+    expect(snapshots.at(-1)).toMatchObject({ phase: 'summary', shown: null });
+    expect(logInvariantProblems(log)).toEqual([]);
+  });
+
+  it('ends the set when the patient presses End set with the final raise still up', () => {
+    const { session, snapshots } = replayTrace(trace([...SR_SETTLE, ...raise(95), { ms: 1200, from: 5, to: 100 }, { ms: 2000, elevation: 100 }]),
+      { config: withSr({ reps: 2 }), exercise: 'shoulderRaise', side: 'left', endAtTraceEnd: false });
+    expect(session.phase).toBe('active');
+    expect(snapshots.at(-1)!.finishing).toBe(true);
+    expect(session.endSet()).toBe(true);
+    const summary = session.result()!.summary as ShoulderRaiseSummary;
+    expect(summary.reps).toBe(2);
+    expect(Math.abs(summary.peaksDeg.at(-1)! - 100)).toBeLessThan(2);
   });
 
   it('changes the count and the cues with the config, not the code (AC 14)', () => {

@@ -15,6 +15,10 @@
 // The engine only sees reliable frames. On tracking loss the caller calls `discard`, which drops the
 // attempt in progress unless its repetition was already counted (completed repetitions are kept), and
 // a new attempt can start only once the arm is back below the reset threshold.
+//
+// The last repetition counts while the arm is still rising, so the set stays open after it (no
+// counting) until the arm comes back below the reset threshold: `follow` records the final attempt's
+// true peak and any lean during it, instead of cutting it off at the counting frame (found in review, M3).
 
 import { Calibration, type Baseline } from '../calibration';
 import type { TargetsConfig } from '../config/schema';
@@ -111,12 +115,24 @@ export class ShoulderRaiseEngine {
     return result;
   }
 
+  /** True while an attempt is in progress (the arm has not yet come back below the reset threshold). */
+  get attemptOpen(): boolean {
+    return this.attempt !== null;
+  }
+
   /**
-   * Lean only, without counting: used after the last repetition while its cue waits, so a lean that
-   * ends before its dwell gives no cue (docs/definitions.md). The attempt's lean issue still counts it.
+   * After the last repetition, counting has stopped but the final attempt is followed to its end
+   * (docs/definitions.md): its peak and lean are updated, and it is closed and returned on the frame
+   * the arm comes back below the reset threshold. Never counts and never starts a new attempt.
    */
-  refreshLean(lean: number): void {
-    if (this.attempt) this.trackLean(lean);
+  follow(t: number, elevation: number, lean: number): AttemptRecord | null {
+    const a = this.attempt;
+    if (!a) return null;
+    a.peak = Math.max(a.peak, elevation);
+    this.trackLean(lean);
+    if (elevation >= this.cfg.resetElevationDeg) return null;
+    this.st = 'rest';
+    return this.close(t);
   }
 
   private trackLean(lean: number): void {
@@ -251,8 +267,13 @@ export class ShoulderRaiseExercise implements Exercise {
     this.best = this.best === null ? elevation : Math.max(this.best, elevation);
     return r;
   }
-  refresh(_t: number, _elevation: number, m: Measures): void {
-    this.engine.refreshLean(m.trunkLean!);
+  finalAttemptOpen(): boolean {
+    return this.engine.attemptOpen;
+  }
+  follow(t: number, elevation: number, m: Measures): AttemptRecord | null {
+    // The best elevation includes the rest of the final raise, but not a raise after it ended.
+    if (this.engine.attemptOpen) this.best = this.best === null ? elevation : Math.max(this.best, elevation);
+    return this.engine.follow(t, elevation, m.trunkLean!);
   }
   conditions(): CueCandidate[] {
     return this.engine.conditions();
