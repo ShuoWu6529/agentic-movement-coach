@@ -140,6 +140,7 @@ export class SetRunner {
       calibrationProgress: same ? s.calibrationProgress : 0,
       calibrationStage: same ? s.calibrationStage : null,
       calibrationText: same ? s.calibrationText : null,
+      lostText: same ? s.lostText : null,
       countdownRemainingS: same ? s.countdownRemainingS : null,
       angle: same && s.angle !== null ? Math.round(s.angle) : null,
       reps: s.reps,

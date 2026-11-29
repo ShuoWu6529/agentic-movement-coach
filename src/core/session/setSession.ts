@@ -22,7 +22,7 @@ import { createExercise } from '../exercises';
 import { FramingCheck, framingMessage, gateIssue, type FramingStatus } from '../framing';
 import type { FrameRow, LogEvent } from '../log/schema';
 import type { PoseFrame } from '../pose';
-import { gateFrame, type GateResult } from '../reliability';
+import { gateFrame, type GateReason, type GateResult } from '../reliability';
 import { CueGate, type CueCandidate, type CueCommit } from '../rules/cueGate';
 import type { RuleId } from '../rules/registry';
 import { EmaSmoother } from '../smoothing';
@@ -55,6 +55,11 @@ export interface SetSnapshot {
   calibrationStage: CalibrationStage | null;
   /** What to fix when tracking fails during calibration. */
   calibrationText: string | null;
+  /**
+   * While paused and not yet ready to resume: what to fix, when the pause has a cause the patient can
+   * act on beyond "can't see you well" (the body-size guard: go back to the same distance).
+   */
+  lostText: string | null;
   countdownRemainingS: number | null;
   /** Primary knee flexion this frame; null when tracking is unreliable or for other exercises. */
   angle: number | null;
@@ -99,6 +104,9 @@ export class SetSession {
   private lastFraming: FramingStatus | null = null;
   private countdownStart = 0;
   private badSince: number | null = null;
+  /** Gate reason of the first bad frame in the current run, and of the run that paused the set. */
+  private badReason: GateReason | null = null;
+  private lostReason: GateReason | null = null;
   private goodSince: number | null = null;
   private ready = false;
   private trackingLosses = 0;
@@ -206,18 +214,23 @@ export class SetSession {
       case 'active':
         if (this.finalCues) break; // counting has stopped after the last repetition
         if (value === null) {
-          this.badSince ??= t;
+          if (this.badSince === null) {
+            this.badSince = t;
+            this.badReason = gate.reason;
+          }
           const kept = ex.discard(t);
           if (kept) this.recordAttempt(kept);
           if (t - this.badSince >= this.cfg.tracking.unreliableAfterMs) {
             this.events.push({ type: 'tracking_lost', t, firstBadT: this.badSince });
             this.trackingLosses++;
+            this.lostReason = this.badReason;
             this.goodSince = null;
             this.ready = false;
             this.setPhase('trackingLost', t);
           }
         } else {
           this.badSince = null;
+          this.badReason = null;
           const r = ex.step(t, value);
           attemptStarted = r.startedAttempt;
           if (r.ended) this.recordAttempt(r.ended);
@@ -313,6 +326,8 @@ export class SetSession {
       calibrationProgress,
       calibrationStage: this.phaseNow === 'calibration' ? ex.calibrationStage() : null,
       calibrationText,
+      lostText:
+        lost && !this.ready && this.lostReason === 'scale' ? framingMessage({ kind: 'distance' }, ex.framingSide) : null,
       countdownRemainingS:
         this.phaseNow === 'countdown'
           ? Math.max(0, Math.ceil((this.cfg.countdownSeconds * 1000 - (t - this.countdownStart)) / 1000))

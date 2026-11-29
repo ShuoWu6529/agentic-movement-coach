@@ -176,12 +176,14 @@ describe('sit-to-stand set on synthetic traces', () => {
   });
 
   it('pauses within unreliableAfterMs, discards the rise in progress and keeps completed reps (AC 16, 17)', () => {
-    const { log, summary } = run(trace([...STS_SETTLE, ...cycle(),
+    const { log, summary, snapshots } = run(trace([...STS_SETTLE, ...cycle(),
       { ms: 1500, from: 0, to: 0.7 }, { ms: 1500, noPose: true }, // covered mid-rise
       ...STS_RESUME, ...cycle()]));
     const lost = log.events.find((e) => e.type === 'tracking_lost')!;
     expect(lost.type === 'tracking_lost' && lost.t - lost.firstBadT).toBeGreaterThanOrEqual(config.tracking.unreliableAfterMs);
     expect(lost.type === 'tracking_lost' && lost.t - lost.firstBadT).toBeLessThanOrEqual(config.tracking.unreliableAfterMs + 40);
+    // A covered camera has no distance hint, only "can't see you well".
+    expect(snapshots.every((s) => s.lostText === null)).toBe(true);
     // Resume runs the short framing check and then both calibration holds again.
     expect(phases(log)).toEqual(['framing', 'calibration', 'countdown', 'active', 'trackingLost', 'framing', 'calibration', 'countdown', 'active', 'summary']);
     expect(summary.reps).toBe(2);
@@ -210,6 +212,24 @@ describe('sit-to-stand set on synthetic traces', () => {
     expect(attempts(log).map((a) => a.counted)).toEqual([true, true, true]);
     // The log keeps the calibration the set started with.
     expect(result!.calibration.t).toBeLessThan(log.events.find((e) => e.type === 'tracking_lost')!.t);
+  });
+
+  it('recalibrates at the chair when Resume is pressed while standing at the laptop', () => {
+    // The patient walks to the laptop (the guard pauses the set), presses Resume there and reads the
+    // prompt standing still, then goes back, sits and stands. The laptop hold must not become the
+    // standing height, or no later stand reaches standFrac.
+    const atLaptop: StsSegment[] = [{ ms: 1200, p: 1, scale: 1.5 }, { ms: 3500, p: 1, scale: 1.5 }, { ms: 1500, p: 1, scale: 1.5, scaleTo: 1 }];
+    const t = trace([...STS_SETTLE, ...cycle(), { ms: 1000, from: 0, to: 1 }, { ms: 900, p: 1, scaleTo: 1.5 },
+      ...atLaptop, { ms: 1500, from: 1, to: 0 }, ...STS_SETTLE.slice(0), ...cycle(), ...cycle()]);
+    const { log, summary } = run(t);
+    expect(phases(log)).toEqual(['framing', 'calibration', 'countdown', 'active', 'trackingLost', 'framing', 'calibration', 'countdown', 'active', 'summary']);
+    expect(summary.reps).toBe(3);
+    expect(attempts(log).map((a) => a.counted)).toEqual([true, true, true]);
+    expect(logInvariantProblems(log)).toEqual([]);
+    // Recalibrated at the chair, so a full stand reaches about 1 (a laptop hold as standing gave 0.63).
+    const lostT = log.events.find((e) => e.type === 'tracking_lost')!.t;
+    const after = log.frames.filter((f) => f.t > lostT).map((f) => f.angles.standProgress ?? -Infinity);
+    expect(Math.max(...after)).toBeGreaterThan(0.95);
   });
 
   it('calibrates and counts when the patient stands still before sitting down for calibration', () => {
@@ -243,6 +263,10 @@ describe('sit-to-stand set on synthetic traces', () => {
       expect(f).toMatchObject({ trackingOk: false, cue: null, angles: { standProgress: null } });
     }
     expect(logInvariantProblems(log)).toEqual([]);
+    // The pause says what to fix until Resume is offered, even after the camera is covered.
+    const paused = snapshots.filter((s) => s.phase === 'trackingLost');
+    expect(paused.filter((s) => !s.readyToResume).every((s) => /same distance/.test(s.lostText ?? ''))).toBe(true);
+    expect(paused.filter((s) => s.readyToResume).every((s) => s.lostText === null)).toBe(true);
     // Without the guard, the approach would have counted as a second repetition.
     expect(run(t, withSts({ maxScaleChange: 1 })).summary.reps).toBe(2);
   });

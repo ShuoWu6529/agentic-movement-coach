@@ -54,8 +54,10 @@ describe('sit-to-stand set in the app', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/sit upright/i);
     expectDisclaimer();
     feed([{ ms: 2200, p: 0 }]);
-    expect(screen.getByRole('heading', { name: /now stand still/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /now change position/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/stand up and hold still/i);
+    // The holds count in either order, so the prompt also covers a patient who was standing.
+    expect(screen.getByRole('status')).toHaveTextContent(/if you were already standing, sit down/i);
     feed([{ ms: 1500, from: 0, to: 1 }, { ms: 2600, p: 1 }]);
     expect(screen.getByRole('heading', { name: /get ready/i })).toBeInTheDocument();
     expect(screen.getByText(/sit down when you are ready/i)).toBeInTheDocument();
@@ -95,6 +97,33 @@ describe('sit-to-stand set in the app', () => {
     expect(screen.getByRole('heading', { name: /set summary/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Repetitions completed')).toHaveTextContent(`1 / ${config.exercises.sitToStand.reps}`);
     expectDisclaimer();
+  });
+
+  it('says to go back to the same distance when walking toward the camera pauses the set', async () => {
+    serveConfig();
+    const user = userEvent.setup();
+    const src = manualSource();
+    render(<App deps={deps(async () => src)} />);
+    await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
+    const feed = feeder(src);
+    feed([{ ms: 1200, p: 0 }]);
+    await user.click(screen.getByRole('button', { name: /start set/i }));
+    feed([{ ms: 2200, p: 0 }, { ms: 1500, from: 0, to: 1 }, { ms: 2600, p: 1 }, { ms: 1500, from: 1, to: 0 }, { ms: 1600, p: 0 }]);
+    expect(screen.getByLabelText('Repetitions')).toHaveTextContent('0');
+
+    // Stand up, then walk to the laptop: the body grows in the picture and the shoulders drop.
+    feed([{ ms: 1000, from: 0, to: 1 }, { ms: 400, p: 1 }, { ms: 900, p: 1, scaleTo: 1.8 },
+      { ms: 70, from: 1, to: -0.5, scale: 1.8 }, { ms: 400, p: -0.5, scale: 1.8 }]);
+    expect(screen.getByRole('alert')).toHaveTextContent(/can't see you well/i);
+    expect(screen.getByLabelText('What to fix')).toHaveTextContent(/same distance from the camera/i);
+    expect(screen.getByLabelText('Repetitions')).toHaveTextContent('0');
+    expect(screen.queryByLabelText('Feedback')).not.toBeInTheDocument(); // no movement cue while paused
+    expectDisclaimer();
+
+    // Once Resume is offered, the hint gives way to it.
+    feed([{ ms: 1100, p: 0 }]);
+    expect(screen.getByRole('button', { name: /resume/i })).toBeEnabled();
+    expect(screen.queryByLabelText('What to fix')).not.toBeInTheDocument();
   });
 
   it('shows tempo in the summary and exports a valid log without a side (AC 6, 11, 20)', async () => {
