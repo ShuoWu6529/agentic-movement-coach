@@ -3,7 +3,7 @@ import { checkDraft, configFields, configJson, draftOf, type ConfigDraft, type C
 import { parseConfigText, type ConfigIssue } from '../../core/config/load';
 import type { TargetsConfig } from '../../core/config/schema';
 import { downloadText } from '../download';
-import { labelOf, rangeText, rowKeyOf, SECTIONS, sectionOf, type Section } from '../settings/labels';
+import { labelOf, rangeText, rowKeyOf, SECTIONS, sectionOf, withLabels, type Section } from '../settings/labels';
 import styles from './Settings.module.css';
 
 interface Props {
@@ -36,7 +36,8 @@ export function Settings({ config, fileConfig, onApply, onCancel }: Props) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const check = useMemo(() => checkDraft(fields, base, draft), [fields, base, draft]);
-  const issues = check.ok ? [] : check.issues;
+  // Each issue with the message the form shows for it, at its field and in the summary.
+  const issues = useMemo(() => (check.ok ? [] : check.issues.map((i) => ({ ...i, message: messageOf(i, fields) }))), [check, fields]);
 
   const sections = useMemo(() => groupRows(fields), [fields]);
   const sectionHasIssue = (s: Section) => sections.get(s.id)?.some((r) => rowIssues(r, issues).length > 0) ?? false;
@@ -126,7 +127,7 @@ export function Settings({ config, fileConfig, onApply, onCancel }: Props) {
           <ul>
             {issues.map((i) => (
               <li key={`${i.path}:${i.message}`}>
-                {describeIssue(i, fields)} <code>{i.path || '(root)'}</code>
+                {summaryLine(i, fields)} <code>{i.path || '(root)'}</code>
               </li>
             ))}
           </ul>
@@ -163,19 +164,24 @@ function groupRows(fields: readonly ConfigField[]): Map<string, Row[]> {
 const rowIssues = (row: Row, issues: readonly ConfigIssue[]) =>
   issues.filter((i) => i.path === row.key || row.fields.some((f) => f.key === i.path));
 
-function describeIssue(issue: ConfigIssue, fields: readonly ConfigField[]): string {
+/** The issue's message, prefixed with the label of the value it is about. */
+function summaryLine(issue: ConfigIssue, fields: readonly ConfigField[]): string {
   const field = fields.find((f) => f.key === issue.path || rowKeyOf(f) === issue.path);
   const label = field ? labelOf(rowKeyOf(field)) : undefined;
-  const message = field ? fieldMessage(field, issue) : issue.message;
-  return label ? `${label}: ${message}` : message;
+  return label ? `${label}: ${issue.message}` : issue.message;
 }
 
-/** A plain-language message for range and whole-number problems; the schema's own message otherwise. */
-function fieldMessage(field: ConfigField, issue: ConfigIssue): string {
-  if (field.kind !== 'number' || issue.path !== field.key || issue.message === 'Enter a number') return issue.message;
-  if (/too (big|small)/i.test(issue.message)) return `Must be ${rangeText(field)}`;
-  if (/expected int/i.test(issue.message)) return 'Must be a whole number';
-  return issue.message;
+/**
+ * A plain-language message for range and whole-number problems. Any other schema message is kept,
+ * with the config keys of neighbouring values shown as their labels.
+ */
+function messageOf(issue: ConfigIssue, fields: readonly ConfigField[]): string {
+  const field = fields.find((f) => f.key === issue.path);
+  if (field?.kind === 'number' && issue.message !== 'Enter a number') {
+    if (/too (big|small)/i.test(issue.message)) return `Must be ${rangeText(field)}`;
+    if (/expected int/i.test(issue.message)) return 'Must be a whole number';
+  }
+  return withLabels(issue.message, issue.path, [...new Set(fields.map(rowKeyOf))]);
 }
 
 function SectionBlock({ section, rows, draft, issues, setDraft }: {
@@ -205,10 +211,7 @@ function RowFields({ row, draft, issues, setDraft }: {
   const errId = `${id}-err`;
   const hintId = `${id}-hint`;
   const first = row.fields[0]!;
-  const messages = issues.map((i) => {
-    const field = row.fields.find((f) => f.key === i.path);
-    return field ? fieldMessage(field, i) : i.message;
-  });
+  const messages = issues.map((i) => i.message);
   const isRange = row.fields.length > 1;
   const describedBy = [hintId, messages.length > 0 ? errId : null].filter(Boolean).join(' ');
 

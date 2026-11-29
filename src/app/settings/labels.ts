@@ -82,10 +82,40 @@ export function labelOf(rowKey: string): string | undefined {
   return LABELS[rowKey];
 }
 
-const UNITS: Record<string, string> = { deg: '°', ms: ' ms', s: ' s', fps: ' fps', luma: '' };
+/** How each schema unit reads after a range; '' where the number needs no unit. A test checks every schema unit is here. */
+export const UNIT_TEXT: Readonly<Record<string, string>> = {
+  deg: '°',
+  ms: ' ms',
+  s: ' s',
+  fps: ' fps',
+  reps: '',
+  score: '',
+  fraction: '',
+  factor: '',
+  luma: '',
+  'frame fraction': ' of the picture size',
+  'trunk lengths': ' trunk lengths',
+};
 
-/** "1–50", "0–90°", "100–20000 ms". */
+/** "1–50, whole number", "0–90°", "100–20000 ms", "0–0.2 of the picture size". */
 export function rangeText(field: ConfigField & { kind: 'number' }): string {
-  const unit = UNITS[field.unit] ?? (field.unit && field.unit !== 'reps' ? ` ${field.unit}` : '');
+  const unit = UNIT_TEXT[field.unit] ?? ` ${field.unit}`;
   return `${field.min}–${field.max}${unit}${field.int ? ', whole number' : ''}`;
+}
+
+/**
+ * The schema's cross-field messages name other values by their config keys ("Must be greater than
+ * targetFlexionAtMostDeg + toleranceDeg"). In the form, each key of a value next to the one at fault
+ * reads as that value's label instead.
+ */
+export function withLabels(message: string, issuePath: string, rowKeys: readonly string[]): string {
+  const parent = issuePath.split('.').slice(0, -1).join('.');
+  let out = message;
+  for (const rowKey of rowKeys) {
+    const cut = rowKey.lastIndexOf('.');
+    if ((cut < 0 ? '' : rowKey.slice(0, cut)) !== parent) continue;
+    const label = labelOf(rowKey);
+    if (label) out = out.replace(new RegExp(`\\b${rowKey.slice(cut + 1)}\\b`, 'g'), `“${label}”`);
+  }
+  return out;
 }

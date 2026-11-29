@@ -64,11 +64,11 @@ describe('settings form', () => {
     await user.click(screen.getByText(/tracking, timing and cues/i));
     const visibility = section('Tracking reliability').getByLabelText('Minimum joint visibility');
     expect(visibility).toHaveValue('0.5');
-    expect(visibility).toHaveAccessibleDescription(/0–1 score/);
+    expect(visibility).toHaveAccessibleDescription('0–1 · tracking.minVisibility');
     await setValue(user, visibility, '1.5');
 
     expect(visibility).toHaveAttribute('aria-invalid', 'true');
-    expect(visibility).toHaveAccessibleDescription(/must be 0–1 score/i);
+    expect(visibility).toHaveAccessibleDescription('0–1 · tracking.minVisibility Must be 0–1');
     const summary = screen.getByRole('alert', { name: /settings problems/i });
     expect(summary).toHaveTextContent('Minimum joint visibility');
     expect(summary).toHaveTextContent('tracking.minVisibility');
@@ -94,7 +94,9 @@ describe('settings form', () => {
     const start = knee.getByLabelText('An attempt starts below this knee angle');
     await setValue(user, start, '12'); // inside target 10° + tolerance 5°
     expect(start).toHaveAttribute('aria-invalid', 'true');
-    expect(start).toHaveAccessibleDescription(/must be greater than targetFlexionAtMostDeg \+ toleranceDeg/i);
+    // The neighbouring values are named by their labels, as on the form, not by their config keys.
+    expect(start).toHaveAccessibleDescription(/must be greater than “Target knee angle \(at most, from straight\)” \+ “Tolerance around the target angle”/i);
+    expect(start).not.toHaveAccessibleDescription(/targetFlexionAtMostDeg/);
 
     const hold = knee.getByLabelText('Hold time');
     await setValue(user, hold, '');
