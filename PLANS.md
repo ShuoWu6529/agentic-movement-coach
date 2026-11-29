@@ -4,14 +4,14 @@ This is the approved technical plan for v1: architecture, milestone order, the c
 
 The plan was reviewed against SPEC sections 3–7 before scaffolding, and the changes from that review are included. Values described as config are tuned during the build (O-7), not fixed here. Sections 1–12 were SPEC §8.1–8.12 in SPEC v0.3, and keep the same numbers.
 
-## Status (2026-11-27)
+## Status (2026-11-29)
 
 | Milestone | State | Evidence |
 |---|---|---|
 | M0 Scaffold and definitions | **Done** | PR #3 (scaffold) and PR #4 (review fixes) merged. CI is green on `main`. 29 Vitest tests. Headless Chromium shows the exercise list and disclaimer from `npm run dev` after a clean `npm ci` and from a production build served at a subpath. |
 | M0.5 Tracking-reliability spike | **Done** (2026-11-27) | Passes on the laptop webcam with `full`, the only supported device (phones and `lite` dropped: SPEC C-1, R-F1). At the app's current gate setting (visibility 0.5, margin 0.02), over all eight scenarios: 100% of bad frames caught (457 / 457), 0.32% of good frames flagged (6 / 1,862), worst detection delay 0 ms. Thresholds 0.3–0.8 all pass, so no config change. Results, scoring rule changes, re-takes and limitations are in `docs/spike-notes.md`. One follow-up: dim light (S5) left the gate passing with 3.8× the jitter, so the framing check needs a brightness or jitter term (added to M5). Tool in `spike/` and takes in `data/spike-takes/`, neither committed. |
 | M1 Seated knee extension | **Done** (2026-11-27) | Core (`src/core`: gate, framing with side check, calibration, knee engine, cue gate, `SetSession`, summary, log build and invariants), browser edges (`src/pose`: async `PoseEngine`, `CameraSource`, `TraceSource`, watchdog), app shell (phase reducer, `SetRunner`, screens, summary and export). 111 Vitest tests, including the randomized no-cue-on-unreliable-frame test, run on synthetic traces (`fixtures/synthetic/`). Audited against the 2026-11-27 SPEC (webcam only, `full` only): `fetch-models` fetches only `full` and removes any other model file, so builds no longer ship `lite`; `PoseEngine` and the frame sources are `full`-only; trace replay refuses `lite` traces, so the app never writes `'lite'` to a log; the camera-denied help gives desktop Chrome and Safari steps instead of iPhone steps. 3 Playwright tests (fake-camera smoke, permission denied, log download) pass on the production build and are in CI. The owner's manual checks passed on 2026-11-27 on a laptop webcam in desktop Chrome (`device.clock`: `captureTime`); see **M1 manual checks** below. |
-| M2 Sit-to-stand | **Built; live re-check pending** (2026-11-28) | Core: `SetSession` now runs any `Exercise` (`src/core/exercises/exercise.ts`); knee extension is wrapped unchanged. Sit-to-stand engine with trunk-only required joints (both shoulders and hips), two-stage calibration (seated, then standing), full-cycle counting, rise and lower tempo with the four tempo cues and `STS-TEMPO-GOOD`, and a tempo summary. Config schema v2 adds `sitToStand.minStandRise`. App: sit-to-stand on the exercise list and in trace replay, its calibration and set screens, and its summary. 155 Vitest tests (41 new for M2), including the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic sit-to-stand traces (`fixtures/synthetic/sitToStandTrace.ts`); 4 Playwright tests, one new (sit-to-stand log download). The owner's first manual set (2026-11-28) found a false repetition and six missed ones. Both were fixed the same day with the body-size guard (config schema v3), recalibration after Resume and calibration holds in either order; the set now replays to 5 of 5. A review the same day found three follow-ups, now fixed: calibration paired holds taken at different distances, the second calibration prompt assumed a seated first hold, and the guard's distance message never showed. A live set with the fixes is still to do (see **M2 manual checks**). |
+| M2 Sit-to-stand | **Done** (2026-11-29) | Core: `SetSession` now runs any `Exercise` (`src/core/exercises/exercise.ts`); knee extension is wrapped unchanged. Sit-to-stand engine with trunk-only required joints (both shoulders and hips), two-stage calibration (seated, then standing), full-cycle counting, rise and lower tempo with the four tempo cues and `STS-TEMPO-GOOD`, and a tempo summary. Config schema v2 adds `sitToStand.minStandRise`. App: sit-to-stand on the exercise list and in trace replay, its calibration and set screens, and its summary. 155 Vitest tests (41 new for M2), including the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic sit-to-stand traces (`fixtures/synthetic/sitToStandTrace.ts`); 4 Playwright tests, one new (sit-to-stand log download). The owner's first manual set (2026-11-28) found a false repetition and six missed ones. Both were fixed the same day with the body-size guard (config schema v3), recalibration after Resume and calibration holds in either order; the set now replays to 5 of 5. A review the same day found three follow-ups, now fixed: calibration paired holds taken at different distances, the second calibration prompt assumed a seated first hold, and the guard's distance message never showed. PRs #12, #13 and #14 merged. The owner's live re-check with the fixes passed on 2026-11-29 on the laptop webcam in desktop Chrome; see **M2 manual checks** below. |
 | M3–M8 | Not started | |
 
 ### M1 manual checks (passed 2026-11-27)
@@ -39,7 +39,7 @@ Owner decisions recorded with M1:
 - O-5: the owner confirmed that team members may record themselves, both for the spike and for the traces exported during M1–M5 manual checks. Volunteer recording is still gated. Recorded in SPEC O-5 on 2026-11-27.
 - `spike/` stays local and is not committed. Its takes go in `data/spike-takes/`, outside the folder the spike's dev server serves, and stay out of git (`data/` is ignored and checked by `check:data`).
 
-### M2 manual checks (first set 2026-11-28; a second set with the fixes is still to do)
+### M2 manual checks (passed 2026-11-29)
 
 Run with the live camera at the 45° front-side position (SPEC O-1), on the laptop webcam in desktop Chrome, using `npm run dev`. Team members may record themselves for these checks (SPEC O-5).
 
@@ -50,13 +50,15 @@ Run with the live camera at the 45° front-side position (SPEC O-1), on the lapt
 
 Fixed on 2026-11-28 by owner decision (see **Decisions** below): the body-size guard, recalibration after Resume and calibration holds accepted in either order. Replaying the same trace with the fixes gives 5 of 5 repetitions with a valid log. That replay is not a live check, because the owner was following the old prompts.
 
-- [ ] **Real sets (AC 10, M2 exit).** Complete at least two sit-to-stand sets with the fixes. Each full sit, stand and sit cycle adds exactly one to the counter. A deliberate half rise adds nothing. Walking up to the laptop while standing pauses the set instead of counting. *First set: failed on both counting points above; re-check pending.*
-- [ ] **Tempo (AC 11).** Stand up quickly once and sit down slowly once. The matching tempo cue appears, and the summary shows the average rise and lower times against the configured ranges. *First set: the fast rise and fast lower cues fired (rise 0.6 s, lower 0.8 s); no slow sit-down was recorded.*
-- [ ] **Resume at the laptop.** Walk to the laptop mid-set: the set pauses and says to go back to the same distance. Press Resume there and read the prompt standing still, then go back to the chair and follow the prompts. Calibration completes at the chair, and later full stands count.
-- [ ] **Calibration headroom.** With the camera too close, standing during calibration names a shoulder at the edge of the picture and calibration does not finish. Move the camera back and it completes. *Not shown by the trace.*
+**Live re-check, 2026-11-29.** The owner ran the checks below again, live with the fixes (PRs #13 and #14), and reported that they all passed. No log or trace from the re-check was reviewed for this record.
+
+- [x] **Real sets (AC 10, M2 exit).** Complete at least two sit-to-stand sets with the fixes. Each full sit, stand and sit cycle adds exactly one to the counter. A deliberate half rise adds nothing. Walking up to the laptop while standing pauses the set instead of counting. *First set: failed on both counting points above.* *Live re-check: passed.*
+- [x] **Tempo (AC 11).** Stand up quickly once and sit down slowly once. The matching tempo cue appears, and the summary shows the average rise and lower times against the configured ranges. *First set: the fast rise and fast lower cues fired (rise 0.6 s, lower 0.8 s); no slow sit-down was recorded.* *Live re-check: passed.*
+- [x] **Resume at the laptop.** Walk to the laptop mid-set: the set pauses and says to go back to the same distance. Press Resume there and read the prompt standing still, then go back to the chair and follow the prompts. Calibration completes at the chair, and later full stands count. *Live re-check: passed.*
+- [x] **Calibration headroom.** With the camera too close, standing during calibration names a shoulder at the edge of the picture and calibration does not finish. Move the camera back and it completes. *Not shown by the trace.* *Live re-check: passed.*
 - [x] **Cover the camera (AC 16, 17).** "Can't see you well" appeared 303 and 304 ms after the first bad frame. Completed reps were kept, and the rise in progress at the second cover was discarded. *First set.* After Resume, sit-to-stand now also repeats both calibration holds.
-- [ ] **Config reload (AC 14).** Change `sitToStand.reps` or `riseMs` in `public/config/targets.json` and reload; the new value takes effect. *Not shown by the trace.*
-- [ ] **Session log.** The downloaded log is valid JSON, has `exercise: "sitToStand"` and no `side`. *First set: only the pose trace was downloaded; a log rebuilt from it by replay validates.*
+- [x] **Config reload (AC 14).** Change `sitToStand.reps` or `riseMs` in `public/config/targets.json` and reload; the new value takes effect. *Not shown by the trace.* *Live re-check: passed.*
+- [x] **Session log.** The downloaded log is valid JSON, has `exercise: "sitToStand"` and no `side`. *First set: only the pose trace was downloaded; a log rebuilt from it by replay validates.* *Live re-check: passed.*
 
 **Decisions made in M2** (owner, 2026-11-27; each is recorded where it applies):
 
@@ -86,8 +88,8 @@ Also in M2, not needing a decision:
 
 1. `maxScaleChange` 0.3 is a default chosen from one manual set: normal standing was about 1.13× the seated shoulder width, and the walk to the laptop passed 1.3× as the patient reached standing. Tune it on development data (O-7). Turning to face the camera from the 45° position also widens the shoulders and may trip it.
 2. A camera moved during the set without a pause (no tracking loss) is not detected. Only a size change is, and a tilt shifts the picture without changing size.
-3. The post-fix behaviour has been checked by replaying a recording only. The live re-check is the first item in the M2 manual checks above.
-4. The calibration size check catches a hold taken about 1.3× or more nearer than the other, not less. In synthetic replays after the fix, a standing hold at 1.15× still counted 3 of 3 (peak progress 0.85, exactly `standFrac`), but at 1.2× and 1.25× nothing counted (peaks 0.81 and 0.77), with no pause or message; at 1.3× it is borderline. A tighter tolerance is not available from body size: in the owner's set, shoulder width is 1.15× larger standing than seated (151 to 174 px) and trunk length 1.4× (197 to 275 px), so a hold about 20% nearer looks like a change of posture. A patient who steps toward the screen and stands still during calibration can still get a short standing height. Options: a plausibility check on the standing rise (for example, an upper bound in trunk lengths), or a check during the set that warns when no stand reaches `standFrac` for several attempts. Decide with data from the live re-check (O-7).
+3. ~~The post-fix behaviour has been checked by replaying a recording only.~~ Closed on 2026-11-29: the owner's live re-check passed.
+4. The calibration size check catches a hold taken about 1.3× or more nearer than the other, not less. In synthetic replays after the fix, a standing hold at 1.15× still counted 3 of 3 (peak progress 0.85, exactly `standFrac`), but at 1.2× and 1.25× nothing counted (peaks 0.81 and 0.77), with no pause or message; at 1.3× it is borderline. A tighter tolerance is not available from body size: in the owner's set, shoulder width is 1.15× larger standing than seated (151 to 174 px) and trunk length 1.4× (197 to 275 px), so a hold about 20% nearer looks like a change of posture. A patient who steps toward the screen and stands still during calibration can still get a short standing height. Options: a plausibility check on the standing rise (for example, an upper bound in trunk lengths), or a check during the set that warns when no stand reaches `standFrac` for several attempts. The live re-check passed, but no log from it was reviewed here, so this stays open for development data (M7, O-7).
 
 **Versions recorded at scaffold:** Node 24.16 and npm 11.13 (CI uses Node 24), React 19.3, Vite 8.3, Vitest 5.1, zod 4.6, `@mediapipe/tasks-vision` 1.2.3. TypeScript is pinned to 6.0.x because typescript-eslint supports versions below 6.1 only. Added in M1: `@playwright/test` 1.65.1 (Chromium build 1255). The permission-denied test uses full Chromium in headless mode (`channel: 'chromium'`), because the headless shell answers every camera prompt with `NotSupportedError`.
 
@@ -343,7 +345,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
 
 **Reuse:** the traces become the noise model for synthetic tests (jitter, dropouts, visibility dips, single-frame spikes).
 
-### M1 — Seated knee extension, end to end
+### M1 — Seated knee extension, end to end (done)
 
 **Scope, in order:**
 1. Camera, `PoseEngine`, overlay and trace export.
@@ -377,7 +379,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
   - cover the camera mid-set;
   - edit `targets.json` and reload under `dev` and `preview`.
 
-### M2 — Sit-to-stand
+### M2 — Sit-to-stand (done)
 
 **Scope:** trunk-only required joints, normalized seated shoulder height, full-cycle counting, tempo and tempo cue. Added in M2 by owner decision: a standing calibration hold, and a tempo summary in place of best angle (see Status).
 
