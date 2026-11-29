@@ -1,10 +1,14 @@
-// Local downloads only (C-2): the session log and pose trace are handed to the user as files and are
-// never sent anywhere.
+// Local downloads only (C-2): the session log, pose trace and exported settings are handed to the user
+// as files and are never sent anywhere.
 
 import type { PoseTrace } from '../core/trace/schema';
 
 export function downloadJson(filename: string, value: unknown): void {
-  const blob = new Blob([JSON.stringify(value)], { type: 'application/json' });
+  downloadText(filename, JSON.stringify(value));
+}
+
+export function downloadText(filename: string, text: string, type = 'application/json'): void {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
