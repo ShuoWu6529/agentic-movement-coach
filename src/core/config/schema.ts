@@ -102,7 +102,9 @@ export const TargetsConfigSchema = z.strictObject({
         toleranceDeg: num(0, 30, 'deg'),
         reps: num(1, 50, 'reps', { int: true }),
         leanToleranceDeg: num(0, 45, 'deg'),
-        resetElevationDeg: num(0, 180, 'deg'),
+        // At least 1°: elevation is unsigned, so an arm can never go below a 0° reset threshold and
+        // no attempt could ever start or end (docs/definitions.md).
+        resetElevationDeg: num(1, 180, 'deg'),
       })
       .refine((s) => s.resetElevationDeg < s.targetElevationDeg - s.toleranceDeg, {
         path: ['resetElevationDeg'],

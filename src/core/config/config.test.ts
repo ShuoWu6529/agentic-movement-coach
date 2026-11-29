@@ -63,6 +63,8 @@ describe('targets config', () => {
       (c: TargetsConfig) => { c.exercises.sitToStand.sitFrac = 0.85; }], // standFrac 0.85
     ['shoulder reset at or above the target', 'exercises.shoulderRaise.resetElevationDeg',
       (c: TargetsConfig) => { c.exercises.shoulderRaise.resetElevationDeg = 80; }], // target 90 − tolerance 10
+    ['shoulder reset of 0°, which an unsigned elevation can never go below', 'exercises.shoulderRaise.resetElevationDeg',
+      (c: TargetsConfig) => { c.exercises.shoulderRaise.resetElevationDeg = 0; }],
   ])('rejects a %s', (_name, path, edit) => {
     const c = base();
     edit(c);
