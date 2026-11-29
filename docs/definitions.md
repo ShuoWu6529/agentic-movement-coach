@@ -1,6 +1,6 @@
 # Definitions (v1, draft)
 
-Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(confirm)** are working assumptions (PLANS.md §11) to check with the therapist once one is recruited (O-4). Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
+Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard) and M3 (shoulder elevation and trunk lean measurement, shoulder raise counting moment, required joints and cue conditions). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(confirm)** are working assumptions (PLANS.md §11) to check with the therapist once one is recruited (O-4). Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
 
 ## Angle conventions
 
@@ -18,7 +18,7 @@ Worked examples:
 - `targetElevationDeg: 90`, `toleranceDeg: 10`. An arm that reaches 82° meets the target (within 90 − 10). At 75° it does not.
 - `leanToleranceDeg: 10`. A patient who sits with 4° of tilt at calibration and leans to 15° during a raise has leaned 11° from baseline, which is beyond tolerance.
 
-Which angle is used (image-plane 2D or world 3D) per exercise is chosen from live testing in M1–M3 (PLANS.md §10).
+Which angle is used (image-plane 2D or world 3D) per exercise is chosen from live testing in M1–M3 (PLANS.md §10). Knee extension and shoulder raise use the image-plane angle; the world angle is logged next to it (`kneeFlexion3d`, `shoulderElevation3d`).
 
 ## Attempt and repetition
 
@@ -61,9 +61,14 @@ Worked example: `minStandRise: 0.4`. A patient whose seated trunk length is 120 
 
 ### Shoulder raise (lateral, one arm)
 
+- **Camera and arm:** front-facing camera, one arm per set, the side chosen by the patient (PLANS.md §11). Sides are anatomical, read from the unmirrored landmarks.
+- **Shoulder elevation** (`shoulderElevation`) is the image-plane angle at the chosen shoulder between the upper arm (shoulder to elbow) and the trunk midline pointing down (shoulder midpoint to hip midpoint), unsigned, 0–180°. It is measured against the trunk, as a goniometer measures abduction, not against the image vertical, so a sideways lean does not raise it. A front camera cannot tell an arm raised out to the side from one swung across the body; v1 assumes a lateral raise.
+- **Trunk tilt** (`trunkTilt`) is the image-plane angle of the trunk midline (hip midpoint to shoulder midpoint) from the image vertical, signed (positive toward the image's right). **Trunk lean** (`trunkLean`) is the absolute difference between this frame's tilt and the tilt recorded at calibration, so leaning either way counts and a patient who sits a little tilted is not cued for it.
+- **Calibration** is one still hold of `calibration.durationMs`, arms relaxed at the sides. Its baseline records `trunkTilt` (the reference for lean) and `shoulderElevation` (the resting elevation, logged only). Resume does not recalibrate.
 - An attempt starts when elevation rises above `resetElevationDeg` and ends when it falls back below it.
-- It counts as a repetition when peak elevation reaches the target (`targetElevationDeg` − `toleranceDeg`).
-- Peak elevation below that gives an `insufficient_range` issue. Lean beyond `leanToleranceDeg` from the calibrated baseline at any time in the attempt gives a `trunk_lean` issue.
+- It counts as a repetition on the frame its elevation first reaches the target (`targetElevationDeg` − `toleranceDeg`), while the arm is still up (AC 12). It counts at most once: an arm that hovers around the target, or dips without going below `resetElevationDeg`, stays in the same attempt. The attempt is logged when it ends; its `peak` is the highest elevation reached.
+- Peak elevation below the target gives an `insufficient_range` issue. Lean beyond `leanToleranceDeg` from the calibrated baseline on any frame of the attempt gives a `trunk_lean` issue. A lean while the arm is below `resetElevationDeg` is not part of any attempt.
+- When the set starts, and after tracking loss, a new attempt can start only once elevation is below `resetElevationDeg`, so an arm still raised after Resume is never counted.
 
 ### Config consistency
 
@@ -77,7 +82,7 @@ The config loader rejects values that would make these definitions impossible:
 
 ## Tracking reliability
 
-- A frame is **unreliable** if no pose is detected, if any required joint has visibility below `tracking.minVisibility`, or if any required joint lies within `tracking.boundsMargin` of the frame edge. Knee extension requires the chosen side's hip, knee and ankle. Sit-to-stand requires both shoulders and both hips, and during the set its frames must also pass the body-size guard (see Sit-to-stand above).
+- A frame is **unreliable** if no pose is detected, if any required joint has visibility below `tracking.minVisibility`, or if any required joint lies within `tracking.boundsMargin` of the frame edge. Knee extension requires the chosen side's hip, knee and ankle. Sit-to-stand requires both shoulders and both hips, and during the set its frames must also pass the body-size guard (see Sit-to-stand above). Shoulder raise requires the chosen arm's shoulder and elbow and both shoulders and both hips (the trunk midline); the wrist is not required.
 - On an unreliable frame during the set, the cue display clears, the attempt in progress is discarded, and the log row has `trackingOk: false`, no angle and no movement cue. After `tracking.unreliableAfterMs` of unreliable frames the set pauses ("can't see you well").
 - **Stalled camera:** if no frame is delivered for more than two frame intervals at `tracking.minFps` (2 × 1000 / `minFps` ms of wall time), the app injects "no pose" frames, so a frozen camera counts as unreliable tracking. With `minFps: 12` that is about 167 ms.
 
@@ -104,6 +109,18 @@ The same cue gate rules apply as for the knee. Tempo is judged when each part of
 | `STS-RISE-FAST` / `STS-RISE-SLOW` | advice | From the frame progress reaches `standFrac` with a rise time below / above `riseMs`, until the next attempt starts | The attempt that rose |
 | `STS-LOWER-FAST` / `STS-LOWER-SLOW` | advice | From the frame the repetition counts (seated again) with a lower time below / above `lowerMs`, until the next attempt starts | The counted attempt |
 | `STS-TEMPO-GOOD` | positive | The frame a repetition counts with both times in range (an event, no dwell) | The counted attempt |
+
+## Cue conditions (shoulder raise)
+
+The same cue gate rules apply as for the knee.
+
+| Rule ID | Kind | Condition holds | `attemptIndex` |
+|---|---|---|---|
+| `SR-RANGE-LOW` | advice | From the frame an attempt ends without reaching the target, until the next attempt starts | The attempt that fell short |
+| `SR-LEAN` | advice | While trunk lean is beyond `leanToleranceDeg` during an attempt; it ends when the lean returns within tolerance or the attempt ends | The attempt in progress |
+| `SR-RANGE-GOOD` | positive | The frame a repetition counts, if the attempt has not leaned beyond tolerance so far (an event, no dwell) | The counted attempt |
+
+`SR-RANGE-GOOD` is left out for an attempt that has leaned, as `STS-TEMPO-GOOD` is for a repetition with a tempo issue, so "good height" never replaces the lean cue while the patient is still leaning (M3). `SR-LEAN` is judged live, so its cue can appear during the raise; a lean shorter than `cues.dwellMs['SR-LEAN']` still gives the attempt its `trunk_lean` issue, but no cue.
 
 ## Best angle
 
