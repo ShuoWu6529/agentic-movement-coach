@@ -215,8 +215,8 @@ function RowFields({ row, draft, issues, setDraft }: {
   if (first.kind === 'fixed') {
     return (
       <div className={styles.row}>
-        <span className={styles.label} id={id}>{row.label}</span>
-        <output aria-labelledby={id} className={styles.fixed}>{String(first.value)}</output>
+        <span className={styles.label}>{row.label}</span>
+        <span className={styles.fixed}>{String(first.value)}</span>
         <span id={hintId} className={styles.hint}>Fixed by the schema</span>
       </div>
     );
