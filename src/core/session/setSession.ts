@@ -10,11 +10,13 @@
 //   patient may Resume, which runs a short framing check and the countdown (sit-to-stand calibrates
 //   again first, both holds). Completed reps are kept.
 // - Losing tracking in calibration restarts calibration; in the countdown it returns to framing.
-// - The frame that completes the last repetition ends the set, unless an advice condition about the
-//   final attempt holds on it (a sit-to-stand lowered too fast, say). Then counting stops and the set
-//   screen stays up until that cue has been shown for `cues.displayMs` (or can no longer be shown),
-//   and an unreliable frame ends it at once (docs/definitions.md). A live condition (shoulder raise's
-//   lean) is still re-checked in that window, so one that clears before its dwell is not shown.
+// - The frame that completes the last repetition ends the set, unless the final attempt is still in
+//   progress (shoulder raise counts while the arm is still rising) or an advice condition about it
+//   holds on that frame (a sit-to-stand lowered too fast, say). Then counting stops and the set screen
+//   stays up, following the final attempt, until it has ended and its advice cue has been shown for
+//   `cues.displayMs` (or can no longer be shown). An unreliable frame ends the set at once
+//   (docs/definitions.md). Live conditions (shoulder raise's lean) are re-checked in that window, so
+//   one that clears before its dwell is not shown.
 
 import type { Baseline } from '../calibration';
 import type { TargetsConfig } from '../config/schema';
@@ -74,7 +76,7 @@ export interface SetSnapshot {
   shown: RuleId | null;
   commit: CueCommit | null;
   readyToResume: boolean;
-  /** True after the last repetition while its final advice cue is on screen. */
+  /** True after the last repetition while the set stays open: the final attempt or its advice cue. */
   finishing: boolean;
 }
 
@@ -111,8 +113,11 @@ export class SetSession {
   private goodSince: number | null = null;
   private ready = false;
   private trackingLosses = 0;
-  /** Advice conditions held on the frame that completed the last repetition, still to be shown. */
-  private finalCues: CueCandidate[] | null = null;
+  /**
+   * After the last repetition: counting has stopped and the set stays open while the final attempt is
+   * in progress or advice about it is still to be shown. `rules`: the advice rules that held in it.
+   */
+  private finalWindow: { rules: Set<RuleId> } | null = null;
 
   private readonly frames: FrameRow[] = [];
   private readonly events: LogEvent[] = [];
@@ -213,9 +218,12 @@ export class SetSession {
         }
         break;
       case 'active':
-        if (this.finalCues) {
-          // Counting has stopped after the last repetition, but a live condition may still clear.
-          if (value !== null) ex.refresh(t, value, m);
+        if (this.finalWindow) {
+          // Counting has stopped after the last repetition; the final attempt is followed to its end.
+          if (value !== null) {
+            const ended = ex.follow(t, value, m);
+            if (ended) this.recordAttempt(ended);
+          }
           break;
         }
         if (value === null) {
@@ -262,18 +270,20 @@ export class SetSession {
     let conditions: CueCandidate[] = [];
     let finishNow = false;
     if (this.phaseNow === 'active') {
-      if (this.finalCues) {
+      if (this.finalWindow) {
         open = usable;
-        // Only the final attempt's conditions, and only while they still hold.
-        const now = new Set(ex.conditions().map((c) => `${c.ruleId}#${c.attemptIndex}`));
-        conditions = usable ? this.finalCues.filter((c) => now.has(`${c.ruleId}#${c.attemptIndex}`)) : [];
+        // The conditions that still hold. The final attempt started after any earlier attempt's
+        // advice, and no new attempt starts in this window, so they are all about the final attempt.
+        conditions = usable ? ex.conditions() : [];
+        for (const c of conditions) this.finalWindow.rules.add(c.ruleId);
         finishNow = !usable;
       } else if (ex.reps >= ex.targetReps) {
-        // The frame that completes the last repetition. Positive feedback is not shown on it, because
-        // the summary replaces the set screen; advice about the final attempt is shown first.
+        // The frame that completes the last repetition. Positive feedback is not shown on it (the
+        // summary usually replaces the set screen on it); advice about the final attempt is shown first,
+        // and an attempt still in progress is followed to its end.
         const final = ex.conditions();
-        if (final.length > 0) {
-          this.finalCues = final;
+        if (final.length > 0 || ex.finalAttemptOpen()) {
+          this.finalWindow = { rules: new Set(final.map((c) => c.ruleId)) };
           open = true;
           conditions = final;
         } else {
@@ -292,8 +302,10 @@ export class SetSession {
       status: lost ? (this.ready ? 'ST-READY-RESUME' : 'ST-TRACKING-LOST') : null,
       attemptStarted: open ? attemptStarted : null,
     });
-    if (this.finalCues && !finishNow) {
-      const waiting = this.finalCues.some((c) => this.cueGate.isPending(c) || c.ruleId === out.shown);
+    if (this.finalWindow && !finishNow) {
+      const fw = this.finalWindow;
+      const waiting =
+        ex.finalAttemptOpen() || conditions.some((c) => this.cueGate.isPending(c)) || (out.shown !== null && fw.rules.has(out.shown));
       finishNow = !waiting;
     }
     // A frame that ends the set shows no cue: the summary replaces the set screen on it.
@@ -317,7 +329,7 @@ export class SetSession {
       rep: ex.reps,
     });
 
-    const finishing = this.finalCues !== null && !finishNow;
+    const finishing = this.finalWindow !== null && !finishNow;
     if (finishNow) this.finish(t);
 
     const live = this.phaseNow === 'active' ? ex.live(open ? value : null) : null;
@@ -416,7 +428,7 @@ export class SetSession {
   private finish(t: number): void {
     const kept = this.ex.discard(t);
     if (kept) this.recordAttempt(kept);
-    this.finalCues = null;
+    this.finalWindow = null;
     this.setPhase('summary', t);
     this.summary = this.ex.summary(this.attempts, this.trackingLosses);
   }

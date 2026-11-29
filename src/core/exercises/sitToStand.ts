@@ -378,7 +378,12 @@ export class SitToStandExercise implements Exercise {
   step(t: number, value: number): ExerciseStep {
     return this.engine.step(t, value);
   }
-  refresh(): void {}
+  finalAttemptOpen(): boolean {
+    return false;
+  }
+  follow(): null {
+    return null;
+  }
   conditions(): CueCandidate[] {
     return this.engine.conditions();
   }

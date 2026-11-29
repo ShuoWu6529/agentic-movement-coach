@@ -97,12 +97,20 @@ export interface Exercise {
   input(m: Measures): number | null;
   step(t: number, value: number, m: Measures): ExerciseStep;
   /**
-   * After the last repetition, while its advice cue waits to be shown, counting has stopped but a
-   * live condition (shoulder raise's lean) must still clear when the patient corrects it. Updates
-   * live conditions only: no counting, no attempts. Exercises whose conditions are fixed once an
-   * attempt ends (knee extension, sit-to-stand) do nothing.
+   * Asked on the frame that completes the last repetition: true when the attempt that counted is still
+   * in progress and the set must stay open to follow it to its end (shoulder raise counts while the arm
+   * is still rising, so its peak is not known yet). Knee extension and sit-to-stand return false: their
+   * final attempt is closed when the set ends, as before.
    */
-  refresh(t: number, value: number, m: Measures): void;
+  finalAttemptOpen(): boolean;
+  /**
+   * After the last repetition, while the set stays open (final attempt still in progress, or advice
+   * about it still to be shown): counting has stopped. Follows the final attempt without counting or
+   * starting a new one, updating its peak and live conditions (shoulder raise's lean, so a lean that
+   * ends before its dwell is not shown). Returns the attempt on the frame it ends. Exercises whose
+   * final attempt is fixed once it counts (knee extension, sit-to-stand) do nothing and return null.
+   */
+  follow(t: number, value: number, m: Measures): AttemptRecord | null;
   /** Advice conditions that hold now, for the cue gate. */
   conditions(): CueCandidate[];
   /** Tracking loss or end of set: drops the attempt in progress, or closes it if it already counted. */

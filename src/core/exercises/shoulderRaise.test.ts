@@ -121,6 +121,32 @@ describe('shoulder raise engine', () => {
     expect(e.reps).toBe(1);
   });
 
+  it('follows the final attempt to its end without counting or starting another (review, M3)', () => {
+    const e = new ShoulderRaiseEngine(sr);
+    for (const [t, el] of samples([rest(), { ms: 1200, from: 5, to: 85 }])) e.step(t, el, 0);
+    expect(e.reps).toBe(1);
+    expect(e.attemptOpen).toBe(true);
+    // The arm goes on to 120°, leans, dips and rises again: same attempt, peak updated, no second count.
+    expect(e.follow(1300, 120, 0)).toBeNull();
+    expect(e.follow(1333, 110, 15)).toBeNull();
+    expect(e.conditions()).toEqual([{ ruleId: 'SR-LEAN', attemptIndex: 0 }]);
+    expect(e.follow(1366, 100, 0)).toBeNull();
+    expect(e.conditions()).toEqual([]);
+    expect(e.follow(1400, 50, 0)).toBeNull();
+    expect(e.follow(1433, 95, 0)).toBeNull();
+    expect(e.reps).toBe(1);
+    // Closed on the first frame below the reset threshold, with the true peak and the lean.
+    const ended = e.follow(1466, 20, 0);
+    expect(ended).toMatchObject({ index: 0, counted: true, tEnd: 1466, issues: ['trunk_lean'] });
+    expect(ended!.peak).toBe(120);
+    expect(e.attemptOpen).toBe(false);
+    expect(e.conditions()).toEqual([]);
+    // After it ends, follow never starts a new attempt.
+    expect(e.follow(1500, 95, 0)).toBeNull();
+    expect(e.attemptOpen).toBe(false);
+    expect(e.reps).toBe(1);
+  });
+
   it('follows the configured targets (AC 14)', () => {
     const segs = [rest(), ...raise(75), ...raise(95)];
     expect(run(segs).e.reps).toBe(1);
