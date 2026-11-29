@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { TargetsConfig } from '../../core/config/schema';
-import { initialPhase, isLegalTransition, phaseReducer, type PhaseAction, type PhaseState } from './phase';
+import { initialPhase, isEdited, isLegalTransition, phaseReducer, type PhaseAction, type PhaseState } from './phase';
 
 const config: TargetsConfig = JSON.parse(readFileSync('public/config/targets.json', 'utf8'));
 const selection = { exercise: 'kneeExtension', side: 'left', source: { kind: 'camera' } } as const;
@@ -72,5 +72,40 @@ describe('phase reducer', () => {
     expect(phaseReducer(failed, { type: 'setPhase', phase: 'framing' })).toBe(failed);
     const retry = phaseReducer(failed, { type: 'retry' });
     expect(retry).toMatchObject({ phase: 'permission', attempt: 2 });
+  });
+
+  describe('settings (M4)', () => {
+    const loaded = walk(toFraming.slice(0, 1));
+    const edited: TargetsConfig = structuredClone(config);
+    edited.exercises.kneeExtension.reps = 3;
+
+    it('opens from the exercise list only, and Cancel keeps the config', () => {
+      const settings = phaseReducer(loaded, { type: 'openSettings' });
+      expect(settings.phase).toBe('settings');
+      expect(phaseReducer(settings, { type: 'choose', selection })).toBe(settings); // no set starts from the form
+      expect(phaseReducer(settings, { type: 'back' })).toEqual(loaded);
+      const framing = walk(toFraming);
+      expect(phaseReducer(framing, { type: 'openSettings' })).toBe(framing);
+      const err = walk([{ type: 'configFailed', problems: ['x'] }]);
+      expect(phaseReducer(err, { type: 'openSettings' })).toBe(err); // a bad file stays blocking (AC 15)
+    });
+
+    it('applies a valid config for the rest of the session and keeps the file config for Reset', () => {
+      const s = walk([{ type: 'openSettings' }, { type: 'applySettings', config: edited, configHash: 'e' }], loaded);
+      expect(s).toMatchObject({ phase: 'select', config: edited, configHash: 'e', file: { config, hash: 'h' } });
+      expect(isEdited(s as never)).toBe(true);
+      expect(isEdited(loaded as never)).toBe(false);
+      // The applied config goes into the set and survives a return from the summary.
+      const set = walk([{ type: 'choose', selection }, { type: 'sourceReady' }, { type: 'setPhase', phase: 'framing' }, { type: 'back' }], s);
+      expect(set).toMatchObject({ phase: 'select', config: edited, configHash: 'e' });
+    });
+
+    it('ignores an apply outside the form, and an invalid config', () => {
+      expect(phaseReducer(loaded, { type: 'applySettings', config: edited, configHash: 'e' })).toBe(loaded);
+      const settings = phaseReducer(loaded, { type: 'openSettings' });
+      const bad = structuredClone(config);
+      bad.tracking.minVisibility = 2;
+      expect(phaseReducer(settings, { type: 'applySettings', config: bad, configHash: 'b' })).toBe(settings);
+    });
   });
 });

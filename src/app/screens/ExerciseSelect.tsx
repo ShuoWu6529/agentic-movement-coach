@@ -8,10 +8,22 @@ import styles from './ExerciseSelect.module.css';
 
 const SIDES: Side[] = ['left', 'right'];
 
-export function ExerciseSelect({ onChoose }: { onChoose: (s: Selection) => void }) {
+interface Props {
+  onChoose: (s: Selection) => void;
+  onSettings: () => void;
+  /** True when sets use values applied from the settings form rather than `targets.json`. */
+  edited: boolean;
+}
+
+export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
   return (
     <section aria-labelledby="choose-heading">
       <h1 id="choose-heading" className={styles.heading}>Choose an exercise</h1>
+      {edited && (
+        <p role="status" className={styles.edited}>
+          Using settings changed on the settings page, not <code>config/targets.json</code>, until the page is reloaded.
+        </p>
+      )}
       <ul className={styles.list}>
         <li className={styles.option}>
           <span className={styles.name}>{EXERCISE_INFO.kneeExtension.name}</span>
@@ -59,6 +71,9 @@ export function ExerciseSelect({ onChoose }: { onChoose: (s: Selection) => void 
           </span>
         </li>
       </ul>
+      <p className={styles.settingsLink}>
+        <button type="button" className={styles.link} onClick={onSettings}>Therapist settings</button>
+      </p>
       <TraceReplay onChoose={onChoose} />
     </section>
   );

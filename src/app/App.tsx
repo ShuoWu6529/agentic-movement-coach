@@ -6,8 +6,9 @@ import { CameraError } from './screens/CameraError';
 import { ConfigError } from './screens/ConfigError';
 import { ExerciseSelect } from './screens/ExerciseSelect';
 import { SessionScreen } from './screens/SessionScreen';
+import { Settings } from './screens/Settings';
 import { Summary } from './screens/Summary';
-import { initialPhase, phaseReducer } from './session/phase';
+import { initialPhase, isEdited, phaseReducer } from './session/phase';
 import { loadTargets } from './session/loadTargets';
 import styles from './App.module.css';
 
@@ -37,7 +38,21 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
       <main className={styles.main}>
         {state.phase === 'loading' && <p aria-live="polite">Loading exercise settings…</p>}
         {state.phase === 'configError' && <ConfigError problems={state.problems} />}
-        {state.phase === 'select' && <ExerciseSelect onChoose={(selection) => dispatch({ type: 'choose', selection })} />}
+        {state.phase === 'select' && (
+          <ExerciseSelect
+            edited={isEdited(state)}
+            onChoose={(selection) => dispatch({ type: 'choose', selection })}
+            onSettings={() => dispatch({ type: 'openSettings' })}
+          />
+        )}
+        {state.phase === 'settings' && (
+          <Settings
+            config={state.config}
+            fileConfig={state.file.config}
+            onApply={(config) => void configHash(config).then((hash) => dispatch({ type: 'applySettings', config, configHash: hash }))}
+            onCancel={() => dispatch({ type: 'back' })}
+          />
+        )}
         {state.phase === 'cameraError' && (
           <CameraError kind={state.error} onRetry={() => dispatch({ type: 'retry' })} onBack={() => dispatch({ type: 'back' })} />
         )}
