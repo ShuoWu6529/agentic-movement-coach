@@ -81,6 +81,15 @@ describe('settings form fields', () => {
     ]);
   });
 
+  it.each(['0x10', '0b1', 'Infinity', '1,5', '12 fps', '.', '1e', '--1'])('refuses %j, which is not a decimal number (AC 15)', (value) => {
+    expect(issuesOf({ 'tracking.minFps': value })).toEqual([{ path: 'tracking.minFps', message: 'Enter a number' }]);
+  });
+
+  it.each([['.5', 0.5], ['+0.25', 0.25], ['1.', 1], [' 0.3 ', 0.3], ['1e-1', 0.1]])('reads %j as %d', (value, n) => {
+    const r = checkDraft(fields, config, { ...draftOf(fields, config), 'tracking.minVisibility': value });
+    expect(r.ok && r.config.tracking.minVisibility).toBe(n);
+  });
+
   it.each([
     ['an out-of-range value', { 'tracking.minVisibility': '1.5' }, 'tracking.minVisibility'],
     ['a fraction in a whole-number field', { 'exercises.shoulderRaise.reps': '2.5' }, 'exercises.shoulderRaise.reps'],
