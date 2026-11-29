@@ -19,7 +19,7 @@ export interface LiveView {
   /** While paused: what to fix, when the pause has a specific cause (the body-size guard). */
   lostText: string | null;
   countdownRemainingS: number | null;
-  /** Whole degrees of knee flexion; null while tracking is unreliable. */
+  /** Whole degrees of the primary angle (knee flexion, shoulder elevation); null while tracking is unreliable. */
   angle: number | null;
   reps: number;
   targetReps: number;

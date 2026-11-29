@@ -4,7 +4,7 @@
 import { useId, useState } from 'react';
 import { buildSessionLog } from '../../core/log/build';
 import { SessionLogSchema } from '../../core/log/schema';
-import type { KneeSummary, SitToStandSummary } from '../../core/summary';
+import type { KneeSummary, SetSummary, ShoulderRaiseSummary, SitToStandSummary } from '../../core/summary';
 import { compactTrace, downloadJson, fileStamp } from '../download';
 import type { FinishedSet } from '../session/phase';
 import styles from './Summary.module.css';
@@ -15,7 +15,7 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
   const [problem, setProblem] = useState<string | null>(null);
   const noteId = useId();
   const stamp = fileStamp();
-  const base = summary.exercise === 'sitToStand' ? `sit-to-stand-${stamp}` : `knee-extension-${summary.side}-${stamp}`;
+  const base = fileBase(summary, stamp);
 
   function downloadLog() {
     const log = buildSessionLog(finished.result, finished.meta, note);
@@ -32,7 +32,13 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
   return (
     <section aria-labelledby="summary-heading" className={styles.summary}>
       <h1 id="summary-heading" className={styles.heading}>Set summary</h1>
-      {summary.exercise === 'sitToStand' ? <SitToStandStats summary={summary} /> : <KneeStats summary={summary} />}
+      {summary.exercise === 'sitToStand' ? (
+        <SitToStandStats summary={summary} />
+      ) : summary.exercise === 'shoulderRaise' ? (
+        <ShoulderRaiseStats summary={summary} />
+      ) : (
+        <KneeStats summary={summary} />
+      )}
       {summary.wentWell.length > 0 && (
         <>
           <h2 className={styles.subheading}>Went well</h2>
@@ -66,6 +72,41 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
         <button type="button" className={styles.primary} onClick={onBack}>Back to exercises</button>
       </p>
     </section>
+  );
+}
+
+function fileBase(summary: SetSummary, stamp: string): string {
+  switch (summary.exercise) {
+    case 'kneeExtension':
+      return `knee-extension-${summary.side}-${stamp}`;
+    case 'sitToStand':
+      return `sit-to-stand-${stamp}`;
+    case 'shoulderRaise':
+      return `shoulder-raise-${summary.side}-${stamp}`;
+  }
+}
+
+function ShoulderRaiseStats({ summary }: { summary: ShoulderRaiseSummary }) {
+  return (
+    <>
+      <p className={styles.sub}>Shoulder raise, {summary.side} arm</p>
+      <dl className={styles.stats}>
+        <div>
+          <dt>Repetitions</dt>
+          <dd aria-label="Repetitions completed">{summary.reps} / {summary.targetReps}</dd>
+        </div>
+        <div>
+          <dt>Best arm raise</dt>
+          <dd aria-label="Best elevation">
+            {summary.bestElevation !== null ? `${Math.round(summary.bestElevation)}° from your side (target ${summary.targetElevationDeg}°)` : '–'}
+          </dd>
+        </div>
+        <div>
+          <dt>Each raise</dt>
+          <dd aria-label="Peak per raise">{summary.peaksDeg.length > 0 ? summary.peaksDeg.map((p) => `${Math.round(p)}°`).join(', ') : '–'}</dd>
+        </div>
+      </dl>
+    </>
   );
 }
 
