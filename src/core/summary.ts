@@ -6,7 +6,7 @@ import type { AttemptRecord } from './exercises/exercise';
 import type { IssueCategory } from './rules/registry';
 import type { Side } from './types';
 
-export type SetSummary = KneeSummary | SitToStandSummary;
+export type SetSummary = KneeSummary | SitToStandSummary | ShoulderRaiseSummary;
 
 export interface KneeSummary {
   exercise: 'kneeExtension';
@@ -158,6 +158,76 @@ export function buildSitToStandSummary(input: {
     riseRange: input.riseRange,
     lowerRange: input.lowerRange,
     partialRises,
+    issueCounts,
+    trackingLosses: input.trackingLosses,
+    wentWell,
+    adjust,
+  };
+}
+
+export interface ShoulderRaiseSummary {
+  exercise: 'shoulderRaise';
+  side: Side;
+  reps: number;
+  targetReps: number;
+  attempts: number;
+  /** The configured target the raises were compared with, degrees. */
+  targetElevationDeg: number;
+  /** Peak elevation of each attempt, degrees, in order. */
+  peaksDeg: number[];
+  /** Highest shoulder elevation over reliable frames of the set, degrees; null if none (AC 6). */
+  bestElevation: number | null;
+  issueCounts: Partial<Record<IssueCategory, number>>;
+  trackingLosses: number;
+  wentWell: string[];
+  adjust: string[];
+}
+
+export function buildShoulderRaiseSummary(input: {
+  side: Side;
+  targetReps: number;
+  targetElevationDeg: number;
+  attempts: readonly AttemptRecord[];
+  bestElevation: number | null;
+  trackingLosses: number;
+}): ShoulderRaiseSummary {
+  const counted = input.attempts.filter((a) => a.counted);
+  const issueCounts: Partial<Record<IssueCategory, number>> = {};
+  for (const a of input.attempts) for (const i of a.issues) issueCounts[i] = (issueCounts[i] ?? 0) + 1;
+
+  const wentWell: string[] = [];
+  const adjust: string[] = [];
+  if (counted.length > 0) {
+    wentWell.push(
+      counted.length >= input.targetReps
+        ? `You completed all ${input.targetReps} repetitions.`
+        : `You completed ${plural(counted.length, 'repetition', 'repetitions')} of ${input.targetReps}.`,
+    );
+    const upright = counted.filter((a) => !a.issues.includes('trunk_lean')).length;
+    if (upright > 0) wentWell.push(`${plural(upright, 'raise', 'raises')} reached the target height with your body upright.`);
+  }
+  const range = issueCounts.insufficient_range ?? 0;
+  if (range > 0) adjust.push(`${plural(range, 'raise', 'raises')} stopped short of the target height.`);
+  const lean = issueCounts.trunk_lean ?? 0;
+  if (lean > 0) adjust.push(`During ${plural(lean, 'raise', 'raises')} your upper body tilted to the side.`);
+  if (input.trackingLosses > 0) {
+    adjust.push(
+      `The camera lost sight of you ${plural(input.trackingLosses, 'time', 'times')}. Movements during those moments were not counted.`,
+    );
+  }
+  if (wentWell.length === 0 && adjust.length === 0) {
+    adjust.push(`No repetitions were counted this time. Check that the camera faces you, with your shoulders, ${input.side} elbow and hips in view.`);
+  }
+
+  return {
+    exercise: 'shoulderRaise',
+    side: input.side,
+    reps: counted.length,
+    targetReps: input.targetReps,
+    attempts: input.attempts.length,
+    targetElevationDeg: input.targetElevationDeg,
+    peaksDeg: input.attempts.map((a) => a.peak),
+    bestElevation: input.bestElevation,
     issueCounts,
     trackingLosses: input.trackingLosses,
     wentWell,

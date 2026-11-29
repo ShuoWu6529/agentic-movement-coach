@@ -2,7 +2,7 @@
 // sees is each frame's `t`, so the same code runs live, on traces in tests, and in replay.
 //
 // Per frame: smoothing → per-frame gate → phase logic → CueGate → log row. The exercise (knee
-// extension, sit-to-stand) supplies measurements, calibration, counting and conditions; gating is the
+// extension, sit-to-stand, shoulder raise) supplies measurements, calibration, counting and conditions; gating is the
 // same for every exercise.
 // - A bad frame in the active set closes the cue gate at once and discards the attempt in progress.
 //   If bad frames last `tracking.unreliableAfterMs`, the phase changes to trackingLost.
@@ -33,7 +33,7 @@ import { isLegalSetTransition, type SetPhase } from './phases';
 export interface SetSessionOptions {
   config: TargetsConfig;
   exercise: BuiltExerciseId;
-  /** Anatomical side for knee extension; null for sit-to-stand. */
+  /** Anatomical side for knee extension (leg) and shoulder raise (arm); null for sit-to-stand. */
   side: Side | null;
   /** Frame size in pixels, for image-plane measurements. */
   video: { width: number; height: number };
@@ -61,7 +61,7 @@ export interface SetSnapshot {
    */
   lostText: string | null;
   countdownRemainingS: number | null;
-  /** Primary knee flexion this frame; null when tracking is unreliable or for other exercises. */
+  /** Primary angle this frame (knee flexion, shoulder elevation); null when tracking is unreliable or for sit-to-stand. */
   angle: number | null;
   reps: number;
   targetReps: number;
@@ -231,7 +231,7 @@ export class SetSession {
         } else {
           this.badSince = null;
           this.badReason = null;
-          const r = ex.step(t, value);
+          const r = ex.step(t, value, m);
           attemptStarted = r.startedAttempt;
           if (r.ended) this.recordAttempt(r.ended);
           events = r.events;
