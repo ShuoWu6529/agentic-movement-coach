@@ -1,9 +1,10 @@
 // Browser checks (PLANS.md §8): AC 1 and 5 with a fake camera, and AC 20 (log download validates) for
-// knee extension (M1) and sit-to-stand (M2).
+// knee extension (M1), sit-to-stand (M2) and shoulder raise (M3).
 
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { extension, kneeTrace, SETTLE } from '../fixtures/synthetic/kneeTrace';
+import { raise, shoulderRaiseTrace, SR_SETTLE } from '../fixtures/synthetic/shoulderRaiseTrace';
 import { cycle, sitToStandTrace, STS_SETTLE } from '../fixtures/synthetic/sitToStandTrace';
 import { logInvariantProblems } from '../src/core/log/invariants';
 import { SessionLogSchema } from '../src/core/log/schema';
@@ -111,4 +112,38 @@ test('replays a sit-to-stand trace and downloads a session log that validates (A
   expect(logInvariantProblems(parsed.data!)).toEqual([]);
   expect(log.exercise).toBe('sitToStand');
   expect(log.events.map((e: { ruleId?: string }) => e.ruleId).filter(Boolean)).toEqual(['STS-TEMPO-GOOD', 'STS-RISE-FAST']);
+});
+
+test('replays a shoulder-raise trace and downloads a session log that validates (AC 12, 13, 20)', async ({ page }, info) => {
+  const trace = shoulderRaiseTrace({
+    side: 'right',
+    segments: [...SR_SETTLE, ...raise(95), ...raise(95, { lean: 15 }), { ms: 600, noPose: true }, { ms: 1500, elevation: 5 }],
+  });
+  await page.goto('./');
+  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.getByLabel('Pose trace file (.json)').setInputFiles({
+    name: 'synthetic-sr.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(trace)),
+  });
+  await page.getByLabel('Exercise', { exact: true }).selectOption('shoulderRaise');
+  await page.getByLabel('Arm', { exact: true }).selectOption('right');
+  await page.getByRole('button', { name: 'Replay trace' }).click();
+  await expect(page.getByRole('heading', { name: 'Set summary' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel('Repetitions completed')).toContainText('2 /');
+  await expect(page.getByLabel('Best elevation')).toContainText('target 90°');
+
+  await page.getByText('Research export').click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download session log' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^session-shoulder-raise-right-.*\.json$/);
+  const path = info.outputPath('log.json');
+  await download.saveAs(path);
+  const log = JSON.parse(await readFile(path, 'utf8'));
+  const parsed = SessionLogSchema.safeParse(log);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues.slice(0, 3))).toBe(true);
+  expect(logInvariantProblems(parsed.data!)).toEqual([]);
+  expect(log).toMatchObject({ exercise: 'shoulderRaise', side: 'right' });
+  expect(log.events.map((e: { ruleId?: string }) => e.ruleId).filter(Boolean)).toEqual(['SR-RANGE-GOOD', 'SR-LEAN']);
 });

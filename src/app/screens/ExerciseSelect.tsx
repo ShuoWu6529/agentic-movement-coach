@@ -118,7 +118,7 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
       {hasSide && (
         <label className={styles.field}>
           {exercise === 'shoulderRaise' ? 'Arm' : 'Leg'}
-          <select value={side} onChange={(e) => setSide(e.target.value as Side)}>
+          <select aria-label={exercise === 'shoulderRaise' ? 'Arm' : 'Leg'} value={side} onChange={(e) => setSide(e.target.value as Side)}>
             <option value="left">Left</option>
             <option value="right">Right</option>
           </select>
