@@ -2,7 +2,7 @@
 // sees is each frame's `t`, so the same code runs live, on traces in tests, and in replay.
 //
 // Per frame: smoothing → per-frame gate → phase logic → CueGate → log row. The exercise (knee
-// extension, sit-to-stand) supplies measurements, calibration, counting and conditions; gating is the
+// extension, sit-to-stand, shoulder raise) supplies measurements, calibration, counting and conditions; gating is the
 // same for every exercise.
 // - A bad frame in the active set closes the cue gate at once and discards the attempt in progress.
 //   If bad frames last `tracking.unreliableAfterMs`, the phase changes to trackingLost.
@@ -13,7 +13,8 @@
 // - The frame that completes the last repetition ends the set, unless an advice condition about the
 //   final attempt holds on it (a sit-to-stand lowered too fast, say). Then counting stops and the set
 //   screen stays up until that cue has been shown for `cues.displayMs` (or can no longer be shown),
-//   and an unreliable frame ends it at once (docs/definitions.md).
+//   and an unreliable frame ends it at once (docs/definitions.md). A live condition (shoulder raise's
+//   lean) is still re-checked in that window, so one that clears before its dwell is not shown.
 
 import type { Baseline } from '../calibration';
 import type { TargetsConfig } from '../config/schema';
@@ -33,7 +34,7 @@ import { isLegalSetTransition, type SetPhase } from './phases';
 export interface SetSessionOptions {
   config: TargetsConfig;
   exercise: BuiltExerciseId;
-  /** Anatomical side for knee extension; null for sit-to-stand. */
+  /** Anatomical side for knee extension (leg) and shoulder raise (arm); null for sit-to-stand. */
   side: Side | null;
   /** Frame size in pixels, for image-plane measurements. */
   video: { width: number; height: number };
@@ -61,7 +62,7 @@ export interface SetSnapshot {
    */
   lostText: string | null;
   countdownRemainingS: number | null;
-  /** Primary knee flexion this frame; null when tracking is unreliable or for other exercises. */
+  /** Primary angle this frame (knee flexion, shoulder elevation); null when tracking is unreliable or for sit-to-stand. */
   angle: number | null;
   reps: number;
   targetReps: number;
@@ -212,7 +213,11 @@ export class SetSession {
         }
         break;
       case 'active':
-        if (this.finalCues) break; // counting has stopped after the last repetition
+        if (this.finalCues) {
+          // Counting has stopped after the last repetition, but a live condition may still clear.
+          if (value !== null) ex.refresh(t, value, m);
+          break;
+        }
         if (value === null) {
           if (this.badSince === null) {
             this.badSince = t;
@@ -231,7 +236,7 @@ export class SetSession {
         } else {
           this.badSince = null;
           this.badReason = null;
-          const r = ex.step(t, value);
+          const r = ex.step(t, value, m);
           attemptStarted = r.startedAttempt;
           if (r.ended) this.recordAttempt(r.ended);
           events = r.events;
@@ -259,7 +264,9 @@ export class SetSession {
     if (this.phaseNow === 'active') {
       if (this.finalCues) {
         open = usable;
-        conditions = usable ? this.finalCues : [];
+        // Only the final attempt's conditions, and only while they still hold.
+        const now = new Set(ex.conditions().map((c) => `${c.ruleId}#${c.attemptIndex}`));
+        conditions = usable ? this.finalCues.filter((c) => now.has(`${c.ruleId}#${c.attemptIndex}`)) : [];
         finishNow = !usable;
       } else if (ex.reps >= ex.targetReps) {
         // The frame that completes the last repetition. Positive feedback is not shown on it, because

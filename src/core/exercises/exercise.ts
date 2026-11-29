@@ -7,7 +7,7 @@ import type { PoseFrame } from '../pose';
 import type { GateReason } from '../reliability';
 import type { CueCandidate } from '../rules/cueGate';
 import type { IssueCategory } from '../rules/registry';
-import type { KneeSummary, SitToStandSummary } from '../summary';
+import type { SetSummary } from '../summary';
 import type { BuiltExerciseId, Side } from '../types';
 
 /** One attempt (docs/definitions.md), logged as an `attempt` event when it ends. */
@@ -16,7 +16,7 @@ export interface AttemptRecord {
   tStart: number;
   tEnd: number;
   counted: boolean;
-  /** Best value reached: smallest knee flexion, or highest stand progress. */
+  /** Best value reached: smallest knee flexion, highest stand progress, or highest shoulder elevation. */
   peak: number;
   holdMs?: number;
   riseMs?: number;
@@ -32,7 +32,7 @@ export interface ExerciseStep {
   events: CueCandidate[];
 }
 
-/** Sit-to-stand calibrates seated, then standing; knee extension only seated. */
+/** Sit-to-stand calibrates seated, then standing; knee extension and shoulder raise only once ('seated'). */
 export type CalibrationStage = 'seated' | 'standing';
 
 export interface CalibrationStep {
@@ -44,7 +44,7 @@ export interface CalibrationStep {
 
 /** Live readouts for the set screen. Fields an exercise doesn't measure are null. */
 export interface LiveReadout {
-  /** Primary knee flexion this frame. */
+  /** Primary angle this frame: knee flexion, or shoulder elevation. */
   angle: number | null;
   holdRemainingMs: number | null;
   /** Rise and lower time of the last completed repetition. */
@@ -89,13 +89,24 @@ export interface Exercise {
    * A reason makes the frame unreliable, exactly like a failed gate (R-S1); null means it is fine.
    */
   checkInSet(m: Measures): GateReason | null;
-  /** The engine's input this frame, or null when it can't be computed (handled as unreliable). */
+  /**
+   * The engine's primary input this frame, or null when it can't be computed (handled as unreliable).
+   * An exercise that needs more than one value (shoulder raise: elevation and trunk lean) returns null
+   * when any of them is missing, and reads the others from `m` in `step`.
+   */
   input(m: Measures): number | null;
-  step(t: number, value: number): ExerciseStep;
+  step(t: number, value: number, m: Measures): ExerciseStep;
+  /**
+   * After the last repetition, while its advice cue waits to be shown, counting has stopped but a
+   * live condition (shoulder raise's lean) must still clear when the patient corrects it. Updates
+   * live conditions only: no counting, no attempts. Exercises whose conditions are fixed once an
+   * attempt ends (knee extension, sit-to-stand) do nothing.
+   */
+  refresh(t: number, value: number, m: Measures): void;
   /** Advice conditions that hold now, for the cue gate. */
   conditions(): CueCandidate[];
   /** Tracking loss or end of set: drops the attempt in progress, or closes it if it already counted. */
   discard(t: number): AttemptRecord | null;
   live(value: number | null): LiveReadout;
-  summary(attempts: readonly AttemptRecord[], trackingLosses: number): KneeSummary | SitToStandSummary;
+  summary(attempts: readonly AttemptRecord[], trackingLosses: number): SetSummary;
 }

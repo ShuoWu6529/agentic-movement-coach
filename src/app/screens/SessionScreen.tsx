@@ -151,7 +151,8 @@ function Hud({
   const { exercise, side } = state.selection;
   const ke = state.config.exercises.kneeExtension;
   const sts = state.config.exercises.sitToStand;
-  const targetReps = exercise === 'sitToStand' ? sts.reps : ke.reps;
+  const sr = state.config.exercises.shoulderRaise;
+  const targetReps = state.config.exercises[exercise].reps;
   const resuming = view?.resuming ?? false;
   const back = (
     <button type="button" className={styles.secondary} onClick={() => dispatch({ type: 'back' })}>
@@ -202,10 +203,13 @@ function Hud({
               // trunk joints are tracked, so the app can't tell which position is still to come.
               'Stand up and hold still while we note your standing position. If you were already standing, sit down and hold still instead.'
             : 'Sit upright with your feet on the floor while we note your seated position.'
-          : `Rest your ${side} foot on the floor with the knee bent while we note your starting position.`;
+          : exercise === 'shoulderRaise'
+            ? 'Face the camera, upright, with both arms relaxed at your sides while we note your starting position.'
+            : `Rest your ${side} foot on the floor with the knee bent while we note your starting position.`;
+      const heading = standing ? 'Now change position and hold still' : exercise === 'shoulderRaise' ? 'Hold still for a moment' : 'Sit still for a moment';
       return (
         <div className={styles.hud}>
-          <h1 className={styles.heading}>{standing ? 'Now change position and hold still' : 'Sit still for a moment'}</h1>
+          <h1 className={styles.heading}>{heading}</h1>
           <p role="status" className={styles.message}>
             {view?.calibrationText ?? prompt}
           </p>
@@ -243,6 +247,17 @@ function Hud({
               <div>
                 <dt>Target pace</dt>
                 <dd>Up {range(sts.riseMs)}, down {range(sts.lowerMs)}</dd>
+              </div>
+            </dl>
+          ) : exercise === 'shoulderRaise' ? (
+            <dl className={styles.readouts}>
+              <div>
+                <dt>Arm raise</dt>
+                <dd aria-label="Arm elevation">{view?.angle != null ? `${view.angle}°` : '–'}</dd>
+              </div>
+              <div>
+                <dt>Target</dt>
+                <dd>{sr.targetElevationDeg}° from your side</dd>
               </div>
             </dl>
           ) : (

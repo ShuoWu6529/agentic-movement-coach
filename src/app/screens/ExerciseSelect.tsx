@@ -41,12 +41,22 @@ export function ExerciseSelect({ onChoose }: { onChoose: (s: Selection) => void 
             <span id="sitToStand-camera" className={styles.camera}>{EXERCISE_INFO.sitToStand.camera}</span>
           </button>
         </li>
-        <li>
-          {/* Built in milestone M3 (SPEC 4.1 build order). */}
-          <button type="button" className={styles.option} disabled aria-describedby="shoulderRaise-camera">
-            <span className={styles.name}>{EXERCISE_INFO.shoulderRaise.name}</span>
-            <span id="shoulderRaise-camera" className={styles.camera}>{EXERCISE_INFO.shoulderRaise.camera} Coming soon.</span>
-          </button>
+        <li className={styles.option}>
+          <span className={styles.name}>{EXERCISE_INFO.shoulderRaise.name}</span>
+          <span className={styles.camera}>{EXERCISE_INFO.shoulderRaise.camera} Which arm is this set for?</span>
+          <span className={styles.sides}>
+            {SIDES.map((side) => (
+              <button
+                key={side}
+                type="button"
+                className={styles.side}
+                aria-label={`${EXERCISE_INFO.shoulderRaise.name}, ${side} arm`}
+                onClick={() => onChoose({ exercise: 'shoulderRaise', side, source: { kind: 'camera' } })}
+              >
+                {side === 'left' ? 'Left arm' : 'Right arm'}
+              </button>
+            ))}
+          </span>
         </li>
       </ul>
       <TraceReplay onChoose={onChoose} />
@@ -60,6 +70,7 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [side, setSide] = useState<Side>('left');
   const [exercise, setExercise] = useState<BuiltExerciseId>('kneeExtension');
+  const hasSide = exercise !== 'sitToStand';
 
   async function onFile(file: File | undefined) {
     setLoaded(null);
@@ -101,12 +112,13 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
         <select aria-label="Exercise" value={exercise} onChange={(e) => setExercise(e.target.value as BuiltExerciseId)}>
           <option value="kneeExtension">{EXERCISE_INFO.kneeExtension.name}</option>
           <option value="sitToStand">{EXERCISE_INFO.sitToStand.name}</option>
+          <option value="shoulderRaise">{EXERCISE_INFO.shoulderRaise.name}</option>
         </select>
       </label>
-      {exercise === 'kneeExtension' && (
+      {hasSide && (
         <label className={styles.field}>
-          Leg
-          <select value={side} onChange={(e) => setSide(e.target.value as Side)}>
+          {exercise === 'shoulderRaise' ? 'Arm' : 'Leg'}
+          <select aria-label={exercise === 'shoulderRaise' ? 'Arm' : 'Leg'} value={side} onChange={(e) => setSide(e.target.value as Side)}>
             <option value="left">Left</option>
             <option value="right">Right</option>
           </select>
@@ -117,7 +129,7 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
         type="button"
         className={styles.side}
         disabled={!loaded}
-        onClick={() => loaded && onChoose({ exercise, side: exercise === 'kneeExtension' ? side : null, source: loaded.trace })}
+        onClick={() => loaded && onChoose({ exercise, side: hasSide ? side : null, source: loaded.trace })}
       >
         Replay trace
       </button>

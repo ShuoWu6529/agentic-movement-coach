@@ -3,7 +3,7 @@
 // lies closer than `tracking.boundsMargin` to the frame edge.
 
 import type { TargetsConfig } from './config/schema';
-import { imagePoint, legJoints, TRUNK_JOINTS } from './pose';
+import { armJoints, imagePoint, legJoints, TRUNK_JOINTS } from './pose';
 import type { BuiltExerciseId, Side } from './types';
 
 /** `scale`: the body's size in the picture no longer matches calibration (sit-to-stand, during the set). */
@@ -21,6 +21,8 @@ export interface GateResult {
 /**
  * Joints that must be tracked reliably. Knee extension: the chosen side's hip, knee and ankle.
  * Sit-to-stand: both shoulders and both hips only, because the chair can hide the legs (M0.5 S6).
+ * Shoulder raise: the chosen arm's shoulder and elbow (elevation), and both shoulders and both hips
+ * (the trunk midline, for elevation and lean). The wrist is not needed.
  */
 export function requiredJoints(exercise: BuiltExerciseId, side: Side | null): number[] {
   switch (exercise) {
@@ -31,6 +33,11 @@ export function requiredJoints(exercise: BuiltExerciseId, side: Side | null): nu
     }
     case 'sitToStand':
       return [...TRUNK_JOINTS];
+    case 'shoulderRaise': {
+      if (!side) throw new Error('Shoulder raise needs a side');
+      const a = armJoints(side);
+      return [a.shoulder, a.elbow, ...TRUNK_JOINTS.filter((j) => j !== a.shoulder)];
+    }
   }
 }
 

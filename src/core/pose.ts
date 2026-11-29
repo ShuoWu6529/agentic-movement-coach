@@ -78,6 +78,18 @@ export function legJoints(side: Side): LegJoints {
 /** Both shoulders and both hips: the joints sit-to-stand relies on, since the chair can hide the legs. */
 export const TRUNK_JOINTS: readonly number[] = [LM.leftShoulder, LM.rightShoulder, LM.leftHip, LM.rightHip];
 
+export interface ArmJoints {
+  shoulder: number;
+  elbow: number;
+  wrist: number;
+}
+
+export function armJoints(side: Side): ArmJoints {
+  return side === 'left'
+    ? { shoulder: LM.leftShoulder, elbow: LM.leftElbow, wrist: LM.leftWrist }
+    : { shoulder: LM.rightShoulder, elbow: LM.rightElbow, wrist: LM.rightWrist };
+}
+
 export function otherSide(side: Side): Side {
   return side === 'left' ? 'right' : 'left';
 }
@@ -85,6 +97,10 @@ export function otherSide(side: Side): Side {
 const JOINT_LABEL: Record<number, string> = {
   [LM.leftShoulder]: 'left shoulder',
   [LM.rightShoulder]: 'right shoulder',
+  [LM.leftElbow]: 'left elbow',
+  [LM.rightElbow]: 'right elbow',
+  [LM.leftWrist]: 'left wrist',
+  [LM.rightWrist]: 'right wrist',
   [LM.leftHip]: 'left hip',
   [LM.rightHip]: 'right hip',
   [LM.leftKnee]: 'left knee',

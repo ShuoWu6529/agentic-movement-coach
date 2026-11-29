@@ -13,7 +13,7 @@ import type { CameraErrorKind } from '../../pose/cameraErrors';
 
 export interface Selection {
   exercise: BuiltExerciseId;
-  /** Anatomical side for knee extension; null for sit-to-stand. */
+  /** Anatomical side: the leg for knee extension, the arm for shoulder raise; null for sit-to-stand. */
   side: Side | null;
   source: { kind: 'camera' } | { kind: 'trace'; name: string; trace: PoseTrace };
 }
