@@ -19,7 +19,7 @@ Open http://localhost:5173, choose an exercise, and allow camera access.
 
 v1 supports a laptop or desktop webcam only, not phones or tablets.
 
-Therapist targets live in `public/config/targets.json`. Edit the file and reload the page to apply changes.
+Therapist targets live in `public/config/targets.json`. Edit the file and reload the page to apply changes. Or open **Therapist settings** below the exercise list: it shows the same values with their allowed ranges, names any value out of range at its field, and refuses to apply until every value is valid. Settings applied there last until the page is reloaded. **Export JSON** saves them as a `targets.json` file that can replace the one in `public/config/`, and **Import JSON** loads such a file back into the form.
 
 ## Checks
 

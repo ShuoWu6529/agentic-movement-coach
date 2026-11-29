@@ -82,7 +82,7 @@ export function labelOf(rowKey: string): string | undefined {
   return LABELS[rowKey];
 }
 
-const UNITS: Record<string, string> = { deg: '°', ms: ' ms', s: ' s', fps: ' fps', luma: ' / 255' };
+const UNITS: Record<string, string> = { deg: '°', ms: ' ms', s: ' s', fps: ' fps', luma: '' };
 
 /** "1–50", "0–90°", "100–20000 ms". */
 export function rangeText(field: ConfigField & { kind: 'number' }): string {

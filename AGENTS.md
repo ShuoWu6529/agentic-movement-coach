@@ -34,7 +34,7 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint
 
 - `src/core/`: pure logic (config; gate, framing, calibration; exercise engines; cue gate; `SetSession`; summary; log and trace schemas).
 - `src/pose/`: browser edges (MediaPipe `PoseEngine`, camera and trace frame sources, watchdog).
-- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens, components).
+- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form, components).
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
 - `docs/definitions.md`: attempt, repetition, angle, latency and scoring definitions.

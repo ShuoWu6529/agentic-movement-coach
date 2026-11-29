@@ -13,7 +13,8 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | M1 Seated knee extension | **Done** (2026-11-27) | Core (`src/core`: gate, framing with side check, calibration, knee engine, cue gate, `SetSession`, summary, log build and invariants), browser edges (`src/pose`: async `PoseEngine`, `CameraSource`, `TraceSource`, watchdog), app shell (phase reducer, `SetRunner`, screens, summary and export). 111 Vitest tests, including the randomized no-cue-on-unreliable-frame test, run on synthetic traces (`fixtures/synthetic/`). Audited against the 2026-11-27 SPEC (webcam only, `full` only): `fetch-models` fetches only `full` and removes any other model file, so builds no longer ship `lite`; `PoseEngine` and the frame sources are `full`-only; trace replay refuses `lite` traces, so the app never writes `'lite'` to a log; the camera-denied help gives desktop Chrome and Safari steps instead of iPhone steps. 3 Playwright tests (fake-camera smoke, permission denied, log download) pass on the production build and are in CI. The owner's manual checks passed on 2026-11-27 on a laptop webcam in desktop Chrome (`device.clock`: `captureTime`); see **M1 manual checks** below. |
 | M2 Sit-to-stand | **Done** (2026-11-29) | Core: `SetSession` now runs any `Exercise` (`src/core/exercises/exercise.ts`); knee extension is wrapped unchanged. Sit-to-stand engine with trunk-only required joints (both shoulders and hips), two-stage calibration (seated, then standing), full-cycle counting, rise and lower tempo with the four tempo cues and `STS-TEMPO-GOOD`, and a tempo summary. Config schema v2 adds `sitToStand.minStandRise`. App: sit-to-stand on the exercise list and in trace replay, its calibration and set screens, and its summary. 155 Vitest tests (41 new for M2), including the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic sit-to-stand traces (`fixtures/synthetic/sitToStandTrace.ts`); 4 Playwright tests, one new (sit-to-stand log download). The owner's first manual set (2026-11-28) found a false repetition and six missed ones. Both were fixed the same day with the body-size guard (config schema v3), recalibration after Resume and calibration holds in either order; the set now replays to 5 of 5. A review the same day found three follow-ups, now fixed: calibration paired holds taken at different distances, the second calibration prompt assumed a seated first hold, and the guard's distance message never showed. PRs #12, #13 and #14 merged. The owner's live re-check with the fixes passed on 2026-11-29 on the laptop webcam in desktop Chrome; see **M2 manual checks** below. |
 | M3 Shoulder raise | **Done** (2026-11-29) | Core: shoulder-raise engine (`src/core/exercises/shoulderRaise.ts`) for one arm with a front camera. Elevation is the image-plane angle between the upper arm and the trunk midline (`shoulderElevation`, world angle logged as `shoulderElevation3d`). Trunk lean is the change in the trunk midline's tilt from the tilt recorded at calibration (`trunkTilt`, `trunkLean`). One count per attempt, on reaching the target; an attempt runs from above to below `resetElevationDeg`. Cues `SR-RANGE-LOW`, `SR-LEAN` and `SR-RANGE-GOOD`. Required joints: the chosen shoulder and elbow and both shoulders and hips. No config shape change (the v3 config already had `shoulderRaise` and its dwell times), so `schemaVersion` stays 3; the log stays v2. App: left or right arm on the exercise list and in trace replay, calibration prompt, elevation readout, summary with best elevation and each raise's peak. 191 Vitest tests (36 new for M3), including hover and reset-threshold counting (AC 12), lean against an already tilted baseline with and without a cue (AC 13), config changes (AC 14), tracking loss (AC 16, 17), and the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic front-view traces (`fixtures/synthetic/shoulderRaiseTrace.ts`); 5 Playwright tests, one new (shoulder-raise log download). The owner's first manual set (2026-11-29, left arm) passed on counting, short raises, pausing and the log, and settled the image-plane angle as primary; the owner then reported that the remaining checks (right arm, lean for AC 13, hovering, a mid-raise cover, the elbow message and a config reload) passed live the same day. No log from those checks was reviewed for this record. PR #16 merged. The owner confirmed the M3 decisions on 2026-11-29; see **M3 manual checks** below. After the M3 acceptance review (2026-11-29) the set stays open after the last count until the arm is lowered, so the final raise's peak is recorded in full (196 Vitest tests); not yet re-checked live. |
-| M4–M8 | Not started | |
+| M4 Settings form | **Built, awaiting owner check** (2026-11-29) | Core: `src/core/config/fields.ts` generates the form's fields from the zod schema (min, max, whole-number flag, unit; `cues.dwellMs` keys from the config being edited) and checks a form draft with the same `checkConfig` as the JSON loader, so the form can only produce a config the file loader also accepts. App: a `settings` phase reached from the exercise list ("Therapist settings"), with every value grouped by exercise and a collapsed research section, each with its range, unit and config path. A problem is named at its field (`aria-invalid` and a message) and in a summary, and "Use these settings" stays disabled, so no set can start (AC 15). Export JSON downloads `targets.json` in the file's layout; Import JSON loads a file into the form, or names its problems and leaves the form unchanged; Reset to file restores the loaded `targets.json`. Applied values last until reload, and the exercise list says when they are in use. No config shape, `schemaVersion`, log or rule ID change. 221 Vitest tests (25 new for M4): form → JSON → load round trip with the same values and hash (AC 14); out-of-range, blank, fractional, inverted-range and cross-field values at the named field (AC 15); a shorter hold and fewer reps applied from the form end a replayed knee set at 2 of 2, and the session log records that config and its hash (AC 14); export, reset and import in the app; an invalid import refused. The 5 Playwright tests still pass on the build. See **M4 manual checks** below. |
+| M5–M8 | Not started | |
 
 ### M1 manual checks (passed 2026-11-27)
 
@@ -39,6 +40,31 @@ Owner decisions recorded with M1:
 - Phones and tablets were dropped on 2026-11-27 (SPEC C-1). v1 runs on a laptop or desktop webcam, and `npm run dev:https` was removed.
 - O-5: the owner confirmed that team members may record themselves, both for the spike and for the traces exported during M1–M5 manual checks. Volunteer recording is still gated. Recorded in SPEC O-5 on 2026-11-27.
 - `spike/` stays local and is not committed. Its takes go in `data/spike-takes/`, outside the folder the spike's dev server serves, and stay out of git (`data/` is ignored and checked by `check:data`).
+
+### M4 manual checks (to do)
+
+Run on the laptop in desktop Chrome, with `npm run dev`, and once with `npm run preview` after `npm run build`.
+
+- [ ] **Edit and use (AC 14).** Open Therapist settings, change knee extension `Hold time` and `Repetitions per set`, press "Use these settings", and run a knee set: the hold timer and the counter total follow the new values. The exercise list says edited settings are in use.
+- [ ] **Out of range (AC 15).** Enter a value outside its range (for example a visibility of 1.5) and a cross-field conflict (a knee start angle of 12°): each is named at its field and in the summary, and "Use these settings" stays disabled.
+- [ ] **Export and load back (AC 14).** Export JSON, replace `public/config/targets.json` with the downloaded file and reload: the app loads it, and the settings form shows the edited values. Restore the original file afterwards.
+- [ ] **Import and Reset.** Import the exported file into the form after a reload: the values appear and apply. Import a broken file: the problem is named and the form is unchanged. Reset to file restores `targets.json`.
+- [ ] **Reload.** Reload the page after applying edits: the file's values are back and the edited-settings notice is gone.
+
+**Decisions made in M4** (by the agent, from the plan and AC 14, 15; for the owner to confirm):
+
+- **A settings phase, entered from the exercise list.** The form is its own screen, so no exercise can be started from it. "Use these settings" applies a valid draft and returns to the list; Cancel discards it. The reducer checks the config again on apply and ignores anything the loader would refuse. The config-error state (bad `targets.json` at load) stays blocking, with no way into the form, as AC 15 requires.
+- **Explicit apply rather than live editing.** A draft with any problem can't reach a set, because the config in use only changes on apply.
+- **Every config value is in the form.** Exercise targets are always shown; tracking, framing, calibration, smoothing, cue timing, countdown and `configVersion` sit under a collapsed "research team" heading, which opens by itself if a value there has a problem. `schemaVersion` and `smoothing.kind` are fixed by the schema and shown read-only. The form edits the dwell times present in the config; it cannot add or remove rule IDs.
+- **Labels live in the app** (`src/app/settings/labels.ts`), not in schema metadata, so `src/core/config/schema.ts` is unchanged; a test fails if any config field has no label. Ranges and units come only from the schema.
+- **Reset** returns to the `targets.json` loaded at start-up, not to built-in defaults (there are none).
+- **The session log** embeds the config the set actually used and its hash, as before. A set run with form edits therefore has a different `config.hash` from the file's, and the M7 freeze lock will refuse it for the test split.
+- **Exported file:** named `targets.json`, two-space JSON in the same key order as the shipped file, so it can replace the file directly.
+
+**Open points found in M4:**
+
+1. The schema runs an exercise's cross-field check (for example the knee start angle against the target band) only once each of that exercise's values is valid, so while another value in the same exercise is blank, the conflict is not shown. The form stays blocked throughout, and the conflict appears as soon as the other value is fixed.
+2. Anyone at the computer can open Therapist settings; there are no accounts in v1 (SPEC §6). The link sits below the exercise list, and the page says it is for the therapist or research team.
 
 ### M3 manual checks (passed 2026-11-29)
 
@@ -450,7 +476,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
 - The M1 gating and log checks are re-run for this exercise.
 - Manual: real sets with a front camera.
 
-### M4 — Settings form
+### M4 — Settings form (built, awaiting owner check)
 
 **Scope:** a form generated from the schema metadata, with export, import and reset.
 
@@ -598,7 +624,7 @@ These fill gaps in SPEC sections 3–7. Confirm them with the therapist once one
 
 These are not needed for any acceptance criterion before the milestone shown:
 
-- Settings form: M4.
+- Settings form: M4 (built 2026-11-29).
 - Full Playwright suite: M5.
 - Report template and freeze lock: M7.
 - Contrast measure: dropped; mean brightness only.
