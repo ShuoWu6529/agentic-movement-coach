@@ -17,7 +17,7 @@ Open http://localhost:5173, choose an exercise, and allow camera access.
 - **Sit-to-stand:** place the camera in front of you, turned about 45° to one side, far enough back that your head and shoulders stay in the picture when you stand. Calibration asks you to sit still, then stand still (if you were standing at first, it asks you to sit instead); sit down again during the countdown. After the camera loses sight of you, Resume repeats this calibration, in case the camera moved.
 - **Shoulder raise:** choose the arm, and place the camera in front of you, facing you, with room to raise that arm out to the side. Calibration asks you to hold still with both arms relaxed at your sides. Each raise counts once when it reaches the target height. After the last one, the summary appears when you lower your arm.
 
-v1 supports a laptop or desktop webcam only, not phones or tablets. It has been tested in desktop Chrome on one laptop; other browsers and slower computers are not yet tested, and the minimum computer is not yet recorded.
+v1 supports a laptop or desktop webcam only, not phones or tablets. It has been tested on one laptop, in a desktop Chromium-based browser (which browser each check used was not recorded; the one reviewed session log came from Microsoft Edge). Other browsers and slower computers are not yet tested, and the minimum computer is not yet recorded.
 
 Before a set can start, the position check has to pass. If it doesn't, it says what to fix:
 
