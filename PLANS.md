@@ -14,7 +14,8 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | M2 Sit-to-stand | **Done** (2026-11-29) | Core: `SetSession` now runs any `Exercise` (`src/core/exercises/exercise.ts`); knee extension is wrapped unchanged. Sit-to-stand engine with trunk-only required joints (both shoulders and hips), two-stage calibration (seated, then standing), full-cycle counting, rise and lower tempo with the four tempo cues and `STS-TEMPO-GOOD`, and a tempo summary. Config schema v2 adds `sitToStand.minStandRise`. App: sit-to-stand on the exercise list and in trace replay, its calibration and set screens, and its summary. 155 Vitest tests (41 new for M2), including the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic sit-to-stand traces (`fixtures/synthetic/sitToStandTrace.ts`); 4 Playwright tests, one new (sit-to-stand log download). The owner's first manual set (2026-11-28) found a false repetition and six missed ones. Both were fixed the same day with the body-size guard (config schema v3), recalibration after Resume and calibration holds in either order; the set now replays to 5 of 5. A review the same day found three follow-ups, now fixed: calibration paired holds taken at different distances, the second calibration prompt assumed a seated first hold, and the guard's distance message never showed. PRs #12, #13 and #14 merged. The owner's live re-check with the fixes passed on 2026-11-29 on the laptop webcam in desktop Chrome; see **M2 manual checks** below. |
 | M3 Shoulder raise | **Done** (2026-11-29) | Core: shoulder-raise engine (`src/core/exercises/shoulderRaise.ts`) for one arm with a front camera. Elevation is the image-plane angle between the upper arm and the trunk midline (`shoulderElevation`, world angle logged as `shoulderElevation3d`). Trunk lean is the change in the trunk midline's tilt from the tilt recorded at calibration (`trunkTilt`, `trunkLean`). One count per attempt, on reaching the target; an attempt runs from above to below `resetElevationDeg`. Cues `SR-RANGE-LOW`, `SR-LEAN` and `SR-RANGE-GOOD`. Required joints: the chosen shoulder and elbow and both shoulders and hips. No config shape change (the v3 config already had `shoulderRaise` and its dwell times), so `schemaVersion` stays 3; the log stays v2. App: left or right arm on the exercise list and in trace replay, calibration prompt, elevation readout, summary with best elevation and each raise's peak. 191 Vitest tests (36 new for M3), including hover and reset-threshold counting (AC 12), lean against an already tilted baseline with and without a cue (AC 13), config changes (AC 14), tracking loss (AC 16, 17), and the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic front-view traces (`fixtures/synthetic/shoulderRaiseTrace.ts`); 5 Playwright tests, one new (shoulder-raise log download). The owner's first manual set (2026-11-29, left arm) passed on counting, short raises, pausing and the log, and settled the image-plane angle as primary; the owner then reported that the remaining checks (right arm, lean for AC 13, hovering, a mid-raise cover, the elbow message and a config reload) passed live the same day. No log from those checks was reviewed for this record. PR #16 merged. The owner confirmed the M3 decisions on 2026-11-29; see **M3 manual checks** below. After the M3 acceptance review (2026-11-29) the set stays open after the last count until the arm is lowered, so the final raise's peak is recorded in full (196 Vitest tests); not yet re-checked live. |
 | M4 Settings form | **Done** (2026-11-29) | Core: `src/core/config/fields.ts` generates the form's fields from the zod schema (min, max, whole-number flag, unit; `cues.dwellMs` keys from the config being edited) and checks a form draft with the same `checkConfig` as the JSON loader, so the form can only produce a config the file loader also accepts. App: a `settings` phase reached from the exercise list ("Therapist settings"), with every value grouped by exercise and a collapsed research section, each with its range, unit and config path. A problem is named at its field (`aria-invalid` and a message) and in a summary, and "Use these settings" stays disabled, so no set can start (AC 15). Export JSON downloads `targets.json` in the file's layout; Import JSON loads a file into the form, or names its problems and leaves the form unchanged; Reset to file restores the loaded `targets.json`. Applied values last until reload, and the exercise list says when they are in use. No config shape, `schemaVersion`, log or rule ID change. 221 Vitest tests (25 new for M4): form → JSON → load round trip with the same values and hash (AC 14); out-of-range, blank, fractional, inverted-range and cross-field values at the named field (AC 15); a shorter hold and fewer reps applied from the form end a replayed knee set at 2 of 2, and the session log records that config and its hash (AC 14); export, reset and import in the app; an invalid import refused. The 5 Playwright tests still pass on the build. The owner confirmed the M4 decisions on 2026-11-29 and reported the same day that the manual checks passed; see **M4 manual checks** below. After the M4 acceptance review (2026-11-29) the form shows readable units in its ranges (for example "0–1" and "0–0.2 of the picture size" instead of the schema's unit names), names neighbouring values by their labels in cross-field messages instead of by config keys, and accepts only decimal number text, so `0x10` is refused instead of applied as 16 (236 Vitest tests). No config, log or rule ID change; not yet re-checked live. |
-| M5–M8 | Not started | |
+| M5 Hardening | **In progress** (2026-11-29) | Code and automated checks done; the on-device checks below are the owner's. Framing now refuses to pass while the measured brightness is below `framing.minLuma`, even when every frame passes the gate, and says the room looks dim (AC 19, M0.5 S5). `minLuma` stays 40 with no config change: in the M0.5 takes (development data) S5 read 12–18 / 255 and every good-light take 101 or more. The same check runs after Resume. Frames with no brightness (trace replay) are judged by the gate alone (owner decision, 2026-11-29). The slow-device path is tested at session and app level (R-F1). `test/patientText.test.ts` reads every patient-facing string and JSX text (not the settings form or config, log and trace messages), plus each cue and framing message, and fails on diagnosis, prescription, target-change, pain, alarming or clinical-claim wording; nothing current is flagged (owner chose all patient text over cue texts only). Five new Playwright tests (owner's choice): a refused config blocks every set (AC 7, 15); tracking loss pauses with no feedback shown, keeps the completed repetition and discards the hold in progress, with `tracking_lost` within 1 s (AC 16–18); form settings change a replayed set and the exported file loads back (AC 14); the build served from a subpath loads everything under it (O-12). 248 Vitest tests (12 new), 10 Playwright tests. A clean clone (`git clone`, `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `build`, `test:e2e` with `CI=1`) passed on 2026-11-29, and `npm run dev` from it served the app, config, model and wasm. Not covered by that run: a fresh `npx playwright install` (the browser was cached), and a live set. See **M5 manual checks** below. |
+| M6–M8 | Not started | |
 
 ### M1 manual checks (passed 2026-11-27)
 
@@ -40,6 +41,31 @@ Owner decisions recorded with M1:
 - Phones and tablets were dropped on 2026-11-27 (SPEC C-1). v1 runs on a laptop or desktop webcam, and `npm run dev:https` was removed.
 - O-5: the owner confirmed that team members may record themselves, both for the spike and for the traces exported during M1–M5 manual checks. Volunteer recording is still gated. Recorded in SPEC O-5 on 2026-11-27.
 - `spike/` stays local and is not committed. Its takes go in `data/spike-takes/`, outside the folder the spike's dev server serves, and stay out of git (`data/` is ignored and checked by `check:data`).
+
+### M5 manual checks (to do)
+
+Run by the owner on each target computer, in desktop Chrome, with `npm run preview` after `npm run build` (the build the README gives reviewers). Team members may record themselves (SPEC O-5). Keep each session log in `data/m5-manual/` (not committed). Only one laptop has been tested so far, so "each target computer" is that laptop plus at least one lower-end one.
+
+- [ ] **Dim room (AC 19, M5 exit).** Sit in place with the room as dim as M0.5 S5 (one lamp off, curtains drawn): the position check says "The room looks dim" and Start set stays disabled, even though the skeleton tracks you. Turn the light on: the message clears and Start set is enabled after about a second. Repeat after a Resume.
+- [ ] **Covered camera and joint out of view (AC 16, 17).** Mid-set, for each exercise: cover the camera, then separately move a required joint out of the picture. "Can't see you well" appears within about 1 second, with no cue. Completed repetitions are kept, the one in progress is not counted, and Resume continues the set.
+- [ ] **Feedback delay (AC 21, O-2).** From the session logs, the median and worst `shownAt − onsetT` over every cue, and over advice cues alone. *First data point (the M3 first-set log, 2026-11-29, laptop, `captureTime`; its user agent reports Microsoft Edge 158, not Chrome, so record which browser each check used): 12 cues, median about 24–31 ms, worst 378 ms. The 3 advice cues (`SR-RANGE-LOW`) took 320–378 ms, because their 300 ms dwell counts toward the delay (M1 open point 1). Tracking-loss delay was 304 ms twice.*
+- [ ] **Lower-end laptop (O-6, R-F1).** Run one set of each exercise on an older or slower laptop. Note the computer, browser, `model.delegate` and the frame rate from the log. If it falls below `tracking.minFps`, the position check says tracking is running slowly and no set can start.
+- [ ] **Minimum device spec (O-6).** From the runs above, record the slowest computer that passed in SPEC O-6 and in the README.
+- [ ] **README walkthrough (AC 28).** On a machine that has not run the project, follow the README from `git clone` to one complete set of each exercise.
+- [ ] **Cue wording (R-S2, R-S3).** A therapist reads every cue and summary note. Waits on O-4; the automated check above is in place until then.
+
+**Decisions made in M5** (by the owner, 2026-11-29, when the agent flagged them before editing):
+
+- **No brightness, no block.** A frame whose brightness was not measured (trace replay, since traces carry none, or a camera frame the canvas could not read) is judged by the reliability gate alone. The pose trace format is unchanged.
+- **The text check covers all patient text**, not only the cue texts.
+- **The remaining Playwright tests** are the four listed in Status: config error, tracking loss, settings round trip, subpath build.
+
+**Open points found in M5:**
+
+1. Brightness is checked only by the framing check (at the start and after Resume), not during calibration or the set. If the room darkens mid-set, only the gate protects the set, and M0.5 S5 showed the gate does not trip in dim light.
+2. Pose traces carry no brightness, so a replayed session cannot show whether the room was dim. If M6 or M7 need it, the trace needs an optional `luma` field and a `schemaVersion` bump.
+3. With the 300 ms dwell on `KE-RANGE-LOW`, `SR-RANGE-LOW` and `SR-LEAN`, advice cues cannot meet the 300 ms median on their own (M1 open point 1; the first live data point above agrees). The dwell is tuned on development data (M7, O-7).
+4. The text check is a word list: it catches the wording it lists, not every possible problem. The therapist read-through stays required.
 
 ### M4 manual checks (passed 2026-11-29)
 
@@ -201,7 +227,7 @@ Also in M2, not needing a decision:
 | Config validation | zod is the single source of truth for the config schema, the settings-form metadata (min, max, unit) and the generated log JSON Schema | |
 | UI state | A `useReducer` phase machine, plus a small external store (`useSyncExternalStore`) for live values | Per-frame work stays out of React renders. |
 | Styling | CSS modules, no UI kit | C-8. |
-| Tests | Vitest and React Testing Library. Playwright with a fake camera for one smoke test and the permission-denied path | The full end-to-end suite is deferred to M5. |
+| Tests | Vitest and React Testing Library. Playwright on the production build: fake-camera smoke test, permission denied, log download per exercise, and (M5) config error, tracking loss, settings round trip and a subpath build | |
 | Scoring script | Python ≥ 3.11, standard library plus `jsonschema` and `pytest` | |
 | CI | GitHub Actions: typecheck, lint, Vitest, build, Playwright smoke, pytest, and a check that nothing under `data/` is tracked | |
 
@@ -228,9 +254,9 @@ Gating has two layers.
   - the log row is written with `trackingOk: false` and no cue.
 - **Debounced phase change.** If frames stay unreliable for `tracking.unreliableAfterMs` (target 500 ms or less), the app shows the "can't see you well" state, where only `status` messages appear. After `tracking.recoverAfterMs` of reliable frames it shows "Ready to continue — press Resume", then a short framing check and countdown. Completed repetitions are kept.
 - **Scope.** The gate runs from the framing check through the end of the set. Losing tracking during calibration restarts calibration. Losing it during the countdown returns to the framing check.
-- **Framing pass** needs reliable frames continuously for `framing.stableMs` (about 1 s) and an effective frame rate of at least `tracking.minFps`. For side-view exercises, the chosen side's joints must also be the more visible ones, because the model can swap the near and far legs. Mean brightness only chooses the message ("lighting looks dim"); it never lets a set start by itself (AC 19).
+- **Framing pass** needs reliable frames continuously for `framing.stableMs` (about 1 s) and an effective frame rate of at least `tracking.minFps`. For side-view exercises, the chosen side's joints must also be the more visible ones, because the model can swap the near and far legs. Since M5, a measured mean brightness below `framing.minLuma` also blocks the pass, even when every frame passes the gate, and shows "the room looks dim" (AC 19). Brightness never lets a set start by itself. Frames with no brightness measurement (trace replay; traces carry none) are judged by the gate alone. The same check runs after Resume. Brightness is not checked during calibration or the set, where the gate alone applies.
 
-M0.5 measured this signal on 2026-11-27 (`docs/spike-notes.md`). The gate above, at `minVisibility` 0.5 and `boundsMargin` 0.02, passed on the laptop webcam. It caught every bad frame within 0 ms and flagged 0.32% of good frames. Visibility alone was not enough: an off-frame knee kept visibility 0.80, and only the bounds check caught it. Dim light did not trip the gate, so framing gets a brightness or jitter term in M5. The framing side check stays mandatory.
+M0.5 measured this signal on 2026-11-27 (`docs/spike-notes.md`). The gate above, at `minVisibility` 0.5 and `boundsMargin` 0.02, passed on the laptop webcam. It caught every bad frame within 0 ms and flagged 0.32% of good frames. Visibility alone was not enough: an off-frame knee kept visibility 0.80, and only the bounds check caught it. Dim light did not trip the gate, so in M5 framing refuses to pass below `framing.minLuma` (see above). The framing side check stays mandatory.
 
 ## 4. Project structure
 
@@ -240,7 +266,7 @@ src/
   core/       Pure logic: types, geometry, smoothing, reliability, framing, calibration,
               exercises/ (kneeExtension, sitToStand, shoulderRaise), rules/ (registry, cueGate),
               summary, config/ (schema, load, hash), log/ (schema, recorder, invariants, export), trace/
-  pose/       Browser adapters: PoseEngine, camera, frameSource, brightness, watchdog
+  pose/       Browser adapters: PoseEngine, camera (also measures brightness), frameSource, watchdog
 public/config/targets.json    Therapist config, fetched at runtime without caching
 public/models/, public/wasm/  Fetched by script, not committed
 scripts/                      fetch-models, extract (video to trace), replay (trace to session log, in Node)
@@ -568,12 +594,12 @@ Gated on O-4 and O-5.
 | 11 | U: fast, slow and in-range tempo. C: tempo in the summary. |
 | 12 | U: reset threshold behavior. |
 | 13 | U: lean relative to a baseline that is already tilted. |
-| 14 | U: one trace under two configs gives different counts, hold length and cue timing. U: form → JSON → load round trip. M: edit `targets.json` and reload under `dev` and `preview`. |
-| 15 | U: missing file, malformed JSON, wrong type, out-of-range value, unknown `schemaVersion`. C: the error names the field and no set can start. |
-| 16 | U: phase change within `unreliableAfterMs`. U: randomized test that no cue appears on any frame whose gate failed, including during the debounce. U: watchdog with no frames. M: cover the camera. S: `tracking_lost.t − firstBadT` from logs. |
-| 17 | U: dropout mid-hold and mid-rise discards the attempt. C: Resume flow. M. |
+| 14 | U: one trace under two configs gives different counts, hold length and cue timing. U: form → JSON → load round trip. E: form settings change a replayed set; the exported file loads back. M: edit `targets.json` and reload under `dev` and `preview`. |
+| 15 | U: missing file, malformed JSON, wrong type, out-of-range value, unknown `schemaVersion`. C: the error names the field and no set can start. E: out-of-range and broken file on the build. |
+| 16 | U: phase change within `unreliableAfterMs`. U: randomized test that no cue appears on any frame whose gate failed, including during the debounce. U: watchdog with no frames. E: replayed tracking loss, no feedback shown, `tracking_lost` within 1 s. M: cover the camera. S: `tracking_lost.t − firstBadT` from logs. |
+| 17 | U: dropout mid-hold and mid-rise discards the attempt. C: Resume flow. E: replayed dropout mid-hold, Resume, completed repetitions kept. M. |
 | 18 | U: log invariants on fixture sessions. S: `validate_logs.py` on every real log. |
-| 19 | U: framing never passes without `stableMs` of reliable frames. M: dim room on each target device. |
+| 19 | U: framing never passes without `stableMs` of reliable frames, nor below `framing.minLuma` with reliable frames (M5). C: Start set stays disabled in a dim room. M: dim room on each target device. |
 | 20 | U: logs validate against the schema. E: download and validate. |
 | 21 | U: pytest on logs with known delays. M: live sessions on target devices. |
 | 22 | S: `validate_dataset.py` checks consent IDs, separate splits, and a test-only volunteer or a recorded reason. D: consent records. |
@@ -582,7 +608,7 @@ Gated on O-4 and O-5.
 | 25 | S: the report generator emits the target table. D. |
 | 26 | S: lighting and camera-position coverage; the report lists every false positive, false negative and tracking loss. D. |
 | 27 | D: report headings, also checked in CI. |
-| 28 | M: walkthrough on a clean machine. CI: `npm ci`, build and preview. |
+| 28 | M: walkthrough on a clean machine. CI: `npm ci`, build and preview, at the root and under a subpath. |
 | 29 | D: repository checklist. |
 
 Requirements without a numbered criterion:
@@ -625,7 +651,7 @@ These fill gaps in SPEC sections 3–7. Confirm them with the therapist once one
 These are not needed for any acceptance criterion before the milestone shown:
 
 - Settings form: M4 (done 2026-11-29).
-- Full Playwright suite: M5.
+- Full Playwright suite: M5 (added 2026-11-29).
 - Report template and freeze lock: M7.
 - Contrast measure: dropped; mean brightness only.
 - World-landmark angles: only for exercises where live testing shows image-plane angles fail.

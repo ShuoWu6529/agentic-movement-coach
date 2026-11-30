@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extension, kneeTrace, SETTLE, type Segment } from '../../../fixtures/synthetic/kneeTrace';
+import { extension, kneeTrace, SETTLE, totalMs, type Segment } from '../../../fixtures/synthetic/kneeTrace';
 import type { TargetsConfig } from '../config/schema';
 import { buildSessionLog } from '../log/build';
 import { logInvariantProblems } from '../log/invariants';
@@ -11,7 +11,7 @@ import { SessionLogSchema } from '../log/schema';
 import { getRule } from '../rules/registry';
 import type { KneeSummary } from '../summary';
 import type { PoseTrace } from '../trace/schema';
-import { replayTrace } from './replay';
+import { replayTrace, stepWithAutoAdvance } from './replay';
 import { SetSession, type SetSnapshot } from './setSession';
 
 const config: TargetsConfig = JSON.parse(readFileSync('public/config/targets.json', 'utf8'));
@@ -192,6 +192,42 @@ describe('set session on synthetic traces', () => {
     expect(seen.lastIndexOf('calibration')).toBe(firstCountdown - 1);
     expect(seen.indexOf('active')).toBeGreaterThan(firstCountdown);
     expect(s.endSet()).toBe(true);
+  });
+
+  it('cannot start a set in a dim room, even with every frame tracked, nor resume in one (AC 19, M5)', () => {
+    const t = trace([{ ms: 5000, flexion: 90 }]);
+    const s = new SetSession({ config, exercise: 'kneeExtension', side: 'left', video: t.video });
+    for (const f of t.frames) {
+      const snap = s.step({ ...f, luma: 17 })!;
+      expect(snap.gate.ok).toBe(true);
+      expect(snap.canStart).toBe(false);
+      expect(s.startSet()).toBe(false);
+    }
+    expect(s.snapshot!.framingText).toMatch(/room looks dim/);
+
+    // Resume's short framing check refuses a dim room too, so the set cannot restart in one.
+    const lostAt = totalMs([...SETTLE, ...extension(5, 3500)]) + 600;
+    const lost = trace([...SETTLE, ...extension(5, 3500), { ms: 600, noPose: true }, { ms: 6000, flexion: 90 }]);
+    const d = new SetSession({ config, exercise: 'kneeExtension', side: 'left', video: lost.video });
+    let resumed = false;
+    for (const f of lost.frames) {
+      const snap = stepWithAutoAdvance(d, f.t > lostAt ? { ...f, luma: 17 } : f, { start: true, resume: true });
+      if (snap?.resuming) resumed = true;
+    }
+    expect(resumed).toBe(true);
+    expect(d.phase).toBe('framing');
+    expect(d.snapshot!.framingText).toMatch(/room looks dim/);
+  });
+
+  it('cannot start a set on a device too slow for the full model (R-F1, no fallback)', () => {
+    const t = kneeTrace({ side: 'left', segments: [{ ms: 5000, flexion: 90 }], fps: 8 });
+    const s = new SetSession({ config, exercise: 'kneeExtension', side: 'left', video: t.video });
+    for (const f of t.frames) {
+      expect(s.step(f)!.canStart).toBe(false);
+      expect(s.startSet()).toBe(false);
+    }
+    expect(s.snapshot!.framing!.issue).toEqual({ kind: 'slow', fps: expect.closeTo(8, 0) });
+    expect(s.snapshot!.framingText).toMatch(/running slowly on this device/);
   });
 
   it('restarts calibration when the patient moves, and returns to framing if tracking drops in the countdown', () => {
