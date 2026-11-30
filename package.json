@@ -21,7 +21,9 @@
     "test:e2e": "playwright test",
     "check:data": "node scripts/check-data-untracked.mjs",
     "gen:schemas": "node scripts/gen-eval-schemas.mjs",
-    "replay": "node scripts/replay.mjs"
+    "replay": "node scripts/replay.mjs",
+    "extract": "node scripts/extract.mjs",
+    "compare-live": "node scripts/compare-live.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

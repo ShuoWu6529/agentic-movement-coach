@@ -15,13 +15,18 @@ export interface PoseResult {
 export interface PoseEngine {
   readonly variant: 'full';
   readonly delegate: 'GPU' | 'CPU';
-  detect(frame: HTMLVideoElement, timestampMs: number): Promise<PoseResult | null>;
+  /** The live camera passes its video element; `extract` passes a canvas holding one decoded video frame. */
+  detect(frame: HTMLVideoElement | HTMLCanvasElement, timestampMs: number): Promise<PoseResult | null>;
   close(): void;
 }
 
 const BASE = import.meta.env.BASE_URL;
 
-export async function createPoseEngine(): Promise<PoseEngine> {
+/**
+ * The app tries the GPU delegate first and falls back to CPU. `extract` may ask for one delegate
+ * (headless browsers often have only a software GPU, which is much slower than the CPU path).
+ */
+export async function createPoseEngine(opts: { delegate?: 'GPU' | 'CPU' } = {}): Promise<PoseEngine> {
   const variant = 'full';
   const fileset = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
   const create = (delegate: 'GPU' | 'CPU') =>
@@ -31,13 +36,17 @@ export async function createPoseEngine(): Promise<PoseEngine> {
       numPoses: 1,
       outputSegmentationMasks: false,
     });
-  let delegate: 'GPU' | 'CPU' = 'GPU';
+  let delegate: 'GPU' | 'CPU' = opts.delegate ?? 'GPU';
   let landmarker: PoseLandmarker;
-  try {
-    landmarker = await create('GPU');
-  } catch {
-    delegate = 'CPU';
-    landmarker = await create('CPU');
+  if (opts.delegate) {
+    landmarker = await create(opts.delegate);
+  } else {
+    try {
+      landmarker = await create('GPU');
+    } catch {
+      delegate = 'CPU';
+      landmarker = await create('CPU');
+    }
   }
 
   return {
