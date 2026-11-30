@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "labels.schema.json",
+  "title": "Evaluation labels for one video (v1)",
+  "description": "PLANS.md §5. One file per video, at DATASET/<split>/<videoId>/labels.json. All times are ms of video time, the same clock as the replayed session log's frame t. Exercise-specific rules (which joints, which issue categories) are checked by validate_dataset.py from eval/schemas/rules.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "videoId", "subjectId", "consentId", "split", "exercise", "lighting", "cameraPosition", "manualRepCount", "referenceAngles", "therapistAttempts"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "videoId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "description": "Equals the video's folder name." },
+    "subjectId": { "type": "string", "minLength": 1, "description": "Pseudonymous volunteer ID, never a name." },
+    "consentId": { "type": "string", "minLength": 1, "description": "ID of the documented consent record (kept outside git, C-4)." },
+    "split": { "enum": ["dev", "test"] },
+    "exercise": { "enum": ["kneeExtension", "sitToStand", "shoulderRaise"] },
+    "side": { "enum": ["left", "right"], "description": "Anatomical side; required for kneeExtension and shoulderRaise, absent for sitToStand." },
+    "lighting": { "type": "string", "minLength": 1, "description": "Lighting condition, e.g. \"bright\" or \"dim\" (R-E6)." },
+    "cameraPosition": { "type": "string", "minLength": 1, "description": "Camera position, e.g. \"standard\" (SPEC O-1) or an alternate (R-E6)." },
+    "manualRepCount": { "type": "integer", "minimum": 0, "description": "Repetitions counted by hand (R-E4), by the definitions in docs/definitions.md." },
+    "referenceAngles": {
+      "type": "array",
+      "description": "Goniometer or inclinometer readings at held poses (R-E3).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tVideo", "joint", "deg", "method"],
+        "properties": {
+          "tVideo": { "type": "number", "minimum": 0, "description": "ms of video time of the held pose." },
+          "joint": { "enum": ["kneeFlexion", "shoulderElevation", "trunkLean"], "description": "The session log angle it is compared with." },
+          "deg": { "type": "number", "minimum": 0, "maximum": 180 },
+          "method": { "enum": ["goniometer", "inclinometer"] }
+        }
+      }
+    },
+    "therapistAttempts": {
+      "type": "array",
+      "description": "Every attempt (movement cycle, counted or not) in the video, with the issues the therapist saw in it (R-E5, O-8).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "tStart", "tEnd", "issues"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "tStart": { "type": "number", "minimum": 0 },
+          "tEnd": { "type": "number", "minimum": 0 },
+          "issues": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["insufficient_range", "hold_break", "too_fast", "too_slow", "trunk_lean"] }
+          }
+        }
+      }
+    },
+    "notes": { "type": "string", "description": "Free text for the research team. Never a name or other identifying detail." }
+  },
+  "if": { "properties": { "exercise": { "const": "sitToStand" } } },
+  "then": { "not": { "required": ["side"] } },
+  "else": { "required": ["side"] }
+}

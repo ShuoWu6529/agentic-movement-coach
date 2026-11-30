@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dataset.schema.json",
+  "title": "Evaluation dataset manifest (v1)",
+  "description": "DATASET/dataset.json. Lists the consent records that label files may refer to (AC 22) and, if no volunteer could be kept for the test set only, why (R-E1). The consent records themselves stay access-controlled outside git (C-4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "consents"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "synthetic": { "type": "boolean", "description": "True only for generated datasets with no real people (the M6 dry run). Waives the video-file check; score.py marks every table as synthetic." },
+    "consents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["consentId", "subjectId"],
+        "properties": {
+          "consentId": { "type": "string", "minLength": 1 },
+          "subjectId": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "testOnlySubjectReason": { "type": "string", "minLength": 1, "description": "Why no volunteer appears only in the test set, when none does (AC 22)." }
+  }
+}
