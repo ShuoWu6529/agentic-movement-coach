@@ -100,3 +100,37 @@ describe('pose trace schema v1', () => {
     }
   });
 });
+
+describe('pose trace schema v2 (M6)', () => {
+  const frame = (t: number, luma?: number) => ({
+    t,
+    lm: Array(NUM_LANDMARKS * LM_STRIDE).fill(0.5),
+    world: Array(NUM_LANDMARKS * WORLD_STRIDE).fill(0),
+    ...(luma !== undefined ? { luma } : {}),
+  });
+  const trace = (version: number, frames: unknown[]) => ({
+    schemaVersion: version,
+    model: { variant: 'full', delegate: 'GPU' },
+    video: { width: 640, height: 480 },
+    frames,
+  });
+
+  it('accepts frames with and without brightness', () => {
+    expect(PoseTraceSchema.safeParse(trace(2, [frame(0, 120), frame(33), { t: 66, lm: null, world: null, luma: 3 }])).success).toBe(true);
+  });
+
+  it('rejects brightness outside 0–255', () => {
+    for (const luma of [-1, 256]) expect(PoseTraceSchema.safeParse(trace(2, [frame(0, luma)])).success).toBe(false);
+  });
+
+  it('keeps v1 strict: a v1 frame cannot carry brightness', () => {
+    expect(PoseTraceSchema.safeParse(trace(1, [frame(0)])).success).toBe(true);
+    expect(PoseTraceSchema.safeParse(trace(1, [frame(0, 120)])).success).toBe(false);
+  });
+
+  it('rejects an unknown version, half a pose and repeated timestamps in v2', () => {
+    expect(PoseTraceSchema.safeParse(trace(3, [frame(0)])).success).toBe(false);
+    expect(PoseTraceSchema.safeParse(trace(2, [{ ...frame(0), world: null }])).success).toBe(false);
+    expect(PoseTraceSchema.safeParse(trace(2, [frame(0), frame(0)])).success).toBe(false);
+  });
+});

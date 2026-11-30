@@ -7,7 +7,7 @@ import type { PoseFrame } from '../../core/pose';
 import { stepWithAutoAdvance, type AutoAdvance } from '../../core/session/replay';
 import type { SetPhase } from '../../core/session/phases';
 import { SetSession, type SetResult, type SetSnapshot } from '../../core/session/setSession';
-import type { PoseTrace, TraceFrame } from '../../core/trace/schema';
+import { TRACE_SCHEMA_VERSION, type PoseTrace, type TraceFrame } from '../../core/trace/schema';
 import { startWatchdog, stallMsFor, type Watchdog } from '../../pose/watchdog';
 import type { FrameSource } from '../../pose/types';
 import { drawPose, type Ctx2d } from '../components/overlay';
@@ -103,7 +103,10 @@ export class SetRunner {
     if (!snap) return;
     // The exported trace holds exactly the frames the session processed, including the watchdog's
     // "no pose" frames, so replaying it reproduces the live session's gating and counts.
-    if (this.source.info.kind === 'camera') this.traceFrames.push({ t: f.t, lm: f.lm ? [...f.lm] : null, world: f.world ? [...f.world] : null });
+    // The brightness goes with each frame (trace v2), so a replay refuses a dim room at framing too.
+    if (this.source.info.kind === 'camera') {
+      this.traceFrames.push({ t: f.t, lm: f.lm ? [...f.lm] : null, world: f.world ? [...f.world] : null, ...(f.luma !== undefined ? { luma: f.luma } : {}) });
+    }
     if (this.ctx) drawPose(this.ctx, snap.lm, this.source.info.size, this.joints, snap.gate.ok);
     const commit = snap.commit;
     const now = this.source.now;
@@ -156,6 +159,6 @@ export class SetRunner {
 
   private trace(): PoseTrace | null {
     if (this.source.info.kind !== 'camera' || this.traceFrames.length === 0) return null;
-    return { schemaVersion: 1, model: this.source.info.model, video: this.source.info.size, frames: this.traceFrames };
+    return { schemaVersion: TRACE_SCHEMA_VERSION, model: this.source.info.model, video: this.source.info.size, frames: this.traceFrames };
   }
 }

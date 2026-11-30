@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { kneeTrace, SETTLE } from '../../../fixtures/synthetic/kneeTrace';
+import { extension, kneeTrace, SETTLE } from '../../../fixtures/synthetic/kneeTrace';
 import { manualSource } from '../../../test/fakes';
 import type { TargetsConfig } from '../../core/config/schema';
 import { replayTrace } from '../../core/session/replay';
@@ -66,5 +66,42 @@ describe('SetRunner with a stalled camera', () => {
     // Without the watchdog frames, the gap would read as one continuous hold and count a rep.
     const withoutStall = { ...trace, frames: trace.frames.filter((f) => !(f.t > stallStart && f.t < stallStart + 4000)) };
     expect(replayTrace(withoutStall, { config, exercise: 'kneeExtension', side: 'left', auto }).session.result()!.summary.reps).toBe(1);
+  });
+});
+
+describe('SetRunner trace export', () => {
+  it('writes trace v2 with each frame\'s brightness, so a replay is refused in a dim room as the live set was', () => {
+    const src = manualSource();
+    let finished: { result: SetResult; trace: PoseTrace | null } | null = null;
+    const runner = new SetRunner(config, { exercise: 'kneeExtension', side: 'left' }, src, {
+      onPhase: () => {},
+      onFinish: (result, trace) => (finished = { result, trace }),
+    }, { start: true, resume: false });
+    runner.start();
+    // The first 3 s are dim (below framing.minLuma), then the light comes on and one repetition follows.
+    const base = kneeTrace({ side: 'left', segments: [{ ms: 3000, flexion: 90 }, ...SETTLE, ...extension(5, 3500), { ms: 1500, flexion: 90 }] });
+    const dimUntil = 3000;
+    for (const f of base.frames) src.push({ ...f, luma: f.t < dimUntil ? 15 : 120 });
+    runner.endSet();
+
+    const live = finished!;
+    expect(live.result.summary.reps).toBe(1);
+    const trace = live.trace!;
+    expect(trace.schemaVersion).toBe(2);
+    expect(trace.frames.every((f) => 'luma' in f && typeof f.luma === 'number')).toBe(true);
+
+    const auto = { start: true, resume: false };
+    const calibrationAt = (r: SetResult) => {
+      const e = r.events.find((ev) => ev.type === 'phase' && ev.phase === 'calibration');
+      return e?.type === 'phase' ? e.t : Infinity;
+    };
+    const replayed = replayTrace(trace, { config, exercise: 'kneeExtension', side: 'left', auto }).session.result()!;
+    expect(replayed.events).toEqual(live.result.events);
+    expect(calibrationAt(live.result)).toBeGreaterThanOrEqual(dimUntil);
+
+    // Without brightness (a v1 trace), the gate alone passes framing in the dark and the set starts earlier.
+    const v1: PoseTrace = { ...trace, schemaVersion: 1, frames: trace.frames.map(({ t, lm, world }) => ({ t, lm, world })) };
+    const blind = replayTrace(v1, { config, exercise: 'kneeExtension', side: 'left', auto }).session.result()!;
+    expect(calibrationAt(blind)).toBeLessThan(dimUntil);
   });
 });
