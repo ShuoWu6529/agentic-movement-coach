@@ -292,4 +292,16 @@ describe('set session on synthetic traces', () => {
     bad.frames[bad.frames.length - 1] = { ...bad.frames.at(-1)!, trackingOk: false, cue: 'KE-RANGE-LOW' };
     expect(logInvariantProblems(bad).join()).toMatch(/advice cue KE-RANGE-LOW on a frame with unreliable tracking/);
   });
+
+  it('flags a cue of another exercise in a tampered log', () => {
+    const { log } = run(trace([...SETTLE, ...extension(5, 3500), ...extension(25, 1500), { ms: 1500, flexion: 90 }]));
+    const bad = structuredClone(log);
+    const i = bad.frames.findIndex((f) => f.trackingOk);
+    bad.frames[i] = { ...bad.frames[i]!, cue: 'SR-LEAN' };
+    const ev = bad.events.find((e) => e.type === 'cue')!;
+    if (ev.type === 'cue') ev.ruleId = 'STS-RISE-FAST';
+    const found = logInvariantProblems(bad).join('\n');
+    expect(found).toMatch(/cue SR-LEAN belongs to shoulderRaise, not kneeExtension/);
+    expect(found).toMatch(/cue STS-RISE-FAST belongs to sitToStand, not kneeExtension/);
+  });
 });

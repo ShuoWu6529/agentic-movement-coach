@@ -101,7 +101,7 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
     const r = PoseTraceSchema.safeParse(value);
     if (!r.success) {
       const i = r.error.issues[0]!;
-      setError(`Not a pose trace (v1): ${i.path.join('.') || '(root)'}: ${i.message}`);
+      setError(`Not a pose trace (v1 or v2): ${i.path.join('.') || '(root)'}: ${i.message}`);
       return;
     }
     const unsupported = unsupportedTraceReason(r.data);

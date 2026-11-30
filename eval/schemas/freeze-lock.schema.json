@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "freeze-lock.schema.json",
+  "title": "Threshold freeze lock (v1)",
+  "description": "eval/freeze.lock.json, committed at the M7 freeze (R-E9, PLANS.md §7). score.py --split test refuses any log whose config hash or app.gitSha differs from these.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "configVersion", "configHash", "gitSha", "tag"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "configVersion": { "type": "string", "minLength": 1, "description": "The frozen config's configVersion, e.g. \"1.0.0-frozen\"." },
+    "configHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "gitSha": { "type": "string", "pattern": "^[0-9a-f]{12}$", "description": "12-character commit, as session logs record it. Never a -dirty build." },
+    "tag": { "type": "string", "minLength": 1 },
+    "frozenAt": { "type": "string", "format": "date" }
+  }
+}

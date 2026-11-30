@@ -10,10 +10,19 @@ import type { ClockKind, FrameSource } from './types';
 
 const LUMA_EVERY_MS = 500;
 
-function measureLuma(video: HTMLVideoElement, ctx: CanvasRenderingContext2D): number | undefined {
+/** A small canvas for `measureLuma`, shared by the camera and `extract` so both measure brightness alike. */
+export function lumaContext(): CanvasRenderingContext2D | null {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 18;
+  return c.getContext('2d', { willReadFrequently: true });
+}
+
+/** Mean brightness (Rec. 709 luma, 0–255) of a frame, from a 32 × 18 downscale; undefined if unreadable. */
+export function measureLuma(frame: CanvasImageSource, ctx: CanvasRenderingContext2D): number | undefined {
   const { width, height } = ctx.canvas;
   try {
-    ctx.drawImage(video, 0, 0, width, height);
+    ctx.drawImage(frame, 0, 0, width, height);
     const d = ctx.getImageData(0, 0, width, height).data;
     let sum = 0;
     for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!;
@@ -66,12 +75,7 @@ export async function openCamera(createEngine: () => Promise<PoseEngine> = creat
   let origin = 0;
   let running = false;
   let handle: number | null = null;
-  const lumaCtx = (() => {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 18;
-    return c.getContext('2d', { willReadFrequently: true });
-  })();
+  const lumaCtx = lumaContext();
   let luma: number | undefined;
   let lumaAt = -Infinity;
 

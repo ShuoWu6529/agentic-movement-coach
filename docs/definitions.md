@@ -1,6 +1,6 @@
 # Definitions (v1, draft)
 
-Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard) and M3 (shoulder elevation and trunk lean measurement, shoulder raise counting moment, required joints and cue conditions; after review: the set follows the final raise to its end). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(confirm)** are working assumptions (PLANS.md §11) to check with the therapist once one is recruited (O-4). Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
+Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard) and M3 (shoulder elevation and trunk lean measurement, shoulder raise counting moment, required joints and cue conditions; after review: the set follows the final raise to its end) and M6 (attempt alignment, and how feedback, angle error and counts are scored). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(confirm)** are working assumptions (PLANS.md §11) to check with the therapist once one is recruited (O-4). Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
 
 ## Angle conventions
 
@@ -143,14 +143,22 @@ Rule kinds: `advice` rules carry a category and are scored. `positive` and `stat
 
 ## Feedback matching rule (O-8)
 
-For each attempt, the therapist labels the set of issue categories that occurred. For each `advice` cue the app showed, its `attemptIndex` links it to an attempt.
+For each attempt, the therapist labels the set of issue categories that occurred. For each `advice` cue the app showed, its `attemptIndex` links it to an app attempt (an `attempt` event in the session log). Positive and status cues are not scored.
 
-- **True positive:** an advice cue whose category is among the therapist's issues for the same attempt. Several cues with the same category in one attempt count once.
-- **False positive:** an advice cue whose category the therapist did not label for that attempt, or a cue with no attempt.
-- **False negative:** a labeled issue in an attempt with no advice cue of that category.
-- Precision = TP / (TP + FP). Recall = TP / (TP + FN). Both are per exercise.
+**Alignment** (settled in M6 by the owner, 2026-11-30) **(confirm)**: each app attempt (`tStart`–`t` of its `attempt` event) is aligned with the labeled attempt (`tStart`–`tEnd` in the label file) it overlaps most in time. There is no extra tolerance: the overlap must be more than 0 ms, so attempts that only touch do not align. A tie goes to the earlier labeled attempt. Several app attempts may align with one labeled attempt.
 
-App attempts are aligned to therapist attempts by time overlap (`tStart`–`tEnd` in the label file). An app attempt with no overlapping labeled attempt counts all its cues as false positives **(confirm the alignment tolerance in M6)**.
+- **True positive:** a labeled issue of an attempt, with an advice cue of that category on an app attempt aligned with it. Several such cues count once per labeled attempt and category.
+- **False positive:** an advice cue whose category the aligned labeled attempt does not have, or whose app attempt aligns with no labeled attempt. These count once per app attempt and category, like true positives. A cue with no logged attempt (`attemptIndex` null, or an attempt discarded by tracking loss) counts on its own.
+- **False negative:** a labeled issue with no such cue. A set with no session log (the set did not start) has every labeled issue as a false negative.
+- Precision = TP / (TP + FP). Recall = TP / (TP + FN). Both are per exercise, and pooled over all exercises for the target table. With no cues, precision is not measured; with no labeled issues, recall is not measured.
+
+## Angle error and count accuracy
+
+Settled in M6 by the owner, 2026-11-30 **(confirm)**.
+
+- **Label times** are in ms of video time, the clock of a session log replayed from the video's trace (`extract` writes the video's media time as frame `t`).
+- **Angle error** is |app angle − reference| for each goniometer or inclinometer reading (R-E3). The app angle is the log angle named by the reading's `joint` (`kneeFlexion`, `shoulderElevation` or `trunkLean`), at the reliable frame (`trackingOk`, angle not null) nearest the reading's `tVideo`, within 100 ms; a tie goes to the earlier frame. A reading with no such frame is listed as a tracking failure and left out of the mean. Mean angle error is the mean over an exercise's readings. Sit-to-stand measures no angle.
+- **Count accuracy** (R-E4): a set's repetition count is the `rep` of its last log frame (0 with no log), and it is exactly correct when it equals the manual count.
 
 ## Latency
 
@@ -162,6 +170,6 @@ Each `cue` event in the session log records three times (PLANS.md §5), all in m
 
 In a live session, `shownAt` is the frame-clock time of the first animation frame after the commit. Only cues published to the display get one. For a session replayed from a pose trace (`device.clock: 'trace'`) there is no display clock, so `shownAt` equals `confirmT`; delay is not measured from replays (PLANS.md §7).
 
-**Feedback delay** is `shownAt − onsetT`. The report also gives `shownAt − confirmT`. The O-2 target is a median of 300 ms or less, with the worst case reported. Delay is measured in live sessions on target devices, not in replay (PLANS.md §7).
+**Feedback delay** is `shownAt − onsetT`. The report also gives `shownAt − confirmT`. The O-2 target is a median of 300 ms or less, with the worst case reported. Delay is measured in live sessions on target devices, not in replay (PLANS.md §7): `score.py` takes it from live logs only (`device.clock` `captureTime` or `callback`), over every cue and over advice cues alone.
 
 Tracking-loss delay is `tracking_lost.t − firstBadT` (AC 16: within 1 s).

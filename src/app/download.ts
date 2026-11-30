@@ -32,6 +32,7 @@ export function compactTrace(trace: PoseTrace): PoseTrace {
       t: Math.round(f.t * 10) / 10,
       lm: f.lm ? f.lm.map(r) : null,
       world: f.world ? f.world.map(r) : null,
+      ...('luma' in f && f.luma !== undefined ? { luma: Math.round(f.luma * 10) / 10 } : {}),
     })),
   };
 }

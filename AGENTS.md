@@ -16,9 +16,14 @@ npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm run check:data     # fails if anything under data/ is tracked by git
 npm run fetch-models   # copy MediaPipe wasm, download pose models, verify pinned sha256
+npm run gen:schemas    # regenerate eval/schemas/ from the zod schemas and rule registry
+npm run replay -- ...  # pose trace -> session log in Node (scripts/replay.mjs)
+npm run extract -- ... # video -> pose trace in Playwright's Chromium (scripts/extract.mjs)
+npm run eval:dry-run   # synthetic dataset through replay, validate_dataset.py and score.py
+.venv/bin/python -m pytest eval   # Python eval tools (python3 -m venv .venv; .venv/bin/pip install -r eval/requirements.txt)
 ```
 
-CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `build`, `test:e2e`.
+CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `pytest eval`, `build`, `test:e2e`.
 
 ## Notes
 
@@ -29,6 +34,7 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint
 - `data/` (videos, traces, logs, consent records) must never be committed (C-4).
 - `spike/` is the separate M0.5 throwaway tool with its own `package.json`. It is ignored by root lint and tests.
 - Asset URLs must go through `import.meta.env.BASE_URL` (`base: './'`), so the build works from any subpath.
+- `eval/schemas/session-log.schema.json`, `pose-trace.schema.json` and `rules.json` are generated: change the zod schema or registry, then run `npm run gen:schemas`. `eval/coach_eval/invariants.py` mirrors `src/core/log/invariants.ts` message for message; a pytest test runs both on the same logs.
 
 ## Layout
 
@@ -38,6 +44,8 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
 - `docs/definitions.md`: attempt, repetition, angle, latency and scoring definitions.
+- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `compare-live`, `eval-dry-run`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
+- `eval/`: Python scoring and validation (`score.py`, `validate_dataset.py`, `validate_logs.py`, `coach_eval/`), schemas, pytest tests; usage in `eval/README.md`.
 
 ## Code Review Rules
 

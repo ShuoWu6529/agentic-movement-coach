@@ -44,3 +44,7 @@ npm run test:e2e     # Playwright on the build (first run: npx playwright instal
 ## Research export
 
 After a set, **Research export** on the summary saves the session log (JSON) and, for camera sessions, the pose trace, to this device only. A saved pose trace can be replayed through a set of any of the three exercises from **Research: replay a recorded pose trace** on the exercise screen.
+
+## Evaluation
+
+The offline evaluation tools (`extract`, `replay`, `validate_dataset.py`, `validate_logs.py`, `score.py`) and their usage are in [eval/README.md](eval/README.md). `npm run eval:dry-run` runs them end to end on a synthetic dataset with no real people.

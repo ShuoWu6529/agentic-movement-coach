@@ -4,7 +4,7 @@ This is the approved technical plan for v1: architecture, milestone order, the c
 
 The plan was reviewed against SPEC sections 3–7 before scaffolding, and the changes from that review are included. Values described as config are tuned during the build (O-7), not fixed here. Sections 1–12 were SPEC §8.1–8.12 in SPEC v0.3, and keep the same numbers.
 
-## Status (2026-11-29)
+## Status (2026-11-30)
 
 | Milestone | State | Evidence |
 |---|---|---|
@@ -15,7 +15,8 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | M3 Shoulder raise | **Done** (2026-11-29) | Core: shoulder-raise engine (`src/core/exercises/shoulderRaise.ts`) for one arm with a front camera. Elevation is the image-plane angle between the upper arm and the trunk midline (`shoulderElevation`, world angle logged as `shoulderElevation3d`). Trunk lean is the change in the trunk midline's tilt from the tilt recorded at calibration (`trunkTilt`, `trunkLean`). One count per attempt, on reaching the target; an attempt runs from above to below `resetElevationDeg`. Cues `SR-RANGE-LOW`, `SR-LEAN` and `SR-RANGE-GOOD`. Required joints: the chosen shoulder and elbow and both shoulders and hips. No config shape change (the v3 config already had `shoulderRaise` and its dwell times), so `schemaVersion` stays 3; the log stays v2. App: left or right arm on the exercise list and in trace replay, calibration prompt, elevation readout, summary with best elevation and each raise's peak. 191 Vitest tests (36 new for M3), including hover and reset-threshold counting (AC 12), lean against an already tilted baseline with and without a cue (AC 13), config changes (AC 14), tracking loss (AC 16, 17), and the randomized no-cue-on-unreliable-frame test and log invariants re-run on synthetic front-view traces (`fixtures/synthetic/shoulderRaiseTrace.ts`); 5 Playwright tests, one new (shoulder-raise log download). The owner's first manual set (2026-11-29, left arm) passed on counting, short raises, pausing and the log, and settled the image-plane angle as primary; the owner then reported that the remaining checks (right arm, lean for AC 13, hovering, a mid-raise cover, the elbow message and a config reload) passed live the same day. No log from those checks was reviewed for this record. PR #16 merged. The owner confirmed the M3 decisions on 2026-11-29; see **M3 manual checks** below. After the M3 acceptance review (2026-11-29) the set stays open after the last count until the arm is lowered, so the final raise's peak is recorded in full (196 Vitest tests); not yet re-checked live. |
 | M4 Settings form | **Done** (2026-11-29) | Core: `src/core/config/fields.ts` generates the form's fields from the zod schema (min, max, whole-number flag, unit; `cues.dwellMs` keys from the config being edited) and checks a form draft with the same `checkConfig` as the JSON loader, so the form can only produce a config the file loader also accepts. App: a `settings` phase reached from the exercise list ("Therapist settings"), with every value grouped by exercise and a collapsed research section, each with its range, unit and config path. A problem is named at its field (`aria-invalid` and a message) and in a summary, and "Use these settings" stays disabled, so no set can start (AC 15). Export JSON downloads `targets.json` in the file's layout; Import JSON loads a file into the form, or names its problems and leaves the form unchanged; Reset to file restores the loaded `targets.json`. Applied values last until reload, and the exercise list says when they are in use. No config shape, `schemaVersion`, log or rule ID change. 221 Vitest tests (25 new for M4): form → JSON → load round trip with the same values and hash (AC 14); out-of-range, blank, fractional, inverted-range and cross-field values at the named field (AC 15); a shorter hold and fewer reps applied from the form end a replayed knee set at 2 of 2, and the session log records that config and its hash (AC 14); export, reset and import in the app; an invalid import refused. The 5 Playwright tests still pass on the build. The owner confirmed the M4 decisions on 2026-11-29 and reported the same day that the manual checks passed; see **M4 manual checks** below. After the M4 acceptance review (2026-11-29) the form shows readable units in its ranges (for example "0–1" and "0–0.2 of the picture size" instead of the schema's unit names), names neighbouring values by their labels in cross-field messages instead of by config keys, and accepts only decimal number text, so `0x10` is refused instead of applied as 16 (236 Vitest tests). No config, log or rule ID change; not yet re-checked live. |
 | M5 Hardening | **Done, except the minimum device spec** (2026-11-29) | PR #21 merged. The owner reported on 2026-11-29 that the on-device checks passed on the laptop (dim room, covered camera and joint out of view for each exercise, README walkthrough); see **M5 manual checks** below. Feedback delay was measured from one M5 live log on 2026-11-29 (shoulder raise, Edge 158): median 22 ms over all cues; the one advice cue took 329 ms because of its dwell. Not done: no lower-end laptop was available, so the minimum device spec (O-6, part of the M5 exit) is not recorded and stays open, and the therapist read-through waits on O-4. Framing now refuses to pass while the measured brightness is below `framing.minLuma`, even when every frame passes the gate, and says the room looks dim (AC 19, M0.5 S5). `minLuma` stays 40 with no config change: in the M0.5 takes (development data) S5 read 12–18 / 255 and every good-light take 101 or more. The same check runs after Resume. Frames with no brightness (trace replay) are judged by the gate alone (owner decision, 2026-11-29). The slow-device path is tested at session and app level (R-F1). `test/patientText.test.ts` reads every patient-facing string and JSX text (not the settings form or config, log and trace messages), plus each cue and framing message, and fails on diagnosis, prescription, target-change, pain, alarming or clinical-claim wording; nothing current is flagged (owner chose all patient text over cue texts only). Five new Playwright tests (owner's choice): a refused config blocks every set (AC 7, 15); tracking loss pauses with no feedback shown, keeps the completed repetition and discards the hold in progress, with `tracking_lost` within 1 s (AC 16–18); form settings change a replayed set and the exported file loads back (AC 14); the build served from a subpath loads everything under it (O-12). 248 Vitest tests (12 new), 10 Playwright tests. A clean clone (`git clone`, `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `build`, `test:e2e` with `CI=1`) passed on 2026-11-29, and `npm run dev` from it served the app, config, model and wasm. Not covered by that run: a fresh `npx playwright install` (the browser was cached). |
-| M6–M8 | Not started | |
+| M6 Evaluation tooling | **Built; the live-versus-replay check on a real clip is open** (2026-11-30) | Branch `m6-eval-tooling`, not yet merged. **Pose trace v2** (owner decision): frames carry the measured brightness (`luma`), written by the live trace export and by `extract`, so a replayed session refuses a dim room at framing as the live app does (M5 open point 2 closed); v1 traces are still read. **`replay`** (`scripts/replay.mjs`, on the app's core in Node through Vite's module runner): one trace, or a dataset split into `log.json` per video; byte-identical logs for the same trace, config and commit; stops on an invalid config. Your M5 trace replays to the same attempts, cues and count as its live log. **`extract`** (`scripts/extract.mjs`): decodes a video in Playwright's Chromium one frame at a time and runs the app's `PoseEngine` and brightness measure on each frame. Trace `t` is media time; it fails if a frame is skipped; CPU delegate by default; optional padded `.y4m` for the fake camera. **`compare-live`** (`scripts/compare-live.mjs`): the clip live on the production build through Chrome's fake camera against `extract` + `replay`. **Python** (`eval/`): `validate_logs.py` (schema, config hash, the app's log invariants with identical messages), `validate_dataset.py` (layout, labels, consent IDs, dev/test separation by ID and content, test-only volunteer; `--complete` for M8 coverage), `score.py` (AC 24–26 tables, delay from live logs, freeze-lock refusal on the test split). Session-log and trace JSON Schemas and the rule list are generated from the zod schemas (`npm run gen:schemas`, drift-tested). Scoring definitions added to `docs/definitions.md` (owner decision). **Dry run** (`npm run eval:dry-run`): a synthetic dataset with known answers through replay, `validate_dataset.py` and `score.py`, producing the AC 24 table for both splits. 276 Vitest tests (28 new), 61 pytest tests, 14 Playwright tests (4 new); pytest joins CI. See **M6 checks** below. Not done: the live-versus-replay check on a team-member clip (owner), and a CI run of this branch. |
+| M7–M8 | Not started | |
 
 ### M1 manual checks (passed 2026-11-27)
 
@@ -42,6 +43,49 @@ Owner decisions recorded with M1:
 - O-5: the owner confirmed that team members may record themselves, both for the spike and for the traces exported during M1–M5 manual checks. Volunteer recording is still gated. Recorded in SPEC O-5 on 2026-11-27.
 - `spike/` stays local and is not committed. Its takes go in `data/spike-takes/`, outside the folder the spike's dev server serves, and stay out of git (`data/` is ignored and checked by `check:data`).
 
+### M6 checks (2026-11-30)
+
+The checks in §8 M6, run on the WSL2 development machine (Node 24.16, Python 3.15 in `.venv`, Playwright Chromium 159):
+
+- [x] **`pytest eval/` passes** (M6 exit): 61 tests. On a tree with uncommitted changes the dry run's test split is refused (as it must be) and that one test is skipped; on a clean commit it is scored.
+- [x] **Logs with known delays (AC 21):** hand-built live logs with known `onsetT`, `confirmT`, `shownAt` and tracking-loss times give the expected medians and worst cases, over all cues and advice cues alone; replayed logs are left out of the delay table.
+- [x] **Dataset with known answers (AC 24):** a hand-built dataset gives the expected angle errors (including the 100 ms window and its tie rule), exact-count shares, TP / FP / FN per exercise and pooled, the target table, the lighting and camera-position tables and every failure line.
+- [x] **Dry run** (M6 exit): `npm run eval:dry-run` builds 3 dev and 6 test synthetic sets with labels written from the generators' movement plan. It produces the AC 24 table for both splits with the designed answers: test split 7 TP, 1 FP, 1 FN, 5 of 6 counts exact, and the covered-camera reading listed as a tracking failure. Mean angle error is about 1°, from the generators' noise and the readings' offsets.
+- [x] **`replay` twice gives byte-identical logs:** Vitest, both in-process and through the CLI. Also checked by hand on the owner's M5 trace, with the logged config: two runs gave identical bytes, and the same attempts, cues and repetition count as the live log.
+- [x] **`score.py --split test` refuses** a missing or invalid lock, a log whose config hash or `app.gitSha` differs from the lock, and a log built from uncommitted code (pytest).
+- [x] **`validate_logs.py` flags an advice rule ID on an unreliable frame (AC 18)**, and gives the same problems as `src/core/log/invariants.ts` on 12 tampered logs (pytest runs both). The owner's M3 and M5 live logs pass.
+- [x] **`extract` is frame-accurate:** on synthetic WebM (VP9) and H.264 MP4 clips whose frames are distinct grey levels, every frame comes back once, in order, at its media time (Playwright). A 300-frame clip gave byte-identical traces on three runs. An undecodable file is refused with nothing written. The `.y4m` it writes plays into the app through Chrome's fake camera (Playwright).
+- [ ] **Live fake-camera run versus replay of the same clip** (same repetition count, angles within 1–2°): `npm run compare-live -- CLIP --exercise … --side …` is built, and its mechanics are tested on clips with no person. The check itself needs a team-member clip (owner, SPEC O-5 as amended 2026-11-30): about 10 s still in the calibration pose, then a few repetitions, kept in `data/`. Open.
+
+**Decisions made in M6** (by the owner, 2026-11-30, when the agent flagged them before editing):
+
+- **Browser decoding for `extract`**, not ffmpeg: the video is decoded in Playwright's Chromium, stepping frame by frame with `requestVideoFrameCallback` and failing on any skipped frame. The agent's question said that Playwright's Chromium cannot decode H.264. That was wrong: Chromium 159 decodes WebM (VP8, VP9, AV1) and H.264 MP4 frame by frame here. HEVC is not supported and is transcoded first (`eval/README.md`).
+- **The live-versus-replay clip** is a team-member clip in `data/`, never committed. SPEC O-5 now records this. CI tests only the mechanics, on clips with no person.
+- **Pose trace v2 with optional per-frame `luma`** (trace `schemaVersion` 1 → 2, v1 still read). The session log and config are unchanged.
+- **Scoring definitions** (`docs/definitions.md`, marked **(confirm)** for the therapist): an app attempt aligns with the labeled attempt it overlaps most (more than 0 ms, no extra tolerance, a tie to the earlier); false positives are counted once per app attempt and category, like true positives; angle error is taken at the nearest reliable frame within 100 ms, and a reading with none is listed as a tracking failure and left out of the mean; label times are in ms of video time.
+
+Also in M6, not needing a decision:
+
+- **`extract` uses the model's CPU delegate by default.** Headless Chromium here has only a software GPU, at 460 ms per frame against 33 ms on CPU, and CPU results don't depend on the graphics hardware. The trace records the delegate. `compare-live` runs the live browser without WebGL, so the app falls back to the CPU delegate too and both runs use the same one (`--gpu` keeps the GPU, for a hardware GPU).
+- **Dataset layout** (`eval/README.md`): `DATASET/{dev,test}/<videoId>/` with `labels.json`, the video, `trace.json` and `log.json` (or `no-log.txt` when the set did not start), `dataset.json` for the consent register and any `testOnlySubjectReason`, and optional `live/` logs for delay. Labels carry `schemaVersion: 1`. A dataset marked `synthetic` (the dry run only) needs no video files, and its tables say **SYNTHETIC DRY RUN**.
+- **Freeze lock format** (`eval/schemas/freeze-lock.schema.json`; file `eval/freeze.lock.json`, written at M7): `configVersion`, `configHash`, a clean 12-character `gitSha` (never `-dirty`) and the tag. `score.py` also checks each log's config hash against its embedded config.
+- **Dataset logs must be replays** (`device.clock: 'trace'`), so every scored number can be rebuilt from the trace; live logs are used only for delay.
+- **Both log invariants now also flag a cue of another exercise** (a frame or cue event whose rule belongs to a different exercise). Real and replayed logs pass.
+- `PoseEngine.detect` accepts a canvas as well as the video element, and takes an optional delegate; the app's behaviour is unchanged (GPU, then CPU). The camera's brightness measure is exported for `extract`.
+- The build and `replay` share `scripts/lib/build-info.mjs` for `app.version` and `app.gitSha`.
+
+- **Review follow-ups** (PR #24, 2026-11-30):
+  - `replay` now separates input it cannot use (an invalid or `lite` trace, a wrong exercise or side) from a valid trace on which the set did not start. Before, both were written as `no-log.txt`, so `score.py` scored a bad trace as zero repetitions and missed issues. Now only a set that did not start gets `no-log.txt`. For bad input nothing is written (an old log is removed too), and the batch exits with status 1, so `score.py` refuses that video. The dry run applies the same rule.
+  - The fake-camera `.y4m` is resampled onto its constant frame rate by each frame's own media time (the nearest frame at each tick). Before, it wrote every decoded frame once at the median rate, so a variable-frame-rate clip played faster or slower live than in replay. Extract reports frames held or left out.
+
+**Open points found in M6:**
+
+1. The live-versus-replay check on a real clip (above) is open; so is the same check with the GPU delegate live (`--gpu --channel chrome --headed` on a laptop with a hardware GPU), which would show how far GPU and CPU landmarks differ.
+2. `-dirty` reflects changes to tracked files only (`git diff HEAD`), as in the build since M0. An untracked file can only change behaviour if a tracked file imports it, which marks the build dirty, so the lock still catches code changes.
+3. Replay presses Start as soon as framing passes. The recording protocol (M7, `docs/recording-protocol.md`) should open every clip with about 10 s still in the calibration pose, so replay and the live app reach the set before the first repetition.
+4. A video that starts mid-movement, or a volunteer who moves during calibration, gives a replay that starts later than a live session would have; such sets show up as count errors and are listed, not hidden.
+5. `validate_dataset.py` hashes every video on each run to catch the same file in both splits; on a large dataset this takes a while.
+
 ### M5 manual checks (passed 2026-11-29 on the laptop; lower-end laptop not run)
 
 Planned for each target computer, in desktop Chrome, with `npm run preview` after `npm run build` (the build the README gives reviewers). Team members may record themselves (SPEC O-5). The owner reported on 2026-11-29 that every check below that could be run passed, on the one laptop. Which browser each check used was not recorded. One session log and its pose trace from a later live set (shoulder raise, left arm) were reviewed for the feedback-delay check below (`data/m5-manual/`, not committed); no other log from these checks was reviewed. No lower-end laptop was available.
@@ -63,7 +107,7 @@ Planned for each target computer, in desktop Chrome, with `npm run preview` afte
 **Open points found in M5:**
 
 1. Brightness is checked only by the framing check (at the start and after Resume), not during calibration or the set. If the room darkens mid-set, only the gate protects the set, and M0.5 S5 showed the gate does not trip in dim light.
-2. Pose traces carry no brightness, so a replayed session cannot show whether the room was dim. If M6 or M7 need it, the trace needs an optional `luma` field and a `schemaVersion` bump.
+2. ~~Pose traces carry no brightness, so a replayed session cannot show whether the room was dim.~~ Closed in M6: pose trace v2 carries per-frame `luma`.
 3. With the 300 ms dwell on `KE-RANGE-LOW`, `SR-RANGE-LOW` and `SR-LEAN`, advice cues cannot meet the 300 ms median on their own (M1 open point 1; the first live data point above agrees). The dwell is tuned on development data (M7, O-7).
 4. The text check is a word list: it catches the wording it lists, not every possible problem. The therapist read-through stays required.
 5. The minimum device spec (O-6) is not recorded, because no lower-end laptop was available. It is part of the M5 exit and should be settled before the demo is shared (O-12) or volunteers record (M7), since a slower computer may be refused at framing.
@@ -228,8 +272,8 @@ Also in M2, not needing a decision:
 | Config validation | zod is the single source of truth for the config schema, the settings-form metadata (min, max, unit) and the generated log JSON Schema | |
 | UI state | A `useReducer` phase machine, plus a small external store (`useSyncExternalStore`) for live values | Per-frame work stays out of React renders. |
 | Styling | CSS modules, no UI kit | C-8. |
-| Tests | Vitest and React Testing Library. Playwright on the production build: fake-camera smoke test, permission denied, log download per exercise, and (M5) config error, tracking loss, settings round trip and a subpath build | |
-| Scoring script | Python ≥ 3.11, standard library plus `jsonschema` and `pytest` | |
+| Tests | Vitest and React Testing Library. Playwright on the production build: fake-camera smoke test, permission denied, log download per exercise, and (M5) config error, tracking loss, settings round trip and a subpath build, and (M6) `extract` frame accuracy and the `.y4m` fake camera. pytest for `eval/` (M6) | |
+| Scoring script | Python ≥ 3.11, standard library plus `jsonschema` and `pytest` | Pinned in `eval/requirements.txt` (jsonschema 4.26.0, pytest 9.2.0, M6). Installed into `.venv/`. CI uses Python 3.12. |
 | CI | GitHub Actions: typecheck, lint, Vitest, build, Playwright smoke, pytest, and a check that nothing under `data/` is tracked | |
 
 Not used in v1: a backend, a database, a router, a state library. Inference runs on the main thread behind an async interface (§2), so it can move to a worker if M5 shows that is needed.
@@ -270,10 +314,11 @@ src/
   pose/       Browser adapters: PoseEngine, camera (also measures brightness), frameSource, watchdog
 public/config/targets.json    Therapist config, fetched at runtime without caching
 public/models/, public/wasm/  Fetched by script, not committed
-scripts/                      fetch-models, extract (video to trace), replay (trace to session log, in Node)
+scripts/                      fetch-models, extract (video to trace, in Playwright's Chromium), replay (trace to session log, in Node),
+                              compare-live (live fake camera against replay), eval-dry-run, gen-eval-schemas; lib/ loads the TS core into Node
 fixtures/synthetic/           Generator, with a noise model from real team-member traces (M1 onward), and generated sequences
 docs/                         definitions.md, recording-protocol.md, evaluation-report.md
-eval/                         Python scoring script, validators, schemas, tests
+eval/                         score.py, validate_dataset.py, validate_logs.py, coach_eval/, schemas/ (generated and hand-written), tests/, README.md
 data/                         Not committed: videos, traces, raw logs, consent records (C-4)
 spike/                        M0.5 throwaway tool, separate package.json, outside root lint and tests
 ```
@@ -324,7 +369,7 @@ type LogEvent =
 - **Angles:** knee extension logs `kneeFlexion` (image-plane, primary) and `kneeFlexion3d` (world landmarks), both null on unreliable frames. Sit-to-stand logs `standProgress` (0 seated, 1 standing) and `shoulderY` (pixels) in the same open-keyed field, also null on unreliable frames; its calibration baseline holds `seatedShoulderY`, `standingShoulderY` and `trunkPx`. Shoulder raise logs `shoulderElevation` (image-plane, primary), `shoulderElevation3d`, `trunkTilt` and `trunkLean`, all null on unreliable frames; its calibration baseline holds `trunkTilt` and `shoulderElevation`.
 - **Attempt `peak`:** the smallest knee flexion, the highest sit-to-stand progress, or the highest shoulder elevation. Sit-to-stand attempts that count carry `riseMs` and `lowerMs`.
 
-**Pose trace.** One format for recorded landmark sequences, used by `TraceSource`, tests, fixtures and offline replay. It holds `schemaVersion`, the model variant and delegate, the video size and, per frame, `t` plus 33 image landmarks (x, y, z, visibility, presence) and 33 world landmarks (x, y, z), or null when no pose was found. It can be exported next to the session log for research use.
+**Pose trace.** One format for recorded landmark sequences, used by `TraceSource`, tests, fixtures and offline replay. It holds `schemaVersion`, the model variant and delegate, the video size and, per frame, `t` plus 33 image landmarks (x, y, z, visibility, presence) and 33 world landmarks (x, y, z), or null when no pose was found. It can be exported next to the session log for research use. v2 (M6) adds an optional per-frame `luma` (mean brightness, 0–255) where it was measured, so replay applies the dim-room framing check; v1 traces are still read.
 
 **Targets config (R-F3).**
 
@@ -381,13 +426,13 @@ A set ends when the configured repetition count is reached or the patient presse
 
 Test recordings are scored by replaying them through the same core logic the app uses:
 
-1. **`extract`** turns a video into a pose trace, using the same model file and `VIDEO` running mode as the app, with frame-accurate decoding (ffmpeg-decoded frames or desktop Chrome). Phone footage that the chosen decoder cannot read (for example HEVC `.mov` from an iPhone) is transcoded first.
+1. **`extract`** turns a video into a pose trace, using the same model file, `VIDEO` running mode and brightness measure as the app, with frame-accurate decoding in Playwright's Chromium (M6: one frame at a time, failing on a skipped frame; WebM and H.264 MP4). Phone footage that it cannot read (for example HEVC `.mov` from an iPhone) is transcoded first. The model runs on the CPU delegate by default, and the trace records it.
 2. **`replay`** runs the trace through the core in Node and writes a session log. It is deterministic: the same trace always produces a byte-identical log. `t` equals the video's media time, so logs line up with the therapist's timestamps.
 3. **`score.py`** computes angle error, the share of sets with an exact count, per-attempt precision and recall, and delay statistics, per exercise (AC 24).
 
 Feedback delay (AC 21) is measured in live sessions on the target devices, not in replay. The report states which numbers came from which path.
 
-**Threshold freeze (R-E9).** At M7 the config is cut as `1.0.0-frozen`. Its hash and the git commit are written to a committed lock file, and the commit is tagged. `score.py --split test` refuses any log whose config hash or `app.gitSha` does not match the lock, so code changes after the freeze are caught as well as config changes.
+**Threshold freeze (R-E9).** At M7 the config is cut as `1.0.0-frozen`. Its hash and the git commit are written to a committed lock file (`eval/freeze.lock.json`, schema `eval/schemas/freeze-lock.schema.json`, M6), and the commit is tagged. `score.py --split test` refuses any log whose config hash or `app.gitSha` does not match the lock, or that was built from uncommitted code, so code changes after the freeze are caught as well as config changes. The refusal is built and tested in M6. The lock itself is written at M7.
 
 ## 8. Milestones
 
@@ -395,7 +440,7 @@ Order: **M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8.** M0.5 was 
 
 The exercise order in SPEC 4.1 holds: each exercise works end to end before the next is started. The settings form comes after the three exercises because the config shape settles during them; until then, tuning is done by editing the JSON file.
 
-Every milestone keeps CI green: `npm ci`, `check:data`, `typecheck`, `lint`, `test` and `build`. Playwright joins CI in M1, pytest in M6. The checks below come in addition.
+Every milestone keeps CI green: `npm ci`, `check:data`, `typecheck`, `lint`, `test` and `build`. Playwright joined CI in M1, pytest in M6. The checks below come in addition.
 
 ### M0 — Scaffold and definitions (done)
 
@@ -533,7 +578,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
 - Manual on each target device: dim room (AC 19), covered camera and joint out of view (AC 16, 17), and median feedback delay measured from live logs.
 - Clean-machine walkthrough of the README, one set per exercise (AC 28).
 
-### M6 — Evaluation tooling
+### M6 — Evaluation tooling (built; live-versus-replay check on a real clip open)
 
 **Scope:** `extract`, `replay`, `score.py`, `validate_dataset.py`, `validate_logs.py` and report tables, built on synthetic data first.
 

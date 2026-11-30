@@ -1,5 +1,5 @@
-// Session log invariants (AC 18, R-S1). Checked in tests on fixture sessions; M6's
-// validate_logs.py applies the same rules to every real log.
+// Session log invariants (AC 18, R-S1). Checked in tests on fixture sessions; eval/validate_logs.py
+// applies the same rules to every real log (eval/coach_eval/invariants.py: keep the two in step).
 
 import { getRule } from '../rules/registry';
 import type { SessionLog } from './schema';
@@ -21,6 +21,8 @@ export function logInvariantProblems(log: SessionLog): string[] {
       if (!rule) problems.push(`frames[${i}]: unknown rule ID ${f.cue}`);
       else if (!f.trackingOk && rule.kind !== 'status') {
         problems.push(`frames[${i}]: ${rule.kind} cue ${f.cue} on a frame with unreliable tracking`);
+      } else if (rule.exercise !== null && rule.exercise !== log.exercise) {
+        problems.push(`frames[${i}]: cue ${f.cue} belongs to ${rule.exercise}, not ${log.exercise}`);
       }
     }
   });
@@ -30,6 +32,7 @@ export function logInvariantProblems(log: SessionLog): string[] {
     if (e.type === 'cue') {
       const rule = getRule(e.ruleId);
       if (!rule || rule.kind === 'status') problems.push(`events[${i}]: cue event for ${e.ruleId} is not advice or positive`);
+      else if (rule.exercise !== log.exercise) problems.push(`events[${i}]: cue ${e.ruleId} belongs to ${rule.exercise}, not ${log.exercise}`);
       if (!(e.onsetT <= e.confirmT && e.confirmT <= e.shownAt)) problems.push(`events[${i}]: cue times out of order`);
       if (okAt.get(e.confirmT) !== true) problems.push(`events[${i}]: cue ${e.ruleId} committed on a frame without reliable tracking`);
     } else if (e.type === 'attempt') {
