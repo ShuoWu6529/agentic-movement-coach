@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 2
+        },
+        "model": {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "type": "string",
+              "enum": [
+                "full",
+                "lite"
+              ]
+            },
+            "delegate": {
+              "type": "string",
+              "enum": [
+                "GPU",
+                "CPU"
+              ]
+            }
+          },
+          "required": [
+            "variant",
+            "delegate"
+          ],
+          "additionalProperties": false
+        },
+        "video": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number",
+                "minimum": 0
+              },
+              "lm": {
+                "anyOf": [
+                  {
+                    "minItems": 165,
+                    "maxItems": 165,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "world": {
+                "anyOf": [
+                  {
+                    "minItems": 99,
+                    "maxItems": 99,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "luma": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "required": [
+              "t",
+              "lm",
+              "world"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "model",
+        "video",
+        "frames"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "model": {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "type": "string",
+              "enum": [
+                "full",
+                "lite"
+              ]
+            },
+            "delegate": {
+              "type": "string",
+              "enum": [
+                "GPU",
+                "CPU"
+              ]
+            }
+          },
+          "required": [
+            "variant",
+            "delegate"
+          ],
+          "additionalProperties": false
+        },
+        "video": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number",
+                "minimum": 0
+              },
+              "lm": {
+                "anyOf": [
+                  {
+                    "minItems": 165,
+                    "maxItems": 165,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "world": {
+                "anyOf": [
+                  {
+                    "minItems": 99,
+                    "maxItems": 99,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t",
+              "lm",
+              "world"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "model",
+        "video",
+        "frames"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$id": "pose-trace.schema.json",
+  "title": "Pose trace (v1, v2)",
+  "description": "Generated from the app's zod schema by `npm run gen:schemas`. Do not edit by hand."
+}

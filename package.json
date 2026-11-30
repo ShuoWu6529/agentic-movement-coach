@@ -19,7 +19,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check:data": "node scripts/check-data-untracked.mjs"
+    "check:data": "node scripts/check-data-untracked.mjs",
+    "gen:schemas": "node scripts/gen-eval-schemas.mjs",
+    "replay": "node scripts/replay.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

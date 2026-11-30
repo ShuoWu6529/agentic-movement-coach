@@ -1,0 +1,4 @@
+# Offline evaluation tools (PLANS.md §1, §7). Python >= 3.11. Install into a virtual environment:
+#   python3 -m venv .venv && .venv/bin/pip install -r eval/requirements.txt
+jsonschema==4.26.0
+pytest==9.2.0

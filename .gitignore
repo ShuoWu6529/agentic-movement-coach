@@ -13,3 +13,8 @@ data/
 # Playwright output
 test-results/
 playwright-report/
+
+# Python virtual environment and caches for eval/ (PLANS.md §1)
+.venv/
+__pycache__/
+.pytest_cache/
