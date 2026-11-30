@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { extension, kneeTrace, SETTLE } from '../fixtures/synthetic/kneeTrace';
 import { cycle, sitToStandTrace, STS_SETTLE } from '../fixtures/synthetic/sitToStandTrace';
 import { compareLogs, compareReport, logFps } from '../scripts/lib/compare.mjs';
-import { greyY4m, parseY4m } from '../scripts/lib/y4m.mjs';
+import { greyY4m, parseY4m, resampleIndices } from '../scripts/lib/y4m.mjs';
 import { configHash } from '../src/core/config/hash';
 import type { TargetsConfig } from '../src/core/config/schema';
 import type { SessionLog } from '../src/core/log/schema';
@@ -79,5 +79,28 @@ describe('y4m', () => {
     expect(y).toMatchObject({ width: 5, height: 3, fps: 25 });
     expect(y.header).toBe('YUV4MPEG2 W5 H3 F25:1 Ip A1:1 C420jpeg');
     expect(y.frames.map((f: Buffer) => [f.length, f[0], f[14], f[15]])).toEqual([[27, 16, 16, 128], [27, 128, 128, 128], [27, 235, 235, 128]]);
+  });
+});
+
+describe('resampleIndices (constant-rate .y4m from frame times, PR #24 review)', () => {
+  it('maps an evenly spaced clip one to one', () => {
+    const times = Array.from({ length: 10 }, (_, i) => 1000 + i * 33.3);
+    expect(resampleIndices(times, 33.3)).toEqual({ indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], held: 0, skipped: 0 });
+  });
+
+  it('holds frames where the clip slows to 15 fps, so the movement keeps its real duration', () => {
+    // 30 fps for 4 frames, then 15 fps for 4 frames, then 30 fps again.
+    const times = [0, 33, 67, 100, 167, 233, 300, 367, 400, 433];
+    const { indices, held, skipped } = resampleIndices(times, 33.3);
+    expect(indices).toEqual([0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9]);
+    expect(indices.length * 33.3).toBeCloseTo(433 + 33.3, 0); // the same span as the trace
+    expect({ held, skipped }).toEqual({ held: 4, skipped: 0 });
+  });
+
+  it('leaves out frames of a faster burst instead of slowing the clip down', () => {
+    const times = [0, 33, 50, 67, 100, 133];
+    const { indices, skipped } = resampleIndices(times, 33.3);
+    expect(indices).toEqual([0, 1, 3, 4, 5]);
+    expect(skipped).toBe(1);
   });
 });

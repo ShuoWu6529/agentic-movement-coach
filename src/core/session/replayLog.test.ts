@@ -51,13 +51,13 @@ describe('replayToLog', async () => {
     const sts = sitToStandTrace({ segments: [...STS_SETTLE, ...cycle(), { ms: 1500, p: 0 }] });
     const ok = replayToLog(sts, { ...opts, exercise: 'sitToStand', side: null });
     expect(ok.ok && 'side' in ok.log).toBe(false);
-    expect(replayToLog(sts, { ...opts, exercise: 'sitToStand', side: 'left' })).toMatchObject({ ok: false });
-    expect(replayToLog(knee, { ...opts, side: null })).toMatchObject({ ok: false, reason: expect.stringMatching(/side/) });
+    expect(replayToLog(sts, { ...opts, exercise: 'sitToStand', side: 'left' })).toMatchObject({ ok: false, kind: 'invalid' });
+    expect(replayToLog(knee, { ...opts, side: null })).toMatchObject({ ok: false, kind: 'invalid', reason: expect.stringMatching(/side/) });
   });
 
   it('refuses a "lite" trace and reports a set that never started', () => {
-    expect(replayToLog({ ...knee, model: { variant: 'lite', delegate: 'CPU' } }, opts)).toMatchObject({ ok: false, reason: expect.stringMatching(/"full" model only/) });
+    expect(replayToLog({ ...knee, model: { variant: 'lite', delegate: 'CPU' } }, opts)).toMatchObject({ ok: false, kind: 'invalid', reason: expect.stringMatching(/"full" model only/) });
     const empty = { ...knee, frames: knee.frames.map(({ t }) => ({ t, lm: null, world: null })) };
-    expect(replayToLog(empty, opts)).toMatchObject({ ok: false, reason: expect.stringMatching(/did not start/) });
+    expect(replayToLog(empty, opts)).toMatchObject({ ok: false, kind: 'notStarted', reason: expect.stringMatching(/did not start/) });
   });
 });

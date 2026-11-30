@@ -9,6 +9,8 @@
 //   node scripts/replay.mjs --dataset DIR --split dev|test [--config FILE]
 //       replays DIR/<split>/<videoId>/trace.json into log.json next to it, for every video with labels.
 //       When the set does not start, writes no-log.txt with the reason instead (score.py reports it).
+//       Input that cannot be replayed (an invalid trace, a "lite" trace, a wrong exercise or side) is not a
+//       result: nothing is written for that video, and replay exits with status 1 after the others.
 //
 // Nothing here touches the network; traces and logs stay on this computer (C-2, C-4).
 
@@ -61,9 +63,9 @@ export async function loadReplay({ configPath }) {
   const app = { version: appVersion(), gitSha: gitSha(ROOT) };
 
   return function replayFile(tracePath, { exercise, side, observerNote = '' }) {
-    if (!BUILT_EXERCISE_IDS.includes(exercise)) return { ok: false, reason: `unknown exercise "${exercise}" (one of ${BUILT_EXERCISE_IDS.join(', ')})` };
+    if (!BUILT_EXERCISE_IDS.includes(exercise)) return { ok: false, kind: 'invalid', reason: `unknown exercise "${exercise}" (one of ${BUILT_EXERCISE_IDS.join(', ')})` };
     const r = PoseTraceSchema.safeParse(readJson(tracePath, 'trace'));
-    if (!r.success) return { ok: false, reason: `not a pose trace: ${issueText(r.error.issues)}` };
+    if (!r.success) return { ok: false, kind: 'invalid', reason: `not a pose trace: ${issueText(r.error.issues)}` };
     const out = replayToLog(r.data, { config, configHash: hash, exercise, side: side ?? null, app, observerNote });
     return out.ok ? { ok: true, text: `${JSON.stringify(out.log)}\n`, log: out.log } : out;
   };
@@ -103,6 +105,7 @@ async function main() {
     if (!existsSync(dir)) fail(`no ${values.split} folder in ${values.dataset}`);
     let written = 0;
     let noLog = 0;
+    const invalid = [];
     for (const videoId of readdirSync(dir).sort()) {
       const folder = join(dir, videoId);
       const labelsPath = join(folder, 'labels.json');
@@ -116,13 +119,21 @@ async function main() {
       if (r.ok) {
         writeFileSync(join(folder, 'log.json'), r.text);
         written++;
-      } else {
+      } else if (r.kind === 'notStarted') {
         writeFileSync(join(folder, 'no-log.txt'), `${r.reason}\n`);
         console.error(`replay: ${values.split}/${videoId}: no log: ${r.reason}`);
         noLog++;
+      } else {
+        // Bad input is not a result: leave neither file, so score.py refuses this video until it is fixed.
+        invalid.push(`${values.split}/${videoId}: ${r.reason}`);
       }
     }
-    console.error(`replay: ${values.split}: ${written} logs written, ${noLog} without a log`);
+    console.error(`replay: ${values.split}: ${written} logs written, ${noLog} without a log (the set did not start)`);
+    if (invalid.length) {
+      console.error(`replay: ${invalid.length} video(s) with input that cannot be replayed; nothing written for them:`);
+      for (const line of invalid) console.error(`  ${line}`);
+      process.exit(1);
+    }
     return;
   }
 

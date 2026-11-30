@@ -117,7 +117,7 @@ async function main() {
   log('extracting the clip (trace and fake-camera file)');
   const { trace, summary } = await extract(clip, { y4mPath: y4m, padStartMs, padEndMs, channel: values.channel, log });
   writeFileSync(join(out, 'trace.json'), JSON.stringify(trace));
-  log(`${summary.frames} frames, a pose in ${summary.poses}; fake-camera file ${(statSync(y4m).size / 1e6).toFixed(0)} MB`);
+  log(`${summary.frames} frames, a pose in ${summary.poses}; fake-camera file ${summary.y4m.frames} frames at ${summary.y4m.fps} fps, ${(statSync(y4m).size / 1e6).toFixed(0)} MB`);
 
   const replayFile = await loadReplay({ configPath: join(ROOT, 'public/config/targets.json') });
   const replayed = replayFile(join(out, 'trace.json'), { exercise, side: side ?? null });

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { frameLevels, writeGreyVideo } from '../scripts/lib/test-video.mjs';
-import { parseY4m } from '../scripts/lib/y4m.mjs';
+import { parseY4m, resampleIndices } from '../scripts/lib/y4m.mjs';
 import { PoseTraceSchema } from '../src/core/trace/schema';
 
 const run = promisify(execFile);
@@ -38,12 +38,15 @@ for (const container of ['webm', 'mp4'] as const) {
 
     const clip = parseY4m(readFileSync(y4m));
     expect(clip).toMatchObject({ width: 320, height: 240 });
+    // Constant rate, frames placed by their own media times (MediaRecorder spaces them unevenly).
     const per = 1000 / clip.fps;
+    const { indices } = resampleIndices(trace.frames.map((f) => f.t), per);
     const pads = [Math.round(400 / per), Math.round(200 / per)];
-    expect(clip.frames).toHaveLength(pads[0]! + n + pads[1]!);
+    expect(clip.frames).toHaveLength(pads[0]! + indices.length + pads[1]!);
     const ys = clip.frames.map((f) => f[0]!);
     const limited = (v: number) => Math.round(16 + (v * 219) / 255);
-    expect(ys.slice(pads[0], pads[0]! + n).map((y, i) => Math.abs(y - limited(frameLevels(n)[i]!)) <= 2)).toEqual(Array(n).fill(true));
+    const want = indices.map((i) => limited(frameLevels(n)[i]!));
+    expect(ys.slice(pads[0], pads[0]! + indices.length).map((y, k) => Math.abs(y - want[k]!) <= 2)).toEqual(Array(indices.length).fill(true));
     expect(new Set(ys.slice(0, pads[0]))).toEqual(new Set([ys[pads[0]!]]));
   });
 }

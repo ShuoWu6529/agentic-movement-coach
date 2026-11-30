@@ -45,10 +45,38 @@ describe('replay CLI', () => {
 
     const r = run(['--dataset', ds, '--split', 'dev']);
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stderr).toMatch(/1 logs written, 1 without a log/);
+    expect(r.stderr).toMatch(/1 logs written, 1 without a log \(the set did not start\)/);
     expect(readFileSync(join(good, 'log.json')).equals(readFileSync(join(dir, 'a.json')))).toBe(true);
     expect(existsSync(join(blank, 'log.json'))).toBe(false);
     expect(readFileSync(join(blank, 'no-log.txt'), 'utf8')).toMatch(/did not start/);
+  }, 30_000);
+
+  it('does not turn input it cannot replay into a set that did not start (PR #24 review)', () => {
+    const ds = join(dir, 'ds-invalid');
+    const good = join(ds, 'test', 'ok');
+    const repeated = join(ds, 'test', 'repeated-t');
+    const wrongSide = join(ds, 'test', 'no-side');
+    for (const d of [good, repeated, wrongSide]) mkdirSync(d, { recursive: true });
+    const trace = JSON.parse(readFileSync(tracePath, 'utf8'));
+    writeFileSync(join(good, 'trace.json'), JSON.stringify(trace));
+    writeFileSync(join(good, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension', side: 'right' }));
+    // Schema-invalid: a repeated frame time. A stale log from an earlier run must not survive either.
+    writeFileSync(join(repeated, 'trace.json'), JSON.stringify({ ...trace, frames: [trace.frames[0], ...trace.frames] }));
+    writeFileSync(join(repeated, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension', side: 'right' }));
+    writeFileSync(join(repeated, 'log.json'), '{}');
+    writeFileSync(join(wrongSide, 'trace.json'), JSON.stringify(trace));
+    writeFileSync(join(wrongSide, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension' }));
+
+    const r = run(['--dataset', ds, '--split', 'test']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/2 video\(s\) with input that cannot be replayed/);
+    expect(r.stderr).toMatch(/test\/repeated-t: not a pose trace: frames\.1\.t/);
+    expect(r.stderr).toMatch(/test\/no-side: kneeExtension needs a side/);
+    expect(existsSync(join(good, 'log.json'))).toBe(true);
+    for (const d of [repeated, wrongSide]) {
+      expect(existsSync(join(d, 'log.json'))).toBe(false);
+      expect(existsSync(join(d, 'no-log.txt'))).toBe(false);
+    }
   }, 30_000);
 
   it('stops on an invalid config instead of guessing (AC 15)', () => {

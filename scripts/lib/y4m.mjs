@@ -5,6 +5,30 @@ export function y4mHeader({ width, height, fpsNum, fpsDen }) {
   return Buffer.from(`YUV4MPEG2 W${width} H${height} F${fpsNum}:${fpsDen} Ip A1:1 C420jpeg\n`);
 }
 
+/**
+ * Which source frame to show at each tick of a constant frame rate, so a clip keeps its real timing on
+ * the fake camera even when its frames are unevenly spaced (variable frame rate, PR #24 review): tick k
+ * at times[0] + k × frameMs shows the source frame nearest in time (the earlier one on a tie). An evenly
+ * spaced clip maps one to one. Returns the indices, and how many source frames are shown more than once
+ * (`held`) or not at all (`skipped`).
+ */
+export function resampleIndices(times, frameMs) {
+  if (times.length === 0) return { indices: [], held: 0, skipped: 0 };
+  const ticks = Math.round((times.at(-1) - times[0]) / frameMs) + 1;
+  const indices = [];
+  let j = 0;
+  for (let k = 0; k < ticks; k++) {
+    const t = times[0] + k * frameMs;
+    while (j + 1 < times.length && Math.abs(times[j + 1] - t) < Math.abs(times[j] - t)) j++;
+    indices.push(j);
+  }
+  const uses = new Map();
+  for (const i of indices) uses.set(i, (uses.get(i) ?? 0) + 1);
+  let held = 0;
+  for (const n of uses.values()) if (n > 1) held++;
+  return { indices, held, skipped: times.length - uses.size };
+}
+
 /** A y4m file of solid grey frames, one per entry of `levels` (Y values 16–235), for tests. */
 export function greyY4m({ width, height, fps, levels }) {
   const y = width * height;

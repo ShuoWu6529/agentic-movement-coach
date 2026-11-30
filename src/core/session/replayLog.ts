@@ -24,17 +24,22 @@ export interface ReplayLogOptions {
   observerNote?: string;
 }
 
-export type ReplayLogResult = { ok: true; log: SessionLog } | { ok: false; reason: string };
+/**
+ * A failure is either bad input (`invalid`: a trace or exercise the replay cannot use), which must stop
+ * an evaluation, or a valid trace on which the set did not start (`notStarted`), a legitimate result
+ * that scoring counts (no repetitions, every labeled issue missed).
+ */
+export type ReplayLogResult = { ok: true; log: SessionLog } | { ok: false; kind: 'invalid' | 'notStarted'; reason: string };
 
 export function replayToLog(trace: PoseTrace, opts: ReplayLogOptions): ReplayLogResult {
   const unsupported = unsupportedTraceReason(trace);
-  if (unsupported) return { ok: false, reason: unsupported };
-  if (opts.exercise === 'sitToStand' && opts.side !== null) return { ok: false, reason: 'Sit-to-stand has no side.' };
-  if (opts.exercise !== 'sitToStand' && opts.side === null) return { ok: false, reason: `${opts.exercise} needs a side (left or right).` };
+  if (unsupported) return { ok: false, kind: 'invalid', reason: unsupported };
+  if (opts.exercise === 'sitToStand' && opts.side !== null) return { ok: false, kind: 'invalid', reason: 'Sit-to-stand has no side.' };
+  if (opts.exercise !== 'sitToStand' && opts.side === null) return { ok: false, kind: 'invalid', reason: `${opts.exercise} needs a side (left or right).` };
 
   const { session } = replayTrace(trace, { config: opts.config, exercise: opts.exercise, side: opts.side });
   const result = session.result();
-  if (!result) return { ok: false, reason: 'The set did not start: the framing check or calibration did not complete on this trace.' };
+  if (!result) return { ok: false, kind: 'notStarted', reason: 'The set did not start: the framing check or calibration did not complete on this trace.' };
   const log = buildSessionLog(
     result,
     {

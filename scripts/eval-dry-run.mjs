@@ -207,7 +207,8 @@ export async function replayDataset(out) {
       rmSync(join(folder, 'log.json'), { force: true });
       rmSync(join(folder, 'no-log.txt'), { force: true });
       if (r.ok) writeFileSync(join(folder, 'log.json'), r.text);
-      else writeFileSync(join(folder, 'no-log.txt'), `${r.reason}\n`);
+      else if (r.kind === 'notStarted') writeFileSync(join(folder, 'no-log.txt'), `${r.reason}\n`);
+      else throw new Error(`${split}/${videoId}: cannot be replayed: ${r.reason}`);
     }
   }
 }
