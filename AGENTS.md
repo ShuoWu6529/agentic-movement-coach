@@ -20,10 +20,12 @@ npm run gen:schemas    # regenerate eval/schemas/ from the zod schemas and rule 
 npm run replay -- ...  # pose trace -> session log in Node (scripts/replay.mjs)
 npm run extract -- ... # video -> pose trace in Playwright's Chromium (scripts/extract.mjs)
 npm run eval:dry-run   # synthetic dataset through replay, validate_dataset.py and score.py
+npm run tune -- ...    # compare candidate configs on the dev split only (scripts/tune.mjs)
+npm run freeze         # targets.json agrees with eval/freeze.lock.json (CI); --write writes the lock at the freeze
 .venv/bin/python -m pytest eval   # Python eval tools (python3 -m venv .venv; .venv/bin/pip install -r eval/requirements.txt)
 ```
 
-CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `pytest eval`, `build`, `test:e2e`.
+CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `freeze`, `typecheck`, `lint`, `test`, `pytest eval`, `build`, `test:e2e`.
 
 ## Notes
 
@@ -44,7 +46,8 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `typecheck`, `lint
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
 - `docs/definitions.md`: attempt, repetition, angle, latency and scoring definitions.
-- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `compare-live`, `eval-dry-run`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
+- `docs/recording-protocol.md`: how development and test videos are recorded and labeled; `docs/evaluation-report.md`: the report (template until M8).
+- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `compare-live`, `eval-dry-run`, `tune`, `freeze`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
 - `eval/`: Python scoring and validation (`score.py`, `validate_dataset.py`, `validate_logs.py`, `coach_eval/`), schemas, pytest tests; usage in `eval/README.md`.
 
 ## Code Review Rules

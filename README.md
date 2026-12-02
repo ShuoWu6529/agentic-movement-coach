@@ -47,4 +47,4 @@ After a set, **Research export** on the summary saves the session log (JSON) and
 
 ## Evaluation
 
-The offline evaluation tools (`extract`, `replay`, `validate_dataset.py`, `validate_logs.py`, `score.py`) and their usage are in [eval/README.md](eval/README.md). `npm run eval:dry-run` runs them end to end on a synthetic dataset with no real people.
+The offline evaluation tools (`extract`, `replay`, `validate_dataset.py`, `validate_logs.py`, `score.py`, and `tune` and `freeze` for the threshold freeze) and their usage are in [eval/README.md](eval/README.md). `npm run eval:dry-run` runs them end to end on a synthetic dataset with no real people. How recordings are made is in [docs/recording-protocol.md](docs/recording-protocol.md).
