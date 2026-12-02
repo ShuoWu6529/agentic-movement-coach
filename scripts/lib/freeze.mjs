@@ -70,3 +70,19 @@ export function buildLock({ configVersion, hash, sha, existing, today }) {
   const lock = { schemaVersion: 1, configVersion, configHash: hash, gitSha: sha, tag: tagFor(configVersion), frozenAt: today };
   return { ok: true, lock };
 }
+
+/**
+ * Why `replay --split test` must not run here (R-E2, R-E9): test logs are made only after the freeze, in a
+ * clean checkout of the locked commit with the locked config, so nobody sees test results before then.
+ * @param {{ lock: object | null, sha: string, hash: string }} args
+ */
+export function testReplayProblems({ lock, sha, hash }) {
+  if (lock == null) return [`no ${LOCK_PATH}: the test split is replayed only after the freeze, at the frozen commit (R-E9)`];
+  const shape = lockShapeProblems(lock);
+  if (shape.length) return shape.map((p) => `${LOCK_PATH}: ${p}`);
+  const out = [];
+  if (sha.endsWith('-dirty')) out.push(`this checkout has uncommitted changes (${sha}); replay the test split in a clean worktree at ${lock.tag}`);
+  else if (sha !== lock.gitSha) out.push(`this checkout is at ${sha}, not the locked commit ${lock.gitSha}; replay the test split in a worktree at ${lock.tag} (eval/README.md)`);
+  if (hash !== lock.configHash) out.push(`the config (hash ${hash.slice(0, 12)}…) is not the frozen config (${lock.configHash.slice(0, 12)}…)`);
+  return out;
+}

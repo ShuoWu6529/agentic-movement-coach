@@ -15,3 +15,4 @@ export function freezeProblems(args: { configVersion: string; hash: string; lock
 export function buildLock(args: { configVersion: string; hash: string; sha: string; existing: { configVersion?: string; gitSha?: string } | null; today: string }):
   | { ok: true; lock: FreezeLock }
   | { ok: false; problems: string[] };
+export function testReplayProblems(args: { lock: object | null; sha: string; hash: string }): string[];

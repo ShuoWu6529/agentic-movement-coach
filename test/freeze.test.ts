@@ -4,9 +4,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildLock, freezeProblems, isFrozenVersion, lockShapeProblems, tagFor } from '../scripts/lib/freeze.mjs';
+import { extension, kneeTrace, SETTLE } from '../fixtures/synthetic/kneeTrace';
+import { buildLock, freezeProblems, isFrozenVersion, lockShapeProblems, tagFor, testReplayProblems } from '../scripts/lib/freeze.mjs';
 
 const HASH = 'a'.repeat(64);
 const lock = { schemaVersion: 1 as const, configVersion: '1.0.0-frozen', configHash: HASH, gitSha: '0123456789ab', tag: 'config-1.0.0-frozen', frozenAt: '2026-12-02' };
@@ -51,6 +52,14 @@ describe('freeze lock rules', () => {
     expect(refused({ configVersion: '0.4-dev' })[0]).toMatch(/set it to a frozen version/);
     expect(refused({ existing: lock })[0]).toMatch(/already exists/);
   });
+
+  it('lets the test split be replayed only at the locked commit with the locked config', () => {
+    expect(testReplayProblems({ lock, sha: '0123456789ab', hash: HASH })).toEqual([]);
+    expect(testReplayProblems({ lock: null, sha: '0123456789ab', hash: HASH })[0]).toMatch(/only after the freeze/);
+    expect(testReplayProblems({ lock, sha: '0123456789ab-dirty', hash: HASH })[0]).toMatch(/uncommitted changes/);
+    expect(testReplayProblems({ lock, sha: 'ba9876543210', hash: HASH })[0]).toMatch(/worktree at config-1.0.0-frozen/);
+    expect(testReplayProblems({ lock, sha: '0123456789ab', hash: 'b'.repeat(64) })[0]).toMatch(/not the frozen config/);
+  });
 });
 
 // The whole procedure in a throwaway repository: the files freeze.mjs needs, copied from this tree.
@@ -69,7 +78,7 @@ describe('freeze CLI', () => {
   };
 
   it('writes the lock for the tagged commit, then catches a later config edit', () => {
-    for (const f of ['scripts/freeze.mjs', 'scripts/lib', 'src/core', 'public/config/targets.json', 'package.json', 'eval/schemas']) {
+    for (const f of ['scripts/freeze.mjs', 'scripts/replay.mjs', 'scripts/lib', 'src/core', 'public/config/targets.json', 'package.json', 'eval/schemas']) {
       mkdirSync(join(dir, f, '..'), { recursive: true });
       cpSync(join(ROOT, f), join(dir, f), { recursive: true });
     }
@@ -118,6 +127,27 @@ describe('freeze CLI', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/not the locked commit/);
     git('tag', '-f', '-a', 'config-1.0.0-frozen', sha, '-m', 'frozen');
+
+    // The test split: refused at HEAD (the lock commit), replayed in a worktree at the tag.
+    const ds = join(dir, '..', `${basename(dir)}-ds`);
+    const video = join(ds, 'test', 'v1');
+    mkdirSync(video, { recursive: true });
+    writeFileSync(join(video, 'trace.json'), JSON.stringify(kneeTrace({ side: 'right', segments: [...SETTLE, ...extension(5, 3500), { ms: 1500, flexion: 90 }] })));
+    writeFileSync(join(video, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension', side: 'right' }));
+    const replay = (cwd: string, ...args: string[]) => spawnSync(process.execPath, ['scripts/replay.mjs', '--dataset', ds, '--split', 'test', ...args], { cwd, encoding: 'utf8' });
+    r = replay(dir);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/not the locked commit/);
+    const wt = `${dir}-frozen`;
+    git('worktree', 'add', '-q', wt, 'config-1.0.0-frozen');
+    symlinkSync(join(ROOT, 'node_modules'), join(wt, 'node_modules'));
+    r = replay(wt, '--lock', join(dir, 'eval/freeze.lock.json'));
+    expect(r.status, r.stderr).toBe(0);
+    const log = JSON.parse(readFileSync(join(video, 'log.json'), 'utf8'));
+    expect(log.app.gitSha).toBe(sha);
+    expect(log.config.hash).toBe(written.configHash);
+    rmSync(wt, { recursive: true, force: true });
+    rmSync(ds, { recursive: true, force: true });
 
     // A frozen threshold edited afterwards is caught, even with the version left alone (R-E9).
     setVersion('1.0.0-frozen', (c) => {
