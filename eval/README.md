@@ -32,6 +32,37 @@ live session logs (Research export) ──────────────�
 
 The scoring definitions (attempt alignment, matching, angle error, delay) are in `docs/definitions.md`.
 
+How videos are recorded, named and labeled is in `docs/recording-protocol.md`.
+
+## Tuning on the development split (M7)
+
+```bash
+npm run tune -- --dataset data/eval --config data/tuning/a.json [--config data/tuning/b.json ...] --out data/tuning/2026-12-10
+```
+
+For the current `public/config/targets.json` and each candidate config, `tune` copies the development split to `OUT/<name>/dataset/`. Labels are copied, and the video and trace are linked, not changed. It then replays every trace with that config, scores it with `score.py --split dev`, and writes `OUT/comparison.md`: exact counts, mean angle error, precision, recall and TP / FP / FN per exercise and pooled for each config, and the values each candidate changes. It reads only `dataset.json` and `dev/`. It never opens `test/`, it refuses `--split test`, and it leaves the dataset's own logs alone. An invalid candidate stops the run before anything is written. The numbers choose thresholds; they are not results (R-E9).
+
+## Freezing the config (M7)
+
+The freeze lock (`eval/freeze.lock.json`) names the commit that holds the frozen config. The lock is committed after that commit, so it can never name the commit it is in. Test-split traces and logs are therefore made in a clean worktree at the frozen tag, and `score.py` runs from any later commit with the lock.
+
+1. Tuning is finished on the development split, each change is recorded in `PLANS.md`, and `docs/definitions.md` and the rule IDs are final (the therapist has confirmed the **(confirm)** items).
+2. Set `configVersion` in `public/config/targets.json` to `1.0.0-frozen` and merge that change to `main` with a merge commit (not squash or rebase, which would change the commit).
+3. On a clean checkout of that commit on `main`: `npm run freeze -- --write`. It refuses a tree with uncommitted changes to tracked files, a config whose version is not frozen, and a second freeze. It writes the lock (config hash, the 12-character commit and the tag `config-1.0.0-frozen`) and prints the next commands.
+4. Tag the locked commit, `git tag -a config-1.0.0-frozen <sha> -m "Frozen thresholds 1.0.0-frozen (R-E9)"`, and push the tag. Commit the lock in its own pull request. From then on CI runs `npm run freeze`, which fails if `targets.json` differs from the lock. In a full clone, `npm run freeze -- --require-tag` also checks that the tag points to the locked commit and that the config there has the locked hash.
+5. Test split, once the lock is on `main`:
+
+   ```bash
+   git worktree add ../coach-frozen config-1.0.0-frozen
+   cd ../coach-frozen && npm ci && npm run fetch-models
+   npm run extract -- /path/to/data/eval/test/<videoId>/video.webm --out /path/to/data/eval/test/<videoId>/trace.json   # each test video
+   npm run replay -- --dataset /path/to/data/eval --split test
+   cd - && .venv/bin/python eval/score.py data/eval --split test --out data/eval/tables-test.md
+   ```
+
+   Every test log then carries the locked commit and config hash. `score.py` refuses a log from any other commit, from uncommitted code or with another config.
+
+
 ## Dataset layout
 
 ```

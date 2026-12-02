@@ -24,7 +24,9 @@
     "replay": "node scripts/replay.mjs",
     "extract": "node scripts/extract.mjs",
     "compare-live": "node scripts/compare-live.mjs",
-    "eval:dry-run": "node scripts/eval-dry-run.mjs"
+    "eval:dry-run": "node scripts/eval-dry-run.mjs",
+    "tune": "node scripts/tune.mjs",
+    "freeze": "node scripts/freeze.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
