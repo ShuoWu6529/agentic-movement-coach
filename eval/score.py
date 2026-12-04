@@ -15,7 +15,9 @@ Scores DATASET/<split>/<videoId>/labels.json against log.json, the session log t
   invalid, or any log's config hash or app.gitSha differs from it, or was built from uncommitted code.
 
 Feedback delay is measured from live session logs only (PLANS.md §7): give them with --live-logs, or
-put them in DATASET/live/. Writes Markdown tables to stdout (or --out) and the numbers as JSON (--json).
+put them in DATASET/live/. With --split test, only live logs from the locked config and commit count
+toward the delay table; any other live log (another config, another commit, uncommitted code) is left
+out and listed with the reason, because a pre-freeze dwell time changes the delay (R-E9). Writes Markdown tables to stdout (or --out) and the numbers as JSON (--json).
 """
 
 from __future__ import annotations
@@ -78,7 +80,8 @@ def video_problems(v: Video, split: str, lock: dict[str, Any] | None) -> list[st
     return out
 
 
-def live_delays(paths: list[Path]) -> tuple[list[LogDelays], list[str]]:
+def live_delays(paths: list[Path], lock: dict[str, Any] | None = None) -> tuple[list[LogDelays], list[str]]:
+    """Delays from live logs. With a lock (test split), a log from another config or commit is left out."""
     delays, skipped = [], []
     for path in log_files(paths):
         try:
@@ -91,6 +94,8 @@ def live_delays(paths: list[Path]) -> tuple[list[LogDelays], list[str]]:
             skipped.append(f"{path}: invalid ({found[0]})")
         elif log["device"]["clock"] == "trace":
             skipped.append(f"{path}: replayed from a trace, so it has no display clock")
+        elif lock is not None and (mismatch := lock_problems(log, lock)):
+            skipped.append(f"{path}: not from the frozen build ({'; '.join(mismatch)})")
         else:
             delays.append(log_delays(log))
     return delays, skipped
@@ -130,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
 
     scores = [score_video(v.name, v.log, v.labels, v.no_log_reason) for v in videos]  # type: ignore[arg-type]
     live = args.live_logs if args.live_logs is not None else ([args.dataset / "live"] if (args.dataset / "live").is_dir() else [])
-    delays, skipped = live_delays(live) if live else ([], [])
+    delays, skipped = live_delays(live, lock) if live else ([], [])
 
     md = markdown(split=args.split, dataset=str(args.dataset), synthetic=ds.synthetic, lock=lock, scores=scores, delays=delays, skipped_live=skipped)
     if args.out:
