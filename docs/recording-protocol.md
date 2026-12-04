@@ -78,4 +78,14 @@ npm run extract -- data/eval/dev/<videoId>/video.webm --out data/eval/dev/<video
 3. Record each change and the development numbers that motivated it in `PLANS.md` (M7 decisions), then edit `public/config/targets.json`. A change to a config field's shape needs a `schemaVersion` bump (AGENTS.md). A change to how a measure is defined needs a matching change to `docs/definitions.md`.
 4. Freeze, following `eval/README.md` ("Freezing the config"): set `configVersion` to `1.0.0-frozen`, commit, run `npm run freeze -- --write`, tag the commit, and commit the lock. From then on, `npm run freeze` (in CI) fails if `targets.json` differs from the lock.
 
-Feedback delay (AC 21) is measured in separate live sets on the app, not in these videos: download the session log after each set into `data/eval/live/` (PLANS.md §7).
+Feedback delay (AC 21) is measured in separate live sets on the app, not in these videos: download the session log after each set into `data/eval/live/` as `session-<anything>.json` (PLANS.md §7). Live sets during development measure the development config. The delay in the report comes from live sets on the frozen build (section 8).
+
+## 8. Test split and report (M8)
+
+After the lock is committed (section 7, step 4):
+
+1. **Label every test take** (section 6) before any test trace or log exists. The therapist labels attempts and the person counting repetitions counts them, both without having seen the app's output for that take. A test label file needs the therapist's attempts whenever repetitions were counted, and reference angles for knee extension and shoulder raise (AC 23; `validate_dataset.py` checks both).
+2. **Live sets for delay** on the frozen build, on each computer and browser the report names: a few sets of each exercise, with the session log saved to `data/eval/live/` as above. Logs from other builds are left out of the test-split delay table and listed.
+3. **Coverage check:** `.venv/bin/python eval/validate_dataset.py data/eval --complete`. If a lighting condition, camera position or volunteer is short, record more test takes under this protocol, label them, and run the check again. Don't look at test results while doing this.
+4. **Score once**, extract and replay in the frozen worktree, then `score.py --split test`, as in `eval/README.md` ("Freezing the config", step 5, and "Test split and report").
+5. **Report**: fill in `docs/evaluation-report.md` from the tables, then run `eval/check_report.py` on them. Every count error, incorrect-feedback case and tracking failure is listed in the report, including those that miss a target (R-E7). If the test results show a threshold problem, it is reported as a result. Thresholds are not changed and the test split is not rescored (R-E9).
