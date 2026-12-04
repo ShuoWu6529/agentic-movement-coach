@@ -53,9 +53,9 @@ describe('replay CLI', () => {
 
   it('does not turn input it cannot replay into a set that did not start (PR #24 review)', () => {
     const ds = join(dir, 'ds-invalid');
-    const good = join(ds, 'test', 'ok');
-    const repeated = join(ds, 'test', 'repeated-t');
-    const wrongSide = join(ds, 'test', 'no-side');
+    const good = join(ds, 'dev', 'ok');
+    const repeated = join(ds, 'dev', 'repeated-t');
+    const wrongSide = join(ds, 'dev', 'no-side');
     for (const d of [good, repeated, wrongSide]) mkdirSync(d, { recursive: true });
     const trace = JSON.parse(readFileSync(tracePath, 'utf8'));
     writeFileSync(join(good, 'trace.json'), JSON.stringify(trace));
@@ -67,16 +67,39 @@ describe('replay CLI', () => {
     writeFileSync(join(wrongSide, 'trace.json'), JSON.stringify(trace));
     writeFileSync(join(wrongSide, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension' }));
 
-    const r = run(['--dataset', ds, '--split', 'test']);
+    const r = run(['--dataset', ds, '--split', 'dev']);
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/2 video\(s\) with input that cannot be replayed/);
-    expect(r.stderr).toMatch(/test\/repeated-t: not a pose trace: frames\.1\.t/);
-    expect(r.stderr).toMatch(/test\/no-side: kneeExtension needs a side/);
+    expect(r.stderr).toMatch(/dev\/repeated-t: not a pose trace: frames\.1\.t/);
+    expect(r.stderr).toMatch(/dev\/no-side: kneeExtension needs a side/);
     expect(existsSync(join(good, 'log.json'))).toBe(true);
     for (const d of [repeated, wrongSide]) {
       expect(existsSync(join(d, 'log.json'))).toBe(false);
       expect(existsSync(join(d, 'no-log.txt'))).toBe(false);
     }
+  }, 30_000);
+
+  it('replays the test split only at the frozen commit, with the frozen config (R-E9, M7)', () => {
+    const ds = join(dir, 'ds-test');
+    const v = join(ds, 'test', 'v1');
+    mkdirSync(v, { recursive: true });
+    writeFileSync(join(v, 'trace.json'), readFileSync(tracePath));
+    writeFileSync(join(v, 'labels.json'), JSON.stringify({ exercise: 'kneeExtension', side: 'right' }));
+    const lockPath = join(dir, 'lock.json');
+    const refused = (args: string[]) => {
+      const r = run(['--dataset', ds, '--split', 'test', ...args]);
+      expect(r.status).toBe(2);
+      expect(existsSync(join(v, 'log.json'))).toBe(false);
+      return r.stderr;
+    };
+
+    expect(refused(['--lock', join(dir, 'no-such-lock.json')])).toMatch(/the test split is replayed only after the freeze/);
+    const sha = execFileSync(process.execPath, ['-e', "import('./scripts/lib/build-info.mjs').then(m => process.stdout.write(m.gitSha()))"], { encoding: 'utf8' });
+    const lock = { schemaVersion: 1, configVersion: '1.0.0-frozen', configHash: 'f'.repeat(64), gitSha: 'ffffffffffff', tag: 'config-1.0.0-frozen' };
+    writeFileSync(lockPath, JSON.stringify(lock));
+    const msg = refused(['--lock', lockPath]);
+    expect(msg).toMatch(sha.endsWith('-dirty') ? /uncommitted changes/ : /not the locked commit ffffffffffff/);
+    expect(msg).toMatch(/is not the frozen config/);
   }, 30_000);
 
   it('stops on an invalid config instead of guessing (AC 15)', () => {

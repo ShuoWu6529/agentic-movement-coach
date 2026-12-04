@@ -6,8 +6,10 @@
 //
 //   node scripts/replay.mjs TRACE --exercise kneeExtension --side left [--config FILE] [--out LOG] [--note TEXT]
 //   node scripts/replay.mjs TRACE --labels labels.json [--out LOG]       exercise and side from the label file
-//   node scripts/replay.mjs --dataset DIR --split dev|test [--config FILE]
+//   node scripts/replay.mjs --dataset DIR --split dev|test [--config FILE] [--lock FILE]
 //       replays DIR/<split>/<videoId>/trace.json into log.json next to it, for every video with labels.
+//       The test split is refused unless the freeze lock (default eval/freeze.lock.json) names this clean
+//       commit and config, so test logs exist only after the freeze, at the frozen commit (R-E9, M7).
 //       When the set does not start, writes no-log.txt with the reason instead (score.py reports it).
 //       Input that cannot be replayed (an invalid trace, a "lite" trace, a wrong exercise or side) is not a
 //       result: nothing is written for that video, and replay exits with status 1 after the others.
@@ -20,10 +22,11 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { appVersion, gitSha } from './lib/build-info.mjs';
 import { importTs, ROOT } from './lib/core.mjs';
+import { LOCK_PATH, testReplayProblems } from './lib/freeze.mjs';
 
 const USAGE = `usage:
   replay TRACE (--exercise ID [--side left|right] | --labels FILE) [--config FILE] [--out FILE] [--note TEXT]
-  replay --dataset DIR --split dev|test [--config FILE]`;
+  replay --dataset DIR --split dev|test [--config FILE] [--lock FILE]`;
 
 function fail(msg) {
   console.error(`replay: ${msg}`);
@@ -62,13 +65,14 @@ export async function loadReplay({ configPath }) {
   const hash = await configHash(config);
   const app = { version: appVersion(), gitSha: gitSha(ROOT) };
 
-  return function replayFile(tracePath, { exercise, side, observerNote = '' }) {
+  const replayFile = (tracePath, { exercise, side, observerNote = '' }) => {
     if (!BUILT_EXERCISE_IDS.includes(exercise)) return { ok: false, kind: 'invalid', reason: `unknown exercise "${exercise}" (one of ${BUILT_EXERCISE_IDS.join(', ')})` };
     const r = PoseTraceSchema.safeParse(readJson(tracePath, 'trace'));
     if (!r.success) return { ok: false, kind: 'invalid', reason: `not a pose trace: ${issueText(r.error.issues)}` };
     const out = replayToLog(r.data, { config, configHash: hash, exercise, side: side ?? null, app, observerNote });
     return out.ok ? { ok: true, text: `${JSON.stringify(out.log)}\n`, log: out.log } : out;
   };
+  return Object.assign(replayFile, { configHash: hash, gitSha: app.gitSha });
 }
 
 function labelsTarget(labelsPath) {
@@ -89,6 +93,7 @@ async function main() {
       note: { type: 'string', default: '' },
       dataset: { type: 'string' },
       split: { type: 'string' },
+      lock: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -103,6 +108,12 @@ async function main() {
     if (values.split !== 'dev' && values.split !== 'test') fail(`--dataset needs --split dev or --split test\n${USAGE}`);
     const dir = join(resolve(values.dataset), values.split);
     if (!existsSync(dir)) fail(`no ${values.split} folder in ${values.dataset}`);
+    if (values.split === 'test') {
+      const lockPath = resolve(values.lock ?? join(ROOT, LOCK_PATH));
+      const lock = existsSync(lockPath) ? readJson(lockPath, 'freeze lock') : null;
+      const problems = testReplayProblems({ lock, sha: replayFile.gitSha, hash: replayFile.configHash });
+      if (problems.length) fail(`refused to replay the test split:\n  ${problems.join('\n  ')}`);
+    }
     let written = 0;
     let noLog = 0;
     const invalid = [];

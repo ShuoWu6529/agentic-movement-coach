@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:data
+      # M7: public/config/targets.json must match eval/freeze.lock.json once it exists (R-E9).
+      - run: npm run freeze
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
