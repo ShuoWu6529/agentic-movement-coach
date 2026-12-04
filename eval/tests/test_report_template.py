@@ -4,20 +4,9 @@ limitations and framing say what SPEC C-5 and AC 27 require (PLANS.md §9: repor
 import re
 
 from coach_eval.common import ROOT
+from coach_eval.report_check import HEADINGS, PLACEHOLDER
 
 REPORT = (ROOT / "docs/evaluation-report.md").read_text(encoding="utf-8")
-HEADINGS = [
-    "Summary",
-    "Sample and consent",
-    "Method",
-    "Results per exercise (AC 24)",
-    "Prototype targets (AC 25)",
-    "Lighting and camera position (AC 26)",
-    "Failures (AC 26, R-E7)",
-    "Feedback delay (AC 21)",
-    "Limitations (AC 27)",
-    "Repository checklist (AC 29)",
-]
 
 
 def section(title: str) -> str:
@@ -42,3 +31,10 @@ def test_limitations_say_small_sample_feasibility_and_not_clinically_valid():
 def test_targets_are_framed_as_project_goals_not_clinical_standards():
     assert "project goals, not clinical standards" in REPORT
     assert "not clinically valid" in REPORT.split("## Summary")[0].lower()
+
+
+def test_every_template_placeholder_is_marked_so_check_report_finds_it():
+    # Instructions to the M8 author are marked, so eval/check_report.py can tell a filled report apart.
+    assert REPORT.count(PLACEHOLDER) >= 10
+    for line in REPORT.splitlines():
+        assert not re.match(r"^\s*(?:- )?_[A-Z]", line), f"unmarked placeholder: {line}"
