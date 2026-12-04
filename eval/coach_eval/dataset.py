@@ -152,6 +152,8 @@ def label_problems(v: Video) -> list[str]:
             out.append(f"referenceAngles[{i}]: {ex} has no {r['joint']} angle (allowed: {', '.join(joints) or 'none'})")
     if v.split == "test" and joints and not lab["referenceAngles"]:
         out.append(f"no reference angle measurements for a {ex} test video (AC 23)")
+    if v.split == "test" and lab["manualRepCount"] > 0 and not lab["therapistAttempts"]:
+        out.append(f"{lab['manualRepCount']} repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)")
     allowed = advice_categories(ex)
     seen_index: set[int] = set()
     prev_end = float("-inf")
