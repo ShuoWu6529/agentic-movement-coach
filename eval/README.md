@@ -20,15 +20,17 @@ npm run fetch-models
 
 ```
 video ──extract──▶ trace.json ──replay──▶ log.json ──┐
-                                   labels.json ──────┴──▶ validate_dataset.py, score.py ──▶ tables
-live session logs (Research export) ─────────────────────▶ score.py --live-logs (feedback delay)
+                                   labels.json ──────┴──▶ validate_dataset.py, score.py ──▶ tables ──┐
+live session logs (Research export) ─────────────────────▶ score.py --live-logs (feedback delay)  │
+                                   docs/evaluation-report.md ─────────────────────▶ check_report.py ◀┘
 ```
 
 1. **extract** (`npm run extract -- VIDEO`): decodes the video in Chromium one frame at a time and runs the app's own model file (`full`, VIDEO mode) and brightness measure on each frame. It writes a pose trace (v2) whose frame times are the video's media time in ms, so they line up with the labels. It fails and writes nothing if a frame is skipped. It decodes WebM (VP8, VP9, AV1) and H.264 MP4. Transcode HEVC, for example iPhone `.mov`, first: `ffmpeg -i in.mov -c:v libvpx-vp9 -crf 18 -b:v 0 -an out.webm`. The model runs on the CPU delegate by default, because headless browsers usually have only a slow software GPU and CPU results don't depend on the graphics hardware. The trace records the delegate used.
 2. **replay** (`npm run replay -- --dataset DATASET --split dev|test`): runs each video's trace through the app's core in Node and writes `log.json` next to it. If the set does not start, it writes `no-log.txt` with the reason instead. The same trace, config and commit always give a byte-identical log. Start and Resume are pressed as soon as they are offered. Input that cannot be replayed (an invalid or `lite` trace, a wrong exercise or side) is not treated as a set that did not start: nothing is written for that video, and replay exits with status 1, so `score.py` refuses the video until it is fixed. `--split test` is refused unless the freeze lock (default `eval/freeze.lock.json`, or `--lock FILE`) names this clean commit and its config, so test logs can only be made after the freeze, in a worktree at the frozen tag (see "Freezing the config"). With one trace: `npm run replay -- TRACE --exercise kneeExtension --side left --out log.json`. A missing or invalid config stops it.
 3. **validate_dataset.py** `DATASET [--complete]`: layout, labels and consent IDs, and that no video is in both splits (by ID or file content). It also checks for a volunteer who appears only in the test set, or a recorded reason (AC 22, 23). `--complete` adds the finished-dataset checks (M8): at least 2 volunteers with several sets of each exercise, and two lighting conditions and two camera positions per exercise in the test split (AC 22, 26).
 4. **validate_logs.py** `LOG_OR_DIR ...`: checks any session log, live or replayed, against the schema, its config hash and the invariants. One of these is that no movement-advice rule ID is attached to a frame with unreliable tracking (AC 18). The invariants are the app's own (`src/core/log/invariants.ts`), and a test keeps the two identical.
-5. **score.py** `DATASET --split dev|test [--live-logs PATH ...] [--out tables.md] [--json scores.json]`: the AC 24 table, the AC 25 target table, results by lighting and camera position, every count error, incorrect-feedback case and tracking failure (AC 26), and the feedback delay from live logs (AC 21). It refuses (exit 1, no tables) a dataset with problems, an invalid or mismatched log, or a log recorded live instead of replayed. With `--split test` it also refuses when the freeze lock (`eval/freeze.lock.json`, committed at the M7 freeze) is missing, and any log whose config hash or commit differs from the lock or that was built from uncommitted code (R-E2, R-E9).
+5. **score.py** `DATASET --split dev|test [--live-logs PATH ...] [--out tables.md] [--json scores.json]`: the AC 24 table, the AC 25 target table, results by lighting and camera position, every count error, incorrect-feedback case and tracking failure (AC 26), and the feedback delay from live logs (AC 21). It refuses (exit 1, no tables) a dataset with problems, an invalid or mismatched log, or a log recorded live instead of replayed. With `--split test` it also refuses when the freeze lock (`eval/freeze.lock.json`, committed at the M7 freeze) is missing, and any log whose config hash or commit differs from the lock or that was built from uncommitted code (R-E2, R-E9). With `--split test`, only live logs from the locked config and commit count toward the delay table. Any other live log (an older config, another commit, uncommitted code) is left out and listed with the reason, because a pre-freeze dwell time changes the delay.
+6. **check_report.py** `TABLES.md [--report docs/evaluation-report.md] [--lock eval/freeze.lock.json]` (M8): checks the filled-in report against the tables `score.py --split test` wrote. It fails on a template placeholder or missing section; tables that are not the real test split scored against the committed lock; a row of the per-exercise, target, lighting, camera-position or delay table that is missing or differs from the tables; a count error, incorrect-feedback case or tracking failure the report doesn't list (a note may follow it on the same line); no delay from frozen live logs; and a method, limitations section, target framing or repository checklist that falls short of AC 23, 25–27 and 29. It does not judge the prose or the consent records.
 
 The scoring definitions (attempt alignment, matching, angle error, delay) are in `docs/definitions.md`.
 
@@ -57,10 +59,23 @@ The freeze lock (`eval/freeze.lock.json`) names the commit that holds the frozen
    cd ../coach-frozen && npm ci && npm run fetch-models
    npm run extract -- /path/to/data/eval/test/<videoId>/video.webm --out /path/to/data/eval/test/<videoId>/trace.json   # each test video
    npm run replay -- --dataset /path/to/data/eval --split test --lock /path/to/main/eval/freeze.lock.json   # the tag predates the lock
-   cd - && .venv/bin/python eval/score.py data/eval --split test --out data/eval/tables-test.md
+   cd - && .venv/bin/python eval/score.py data/eval --split test --live-logs data/eval/live --out data/eval/tables-test.md --json data/eval/scores-test.json
    ```
 
    Every test log then carries the locked commit and config hash. `score.py` refuses a log from any other commit, from uncommitted code or with another config.
+
+## Test split and report (M8)
+
+In this order, so nothing about the test split is seen before the labels and the freeze are fixed (R-E2, R-E9). The recording side is in `docs/recording-protocol.md`, section 8.
+
+1. **Labels first.** Every test take has its `labels.json` (manual count, reference angles, the therapist's attempts) before any test trace or log exists. The therapist and the person counting have not seen the app's output for those takes.
+2. **Live sets for feedback delay** on the frozen build: in the worktree at the frozen tag, `npm run build && npm run preview`, do live sets of each exercise on each computer and browser to be reported, and save each Research export as `data/eval/live/session-<anything>.json`. Live logs from earlier builds can stay in that folder: on the test split `score.py` counts only those from the locked config and commit, and lists the rest.
+3. **Check the finished dataset:** `.venv/bin/python eval/validate_dataset.py data/eval --complete` (AC 22, 23, 26: two volunteers with several sets of each exercise, a test-only volunteer or a recorded reason, a label file per test video with the therapist's attempts and, for knee extension and shoulder raise, reference angles, and two lighting conditions and two camera positions per exercise in the test split).
+4. **Extract, replay and score the test split once**, as in step 5 of "Freezing the config" above.
+5. **Write the report** (`docs/evaluation-report.md`): replace every **To fill in (M8)** placeholder, paste the tables from `tables-test.md` unchanged, list every failure (a note on the cause may follow each one on the same line), state the frozen config version, hash, commit and tag in Method, tick the repository checklist and change the status line.
+6. **Check it:** `.venv/bin/python eval/check_report.py data/eval/tables-test.md`. Then a human review of the prose and the consent records (AC 22, 29).
+
+The tables, scores and the dataset stay under `data/`. Only the report, with its aggregated numbers and pseudonymous video IDs, is committed.
 
 
 ## Dataset layout

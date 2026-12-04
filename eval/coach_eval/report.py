@@ -185,6 +185,10 @@ def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] 
     ]
     if delays:
         out += [*delay_table(delays), "", "From live session logs only (`device.clock` captureTime or callback); replayed logs have no display clock. Delay from onset includes each rule's dwell time."]
+        if lock:
+            out[-1] += " Only live logs from the locked config and commit are counted."
+    elif skipped_live:
+        out.append("No usable live session log, so feedback delay is not measured here (PLANS.md §7: delay comes from live sessions).")
     else:
         out.append("No live session logs were given, so feedback delay is not measured here (PLANS.md §7: delay comes from live sessions).")
     if skipped_live:

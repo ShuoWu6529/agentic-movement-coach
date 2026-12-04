@@ -4,7 +4,7 @@ This is the approved technical plan for v1: architecture, milestone order, the c
 
 The plan was reviewed against SPEC sections 3–7 before scaffolding, and the changes from that review are included. Values described as config are tuned during the build (O-7), not fixed here. Sections 1–12 were SPEC §8.1–8.12 in SPEC v0.3, and keep the same numbers.
 
-## Status (2026-12-02)
+## Status (2026-12-03)
 
 | Milestone | State | Evidence |
 |---|---|---|
@@ -17,7 +17,7 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | M5 Hardening | **Done, except the minimum device spec** (2026-11-29) | PR #21 merged. The owner reported on 2026-11-29 that the on-device checks passed on the laptop (dim room, covered camera and joint out of view for each exercise, README walkthrough); see **M5 manual checks** below. Feedback delay was measured from one M5 live log on 2026-11-29 (shoulder raise, Edge 158): median 22 ms over all cues; the one advice cue took 329 ms because of its dwell. Not done: no lower-end laptop was available, so the minimum device spec (O-6, part of the M5 exit) is not recorded and stays open, and the therapist read-through waits on O-4. Framing now refuses to pass while the measured brightness is below `framing.minLuma`, even when every frame passes the gate, and says the room looks dim (AC 19, M0.5 S5). `minLuma` stays 40 with no config change: in the M0.5 takes (development data) S5 read 12–18 / 255 and every good-light take 101 or more. The same check runs after Resume. Frames with no brightness (trace replay) are judged by the gate alone (owner decision, 2026-11-29). The slow-device path is tested at session and app level (R-F1). `test/patientText.test.ts` reads every patient-facing string and JSX text (not the settings form or config, log and trace messages), plus each cue and framing message, and fails on diagnosis, prescription, target-change, pain, alarming or clinical-claim wording; nothing current is flagged (owner chose all patient text over cue texts only). Five new Playwright tests (owner's choice): a refused config blocks every set (AC 7, 15); tracking loss pauses with no feedback shown, keeps the completed repetition and discards the hold in progress, with `tracking_lost` within 1 s (AC 16–18); form settings change a replayed set and the exported file loads back (AC 14); the build served from a subpath loads everything under it (O-12). 248 Vitest tests (12 new), 10 Playwright tests. A clean clone (`git clone`, `npm ci`, `check:data`, `typecheck`, `lint`, `test`, `build`, `test:e2e` with `CI=1`) passed on 2026-11-29, and `npm run dev` from it served the app, config, model and wasm. Not covered by that run: a fresh `npx playwright install` (the browser was cached). |
 | M6 Evaluation tooling | **Built; the live-versus-replay check on a real clip is open** (2026-11-30) | PR #24 merged on 2026-11-30; not yet verified by the owner. **Pose trace v2** (owner decision): frames carry the measured brightness (`luma`), written by the live trace export and by `extract`, so a replayed session refuses a dim room at framing as the live app does (M5 open point 2 closed); v1 traces are still read. **`replay`** (`scripts/replay.mjs`, on the app's core in Node through Vite's module runner): one trace, or a dataset split into `log.json` per video; byte-identical logs for the same trace, config and commit; stops on an invalid config. Your M5 trace replays to the same attempts, cues and count as its live log. **`extract`** (`scripts/extract.mjs`): decodes a video in Playwright's Chromium one frame at a time and runs the app's `PoseEngine` and brightness measure on each frame. Trace `t` is media time; it fails if a frame is skipped; CPU delegate by default; optional padded `.y4m` for the fake camera. **`compare-live`** (`scripts/compare-live.mjs`): the clip live on the production build through Chrome's fake camera against `extract` + `replay`. **Python** (`eval/`): `validate_logs.py` (schema, config hash, the app's log invariants with identical messages), `validate_dataset.py` (layout, labels, consent IDs, dev/test separation by ID and content, test-only volunteer; `--complete` for M8 coverage), `score.py` (AC 24–26 tables, delay from live logs, freeze-lock refusal on the test split). Session-log and trace JSON Schemas and the rule list are generated from the zod schemas (`npm run gen:schemas`, drift-tested). Scoring definitions added to `docs/definitions.md` (owner decision). **Dry run** (`npm run eval:dry-run`): a synthetic dataset with known answers through replay, `validate_dataset.py` and `score.py`, producing the AC 24 table for both splits. 276 Vitest tests (28 new), 61 pytest tests, 14 Playwright tests (4 new); pytest joins CI. See **M6 checks** below. Not done: the live-versus-replay check on a team-member clip (owner), and a CI run of this branch. |
 | M7 Development recordings, tuning and freeze | **In progress: preparation and tooling done; recordings, tuning and freeze open** (2026-12-02) | Branch `m7-dev-prep`. O-4 and O-5 resolved by the owner on 2026-12-02 and recorded in SPEC Decided, which lifts the gate on recording volunteers. No development recording exists yet (`data/` holds only team-member takes from M0.5–M5), so nothing has been tuned and the config is still `0.4-dev`. Built: **`docs/recording-protocol.md`** (camera positions and alternates, two lighting conditions, the 10 s calibration lead-in, planned variations, held poses for angle readings, naming, take sheet, labels; items for the therapist marked **(confirm)**); **`npm run tune`** (candidate configs replayed and scored on a copy of the development split, `comparison.md`; never opens `test/`, refuses `--split test`); **`npm run freeze`** (CI: `targets.json` must match `eval/freeze.lock.json`, and a frozen `configVersion` needs a lock; `--write` writes the lock once, for a clean commit with a frozen config; `--require-tag` also checks the tag and the config at the locked commit); **`replay --split test`** refused unless the lock names this clean commit and config; **`docs/evaluation-report.md`** template, with its sections and limitations checked by pytest (AC 27). 284 Vitest tests (8 new), 67 pytest tests (6 new). See **M7 progress** below. |
-| M8 | Not started | |
+| M8 Test recordings, labels, scoring and report | **In progress: tooling done; recordings, labels, scoring and report open** (2026-12-03) | Branch `m8-test-prep`, from `m7-dev-prep` (M7 not yet verified). No test recording exists; per the owner, the M6–M8 recordings are done afterwards. Built: on the test split `score.py` counts only live logs from the locked config and commit toward feedback delay, and lists the rest (owner decision, M7 open point 3); `validate_dataset.py` flags a test label file with hand-counted repetitions but no therapist attempts (AC 23); **`eval/check_report.py`** checks the filled-in report against `score.py`'s test-split tables and the committed lock (owner decision: a checker, not auto-filled sections); the report template's placeholders are marked **To fill in (M8)**; the M8 order is written in `eval/README.md` ("Test split and report") and `docs/recording-protocol.md` section 8. 67 → 92 pytest tests. See **M8 progress** below. |
 
 ### M1 manual checks (passed 2026-11-27)
 
@@ -43,6 +43,32 @@ Owner decisions recorded with M1:
 - Phones and tablets were dropped on 2026-11-27 (SPEC C-1). v1 runs on a laptop or desktop webcam, and `npm run dev:https` was removed.
 - O-5: the owner confirmed that team members may record themselves, both for the spike and for the traces exported during M1–M5 manual checks. Volunteer recording is still gated. Recorded in SPEC O-5 on 2026-11-27.
 - `spike/` stays local and is not committed. Its takes go in `data/spike-takes/`, outside the folder the spike's dev server serves, and stay out of git (`data/` is ignored and checked by `check:data`).
+
+### M8 progress (2026-12-03)
+
+**Decisions made in M8** (by the owner, 2026-12-03, when the agent flagged them before editing):
+
+- **Live logs for delay on the test split come from the frozen build.** Before, `score.py` measured delay from any valid live log, so the report's delay could have mixed pre-freeze dwell times (M7 open point 3). Now, with `--split test`, a live log whose config hash or `app.gitSha` differs from the lock, or that was built from uncommitted code, is left out of the delay table and listed with the reason; it is not refused, so development live logs can stay in `data/eval/live/`. The dev split is unchanged.
+- **The report review is a checker script, not auto-filled sections.** `eval/check_report.py TABLES.md` compares `docs/evaluation-report.md` with the tables `score.py --split test` wrote and with `eval/freeze.lock.json`. It fails on: a **To fill in (M8)** placeholder, the template status or a missing section; tables that are not the real test split (dev split, the synthetic dry run, no lock line, or a lock other than the committed one); a row of the per-exercise (AC 24), target (AC 25), lighting and camera-position (AC 26) or delay (AC 21) table that is missing or differs cell for cell; a count error, incorrect-feedback case or tracking failure that is not listed (a note may follow it on the same line, AC 26, R-E7); no delay table; Method without the instrument (AC 23) or the frozen config version, hash, commit and tag (R-E9); limitations without "small sample", "feasibility pilot" and "not clinically valid" (AC 27); the targets not framed as project goals; an unticked checklist box (AC 29). The summary and other prose, the notes on failures and the consent records stay a human review.
+
+Also in M8, not needing a decision:
+
+- `validate_dataset.py` (and so `score.py`) flags a test label file with `manualRepCount` above 0 and no `therapistAttempts`: the therapist's assessment AC 23 requires is missing. Development labels may still be in progress.
+- The report template's sections and limitations are unchanged; only its placeholders are marked, and a pytest test keeps every placeholder marked so the checker finds it. `HEADINGS` moved to `eval/coach_eval/report_check.py` and the template test imports it.
+- The M8 order is written down: labels before any test trace or log, live delay sets on the frozen build, `validate_dataset.py --complete`, score once, fill the report, `check_report.py`, human review (`eval/README.md`, `docs/recording-protocol.md` section 8).
+
+**Checks run** (WSL2, Node 24.16, Python in `.venv`):
+
+- [x] `pytest eval`: 92 passed on a clean commit (on a tree with uncommitted changes the dry run's test split is refused, as it must be, and that one test is skipped). Vitest 284, `typecheck`, `lint`, `check:data` and `freeze` (not frozen yet) pass; no app code changed. New: live logs from another config, another commit or uncommitted code are left out of the test-split delay and listed, and the dev split doesn't check them (3); a test video with counted repetitions and no therapist attempts is flagged (1); `check_report.py` on the real template filled from `score.py` tables of a hand-built test split (a count error, a false positive, a false negative, a tracking loss and a missing reading) passes, and each shortfall above is named (20); every template placeholder is marked (1).
+- [ ] **`validate_dataset.py --complete` on the real dataset** (AC 22, 23, 26: a label file per test video, coverage, a test-only volunteer or a recorded reason). Waits on recordings.
+- [ ] **`score.py --split test` produces the per-exercise table** (AC 24) on the real test split, in the frozen worktree. Waits on the freeze (M7) and recordings.
+- [ ] **Report review** (AC 25–27, 29): `check_report.py` passes on the filled report, then a human review of the prose and the consent records (AC 22). Waits on scoring.
+- [ ] **Feedback delay from live sets on the frozen build** (AC 21), on each computer and browser the report names. Waits on the freeze.
+
+**Open points found in M8:**
+
+1. AC 29 asks for the labeled test videos to be "provided or referenced". The report can reference them by pseudonymous video ID, but whether a list of video IDs (or file hashes) may be published is a consent question (O-5); the template says only that they are not in this repository.
+2. Nothing records when labels were written relative to the first test log; the protocol relies on order and people (as for `extract` on test videos, M7 open point 1).
 
 ### M7 progress (2026-12-02)
 
@@ -78,7 +104,7 @@ Also in M7, not needing a decision:
 
 1. Nothing stops `extract` from running on test videos, or anyone from watching them, before the freeze; only `replay` and `score.py` are guarded. The protocol says test takes are not processed until the lock is committed.
 2. `tune` hashes every development video once per candidate (`validate_dataset.py`, M6 open point 5), so a sweep over many candidates on a large set is slow.
-3. Feedback delay is measured from live sets, which run with the config of the day. Delay figures for a tuned dwell need live sets after the change (or after the freeze, for the report).
+3. Feedback delay is measured from live sets, which run with the config of the day. Delay figures for a tuned dwell need live sets after the change (or after the freeze, for the report). For the report, M8 makes `score.py --split test` count only live logs from the frozen build (M8 decisions).
 
 ### M6 checks (2026-11-30)
 
@@ -356,7 +382,7 @@ scripts/                      fetch-models, extract (video to trace, in Playwrig
                               lib/ loads the TS core into Node
 fixtures/synthetic/           Generator, with a noise model from real team-member traces (M1 onward), and generated sequences
 docs/                         definitions.md, recording-protocol.md, evaluation-report.md
-eval/                         score.py, validate_dataset.py, validate_logs.py, coach_eval/, schemas/ (generated and hand-written), tests/, README.md
+eval/                         score.py, validate_dataset.py, validate_logs.py, check_report.py (M8), coach_eval/, schemas/ (generated and hand-written), tests/, README.md
 data/                         Not committed: videos, traces, raw logs, consent records (C-4)
 spike/                        M0.5 throwaway tool, separate package.json, outside root lint and tests
 ```
@@ -468,7 +494,7 @@ Test recordings are scored by replaying them through the same core logic the app
 2. **`replay`** runs the trace through the core in Node and writes a session log. It is deterministic: the same trace always produces a byte-identical log. `t` equals the video's media time, so logs line up with the therapist's timestamps.
 3. **`score.py`** computes angle error, the share of sets with an exact count, per-attempt precision and recall, and delay statistics, per exercise (AC 24).
 
-Feedback delay (AC 21) is measured in live sessions on the target devices, not in replay. The report states which numbers came from which path.
+Feedback delay (AC 21) is measured in live sessions on the target devices, not in replay. The report states which numbers came from which path. On the test split, only live logs from the frozen config and commit are counted (M8).
 
 **Threshold freeze (R-E9).** At M7 the config is cut as `1.0.0-frozen`. Its hash and the git commit are written to a committed lock file (`eval/freeze.lock.json`, schema `eval/schemas/freeze-lock.schema.json`, M6), and the commit is tagged. `score.py --split test` refuses any log whose config hash or `app.gitSha` does not match the lock, or that was built from uncommitted code, so code changes after the freeze are caught as well as config changes. The refusal is built and tested in M6. The lock itself is written at M7 by `npm run freeze -- --write`, and CI checks the config against it (`npm run freeze`). The lock can't name the commit it is committed in, so test-split traces and logs are made in a worktree at the frozen tag, and `replay --split test` refuses any other commit or config (M7).
 
@@ -645,9 +671,11 @@ Gated on O-4 and O-5. The M0.5 gate measurement it also required passed on 2026-
 
 ### M8 — Test recordings, labels, scoring and report
 
-Gated on O-4 and O-5.
+Gated on O-4 and O-5 (resolved 2026-12-02) and on the M7 freeze.
 
 **Exit:** AC 22–27 and 29.
+
+**Tooling (2026-12-03):** frozen-build live logs only for the test-split delay, the AC 23 therapist-attempts label check, `eval/check_report.py`, marked report placeholders, and the M8 order in `eval/README.md` and `docs/recording-protocol.md`. See **M8 progress** in Status.
 
 **Checks:**
 - `validate_dataset.py` (all of these, plus label-file validity):
@@ -655,7 +683,7 @@ Gated on O-4 and O-5.
   - lighting and camera-position coverage (AC 26);
   - a test-only volunteer, or a recorded reason (AC 22).
 - `score.py --split test` produces the per-exercise table (AC 24).
-- Review of the report:
+- Review of the report (`check_report.py`, then a human review of the prose and consent records):
   - the target table (AC 25);
   - every failure listed (AC 26);
   - the limitations section (AC 27);
@@ -691,11 +719,11 @@ Gated on O-4 and O-5.
 | 22 | S: `validate_dataset.py` checks consent IDs, separate splits, and a test-only volunteer or a recorded reason. D: consent records. |
 | 23 | S: every test video has a label file that validates against `labels.schema.json`. |
 | 24 | U: pytest on a dataset with known answers. S: real test set. |
-| 25 | S: the report generator emits the target table. D. |
-| 26 | S: lighting and camera-position coverage; the report lists every false positive, false negative and tracking loss. D. |
-| 27 | D: report headings, also checked in CI. |
+| 25 | S: `score.py` emits the target table; `check_report.py` checks the report has it unchanged. D. |
+| 26 | S: lighting and camera-position coverage (`validate_dataset.py --complete`); `check_report.py` checks the report has the condition tables and lists every count error, false positive, false negative and tracking failure. D. |
+| 27 | D: report headings and limitations, also checked in CI; `check_report.py` on the filled report. |
 | 28 | M: walkthrough on a clean machine. CI: `npm ci`, build and preview, at the root and under a subpath. |
-| 29 | D: repository checklist. |
+| 29 | D: repository checklist; `check_report.py` fails while a box is unticked. |
 
 Requirements without a numbered criterion:
 - R-S1: randomized gate test, plus AC 16 and 18.

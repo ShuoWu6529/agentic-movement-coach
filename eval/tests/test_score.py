@@ -297,3 +297,42 @@ def test_refuses_a_dataset_with_problems(test_split, capsys):
     (test_split.root / "test" / "dev-1" / "video.webm").write_bytes(b"other")
     code, out = run(test_split, "--split", "dev", capsys=capsys)
     assert code == 1 and "dev-1 is in both dev/ and test/" in out.err
+
+
+# --- Live logs on the test split come from the frozen build (AC 21, R-E9) -------------------------
+
+
+def test_test_split_delay_counts_only_live_logs_from_the_locked_build(test_split, tmp_path, capsys):
+    tuned = copy.deepcopy(CONFIG)
+    tuned["cues"]["dwellMs"]["SR-LEAN"] = 900
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "session-frozen.json").write_text(json.dumps(live_log()))
+    (live / "session-pre-freeze.json").write_text(json.dumps(live_log() | {"config": make_log(config=tuned)["config"]}))
+    (live / "session-other-commit.json").write_text(json.dumps(live_log() | {"app": {"version": "0.0.0", "gitSha": "fedcba987654"}}))
+    (live / "session-dirty.json").write_text(json.dumps(live_log() | {"app": {"version": "0.0.0", "gitSha": f"{SHA}-dirty"}}))
+    out_json = tmp_path / "scores.json"
+    code, out = run(test_split, "--split", "test", "--lock", str(write_lock(tmp_path / "lock.json")), "--live-logs", str(live), "--json", str(out_json), capsys=capsys)
+    assert code == 0, out.err
+    assert json.loads(out_json.read_text())["delay"]["all"]["onset"]["n"] == 4  # session-frozen.json only
+    assert "session-pre-freeze.json: not from the frozen build (config hash" in out.out
+    assert f"session-other-commit.json: not from the frozen build (app.gitSha fedcba987654 differs from the locked commit {SHA})" in out.out
+    assert "session-dirty.json: not from the frozen build (built from uncommitted code" in out.out
+    assert "Only live logs from the locked config and commit are counted." in out.out
+
+
+def test_test_split_with_no_frozen_live_log_says_delay_is_not_measured(test_split, tmp_path, capsys):
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "session-other-commit.json").write_text(json.dumps(live_log() | {"app": {"version": "0.0.0", "gitSha": "fedcba987654"}}))
+    code, out = run(test_split, "--split", "test", "--lock", str(write_lock(tmp_path / "lock.json")), "--live-logs", str(live), capsys=capsys)
+    assert code == 0, out.err
+    assert "No usable live session log" in out.out and "session-other-commit.json: not from the frozen build" in out.out
+
+
+def test_dev_split_does_not_check_live_logs_against_a_lock(known, tmp_path):
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "session-other-commit.json").write_text(json.dumps(live_log() | {"app": {"version": "0.0.0", "gitSha": "fedcba987654"}}))
+    scores, _ = score_json(known, tmp_path, "--live-logs", str(live))
+    assert scores["delay"]["all"]["onset"]["n"] == 4

@@ -73,6 +73,16 @@ def test_label_details_per_exercise(dataset):
     assert "test/t1/labels.json: no reference angle measurements for a kneeExtension test video (AC 23)" in found
 
 
+def test_a_test_video_with_counted_repetitions_needs_the_therapists_attempts(dataset):
+    dataset.video(make_labels("d1", manual=3))  # development labels may be in progress
+    dataset.video(make_labels("t1", split="test", subject="subj-b", consent="consent-b", manual=2, readings=[(1, "kneeFlexion", 2)]))
+    dataset.video(make_labels("t2", split="test", subject="subj-b", consent="consent-b", manual=0, readings=[(1, "kneeFlexion", 2)]))
+    dataset.video(make_labels("t3", split="test", subject="subj-b", consent="consent-b", manual=1, readings=[(1, "kneeFlexion", 2)], attempts=[(0, 100, [])]))
+    assert problems(dataset) == [
+        "test/t1/labels.json: 2 repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)",
+    ]
+
+
 def test_schema_errors_missing_files_and_stray_entries(dataset):
     dataset.video(make_labels("d1"))
     (dataset.root / "dev" / "d1" / "video.webm").unlink()
