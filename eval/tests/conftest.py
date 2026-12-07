@@ -65,13 +65,15 @@ def make_log(*, exercise="kneeExtension", side="left", frame_rows=None, events=(
 
 
 def make_labels(video_id: str, *, split="dev", exercise="kneeExtension", side="left", subject="subj-a", consent="consent-a",
-                lighting="bright", camera="standard", manual=0, readings=(), attempts=()) -> dict[str, Any]:
+                lighting="bright", camera="standard", manual=0, readings=(), attempts=(), assessed_by="therapist") -> dict[str, Any]:
     lab: dict[str, Any] = {
         "schemaVersion": 1, "videoId": video_id, "subjectId": subject, "consentId": consent, "split": split,
         "exercise": exercise, "lighting": lighting, "cameraPosition": camera, "manualRepCount": manual,
         "referenceAngles": [{"tVideo": t, "joint": j, "deg": d, "method": "goniometer"} for t, j, d in readings],
         "therapistAttempts": [{"index": i, "tStart": a, "tEnd": b, "issues": list(iss)} for i, (a, b, iss) in enumerate(attempts)],
     }
+    if assessed_by is not None:
+        lab["assessedBy"] = assessed_by
     if side is not None:
         lab["side"] = side
     return lab

@@ -62,7 +62,12 @@ def scored(dataset, tmp_path):
 VIDEO_LIMITATION = f"**Reference angles from the video.** **{PLACEHOLDER}:** if video goniometry was used"
 
 
-def fill(template: str, tables: str, method_text: str = "Readings with a goniometer.", keep_video_limitation: bool = False) -> str:
+def keep_limitation(report: str, heading: str) -> str:
+    """Keeps one of the template's either-or limitation lines, dropping its instruction to the author."""
+    return re.sub(rf"(- \*\*{re.escape(heading)}\.\*\* )\*\*{re.escape(PLACEHOLDER)}:\*\* .*?delete this instruction: ", r"\1", report, count=1)
+
+
+def fill(template: str, tables: str, method_text: str = "Readings with a goniometer.", keep_video_limitation: bool = False, labeler: str = "therapist") -> str:
     """The template filled in as the M8 instructions say: tables pasted, a note after one failure."""
     tab = sections(tables)
     lock = re.search(r"config `([^`]+)` \(([0-9a-f]+)…\), commit `([0-9a-f]+)`, tag `([^`]+)`", tables)
@@ -74,12 +79,16 @@ def fill(template: str, tables: str, method_text: str = "Readings with a goniome
         "Sample and consent": "Two volunteers, one test-only, each with a documented consent record.\n",
         "Method": f"{method_text} Frozen config `{version}`, hash `{h}`, commit `{sha}`, tag `{tag}`.\n",
         "Results per exercise (AC 24)": tab["Accuracy per exercise (AC 24)"],
+        "Label agreement (R-E5, O-4b)": tab["Label agreement (R-E5, O-4b)"],
         "Prototype targets (AC 25)": tab["Prototype targets (AC 25)"],
         "Lighting and camera position (AC 26)": tab["Lighting and camera position (AC 26)"],
         "Failures (AC 26, R-E7)": failures,
         "Feedback delay (AC 21)": tab["Feedback delay (AC 21)"] + "\nOne laptop, desktop Chrome.\n",
     }
+    if labeler == "ai":
+        body["Method"] += "Feedback labels by an AI labeler (Claude) under the written guide; a second independent AI pass.\n"
     out = template.replace("Status: **template**", "Status: **filled in**")
+    out = keep_limitation(out, "No therapist" if labeler == "ai" else "One therapist's assessment")
     for head, text in body.items():
         out = re.sub(rf"(^## {re.escape(head)}\n)(.*?)(?=^## |\Z)", lambda m: m.group(1) + "\n" + text.strip() + "\n\n", out, count=1, flags=re.M | re.S)
     out = out.replace(f"**Tested setup.** **{PLACEHOLDER}:** list the computers, browsers and webcams tested, and any not tested (O-6, O-12).", "**Tested setup.** One laptop.")
@@ -227,3 +236,44 @@ def test_cli_fails_on_the_template(scored, tmp_path):
     (tmp_path / "tables.md").write_text(tables)
     assert main([str(tmp_path / "tables.md"), "--lock", str(lock)]) == 1
 
+
+
+def test_ai_labels_need_method_limitation_and_a_second_pass(dataset, tmp_path):
+    # SPEC R-E5, AC 23, O-4b (decided 2026-12-07): with no therapist, the AI labeler's labels, stated in
+    # Method and Limitations, with a second independent pass whose agreement is in the report.
+    build_split(dataset)
+    folder = dataset.root / "test" / "test-1"
+    lab = json.loads((folder / "labels.json").read_text())
+    lab["assessedBy"] = "ai"
+    (folder / "labels.json").write_text(json.dumps(lab))
+    lock = write_lock(tmp_path / "lock.json", tag="config-1.0.0-frozen")
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "session-1.json").write_text(json.dumps(live_log()))
+
+    def tables_now():
+        out = tmp_path / "t.md"
+        assert score_main([str(dataset.root), "--split", "test", "--lock", str(lock), "--live-logs", str(live), "--out", str(out)]) == 0
+        return out.read_text()
+
+    lock_value = json.loads(lock.read_text())
+    t = tables_now()
+    assert "Feedback labels assessed by: ai 1." in t
+    found = report_problems(fill(TEMPLATE, t, labeler="ai"), t, lock_value)
+    assert "the test labels are an AI labeler's but no take has a second, independent labeling pass (labels-second.json; SPEC O-4b)" in found
+
+    second = dict(lab, therapistAttempts=[{"index": 0, "tStart": 950, "tEnd": 2100, "issues": []}, {"index": 1, "tStart": 2400, "tEnd": 3600, "issues": ["insufficient_range"]}])
+    (folder / "labels-second.json").write_text(json.dumps(second))
+    t = tables_now()
+    ok = fill(TEMPLATE, t, labeler="ai")
+    assert report_problems(ok, t, lock_value) == []
+    assert placeholder_problems(ok) == []
+
+    no_method = ok.replace("Feedback labels by an AI labeler (Claude)", "Feedback labels by Claude")
+    assert "Method does not say the feedback labels were written by an AI labeler (SPEC R-E5, O-4b)" in report_problems(no_method, t, lock_value)
+    no_lim = "\n".join(ln for ln in ok.splitlines() if not ln.startswith("- **No therapist.**"))
+    assert any(p.startswith("Limitations lack 'No therapist'") for p in report_problems(no_lim, t, lock_value))
+    wrong = ok.replace("- **No therapist.**", "- **One therapist's assessment.** Feedback quality is measured against a single physical therapist's labels.\n- **No therapist.**")
+    assert any(p.startswith("Limitations keep 'One therapist's assessment'") for p in report_problems(wrong, t, lock_value))
+    dropped = "\n".join(ln for ln in ok.splitlines() if "hold_break only in the first pass" not in ln)
+    assert any(p.startswith("'Label agreement (R-E5, O-4b)' does not list: test/test-1: hold_break only in the first pass") for p in report_problems(dropped, t, lock_value))

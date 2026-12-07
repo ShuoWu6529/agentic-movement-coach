@@ -22,7 +22,7 @@ Which angle is used (image-plane 2D or world 3D) per exercise is chosen from liv
 
 ## Attempt and repetition
 
-- An **attempt** is one movement cycle, whether or not it counts. Therapist labels and feedback scoring are per attempt (O-8).
+- An **attempt** is one movement cycle, whether or not it counts. Therapist labels (or, with no therapist, the AI labeler's; SPEC O-4b) and feedback scoring are per attempt (O-8).
 - A **repetition** is an attempt that meets the exercise's completion rule below. Only repetitions increase the on-screen counter.
 - An attempt in progress when tracking becomes unreliable is discarded: it is neither an attempt nor a repetition. Completed repetitions are kept (PLANS.md §3) **(provisional)**. *Best guess: keep. It is the safe choice (R-S1): a movement the app did not see is never judged, and the patient never loses a repetition they finished.*
 
@@ -151,7 +151,7 @@ Rule kinds: `advice` rules carry a category and are scored. `positive` and `stat
 
 ## Feedback matching rule (O-8)
 
-For each attempt, the therapist labels the set of issue categories that occurred. For each `advice` cue the app showed, its `attemptIndex` links it to an app attempt (an `attempt` event in the session log). Positive and status cues are not scored.
+For each attempt, the therapist (or, with no therapist, the AI labeler under the labeling guide; SPEC O-4b, decided 2026-12-07) labels the set of issue categories that occurred. For each `advice` cue the app showed, its `attemptIndex` links it to an app attempt (an `attempt` event in the session log). Positive and status cues are not scored.
 
 **Alignment** (settled in M6 by the owner, 2026-11-30) **(provisional)**: each app attempt (`tStart`–`t` of its `attempt` event) is aligned with the labeled attempt (`tStart`–`tEnd` in the label file) it overlaps most in time. There is no extra tolerance: the overlap must be more than 0 ms, so attempts that only touch do not align. A tie goes to the earlier labeled attempt. Several app attempts may align with one labeled attempt. *Best guess: keep. Hand-marked start and end times are rough, and the app starts an attempt at a threshold (for example `startFlexionDeg`) rather than at the first movement, but one movement cycle overlaps its own label far more than a neighbour's.*
 
