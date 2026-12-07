@@ -36,12 +36,18 @@ One take is one set of one exercise, on one side, at one camera position and in 
 2. **About 4 s** of the same still pose for the countdown.
 3. **The set:** the configured number of repetitions (10 for knee extension and shoulder raise, 5 for sit-to-stand in the current config), done as the volunteer normally would. For knee extension, hold each straightened leg for a slow count of four, longer than the configured 3 s hold, except for the planned early let-go. A hold shorter than 3 s is not a repetition, so a take of short holds counts nothing (found in the 2026-12-06 clip check).
 4. **Planned variations**, so recall and precision can be measured (R-E5). In each take, the volunteer does some attempts as the researcher asks, and the researcher writes which attempts in the take sheet. The therapist labels what actually happened, not what was planned.
-   - Knee extension: one or two attempts that stop short of straight, and one hold that is let go early.
+   - Knee extension: one or two attempts that stop short of straight (hold one of them still for about 3 s, for an angle reading, step 5), and one hold that is let go early.
    - Sit-to-stand: one quick rise, one slow sit-down, and one half rise that does not reach standing.
-   - Shoulder raise: one or two raises that stop short, and one raise with a sideways lean.
+   - Shoulder raise: one or two raises that stop short (hold one of them still for about 3 s, for an angle reading, step 5), and one raise with a sideways lean.
 
    Nobody is asked to move in a way that is painful or uncomfortable for them. A volunteer can skip any variation or stop the take at any time, and the take is kept or deleted as they choose (R-S3, C-4). **(provisional)** Without a therapist (SPEC O-4b), each volunteer decides which variations they are comfortable doing, and does them within their own comfortable range.
-5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. After the set, the volunteer holds 2–3 positions, each still for about 3 s and comfortable for them: for example, the leg or arm as far as a counted repetition goes, and a part-way position. Nobody touches the volunteer or stands in front of the joint. The researcher writes the rough video time of each hold in the take sheet, so the frame is easy to find. The angle is read from the video later, by video goniometry (section 6).
+5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. Take them **within the logged part of the take, never after the set**. Once the configured count is reached the set ends: the live app and replay stop logging at the summary (`src/core/session/replay.ts`), so a reading after the set has no log frame within 100 ms and is scored as a tracking failure (`docs/definitions.md`, Angle error; found in review of PR #30). Take 2–3 readings per take from these still moments:
+   - the calibration pose, in the last seconds of steps 1–2, once the app has framed the volunteer (knee seated and relaxed, arm relaxed at the side);
+   - the middle of the straightened hold of a counted repetition, **not the last one** (the set ends on the frame the last repetition counts);
+   - the rest pose between two repetitions, if the volunteer stays still there for about 3 s;
+   - a part-way position: one of the planned short attempts (step 4), held still for about 3 s at a comfortable height.
+
+   Nobody touches the volunteer or stands in front of the joint. The researcher writes the rough video time of each hold in the take sheet, so the frame is easy to find. The angle is read from the video later, by video goniometry (section 6).
 6. Stop the recording after the last repetition and a few seconds still, with the volunteer still in the calibration pose. Stop it before they get up or walk out of the picture.
 
 Aim for at least 3 takes per volunteer per exercise in each split they are in. Cover both camera positions of sit-to-stand and of shoulder raise in the test split, and knee extension at `standard` (`validate_dataset.py --complete`, AC 22, 26).
