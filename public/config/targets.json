@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 3,
-  "configVersion": "0.4-dev",
+  "schemaVersion": 4,
+  "configVersion": "0.5-dev",
   "tracking": {
     "minVisibility": 0.5,
     "boundsMargin": 0.02,
@@ -33,7 +33,8 @@
       "holdSeconds": 3,
       "reps": 10,
       "startFlexionDeg": 60,
-      "reversalDeg": 10
+      "reversalDeg": 10,
+      "graceMs": 300
     },
     "sitToStand": {
       "reps": 5,

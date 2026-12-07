@@ -19,6 +19,12 @@ import { getRule, type RuleId } from './registry';
 export interface CueCandidate {
   ruleId: RuleId;
   attemptIndex: number | null;
+  /**
+   * The frame where the condition began, when the engine reports it later than that (it waited out a
+   * grace period first). The cue's `onsetT` and its dwell start there, so feedback delay includes the
+   * wait. Omitted: the condition began on the frame it is first reported.
+   */
+  since?: number;
 }
 
 export interface CueCommit {
@@ -74,7 +80,7 @@ export class CueGate {
     for (const c of input.conditions) {
       const k = key(c);
       seen.add(k);
-      if (!this.pending.has(k)) this.pending.set(k, { candidate: c, onsetT: t, done: false });
+      if (!this.pending.has(k)) this.pending.set(k, { candidate: c, onsetT: Math.min(c.since ?? t, t), done: false });
     }
     for (const k of [...this.pending.keys()]) if (!seen.has(k)) this.pending.delete(k);
 

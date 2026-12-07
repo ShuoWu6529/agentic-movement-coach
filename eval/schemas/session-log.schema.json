@@ -36,6 +36,377 @@
               "properties": {
                 "schemaVersion": {
                   "type": "number",
+                  "const": 4
+                },
+                "configVersion": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tracking": {
+                  "type": "object",
+                  "properties": {
+                    "minVisibility": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "unit": "score"
+                    },
+                    "boundsMargin": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.2,
+                      "unit": "frame fraction"
+                    },
+                    "unreliableAfterMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000,
+                      "unit": "ms"
+                    },
+                    "recoverAfterMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000,
+                      "unit": "ms"
+                    },
+                    "minFps": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 60,
+                      "unit": "fps"
+                    }
+                  },
+                  "required": [
+                    "minVisibility",
+                    "boundsMargin",
+                    "unreliableAfterMs",
+                    "recoverAfterMs",
+                    "minFps"
+                  ],
+                  "additionalProperties": false
+                },
+                "framing": {
+                  "type": "object",
+                  "properties": {
+                    "stableMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000,
+                      "unit": "ms"
+                    },
+                    "minLuma": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 255,
+                      "unit": "luma"
+                    }
+                  },
+                  "required": [
+                    "stableMs",
+                    "minLuma"
+                  ],
+                  "additionalProperties": false
+                },
+                "calibration": {
+                  "type": "object",
+                  "properties": {
+                    "durationMs": {
+                      "type": "integer",
+                      "minimum": 250,
+                      "maximum": 10000,
+                      "unit": "ms"
+                    },
+                    "maxMotion": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "unit": "frame fraction"
+                    }
+                  },
+                  "required": [
+                    "durationMs",
+                    "maxMotion"
+                  ],
+                  "additionalProperties": false
+                },
+                "smoothing": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "ema"
+                    },
+                    "alpha": {
+                      "type": "number",
+                      "minimum": 0.01,
+                      "maximum": 1,
+                      "unit": "factor"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "alpha"
+                  ],
+                  "additionalProperties": false
+                },
+                "cues": {
+                  "type": "object",
+                  "properties": {
+                    "displayMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 30000,
+                      "unit": "ms"
+                    },
+                    "cooldownMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 60000,
+                      "unit": "ms"
+                    },
+                    "dwellMs": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5000,
+                        "unit": "ms"
+                      }
+                    }
+                  },
+                  "required": [
+                    "displayMs",
+                    "cooldownMs",
+                    "dwellMs"
+                  ],
+                  "additionalProperties": false
+                },
+                "countdownSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10,
+                  "unit": "s"
+                },
+                "exercises": {
+                  "type": "object",
+                  "properties": {
+                    "kneeExtension": {
+                      "type": "object",
+                      "properties": {
+                        "targetFlexionAtMostDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 90,
+                          "unit": "deg"
+                        },
+                        "toleranceDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 30,
+                          "unit": "deg"
+                        },
+                        "holdSeconds": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 60,
+                          "unit": "s"
+                        },
+                        "reps": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50,
+                          "unit": "reps"
+                        },
+                        "startFlexionDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 150,
+                          "unit": "deg"
+                        },
+                        "reversalDeg": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 45,
+                          "unit": "deg"
+                        },
+                        "graceMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000,
+                          "unit": "ms"
+                        }
+                      },
+                      "required": [
+                        "targetFlexionAtMostDeg",
+                        "toleranceDeg",
+                        "holdSeconds",
+                        "reps",
+                        "startFlexionDeg",
+                        "reversalDeg",
+                        "graceMs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "sitToStand": {
+                      "type": "object",
+                      "properties": {
+                        "reps": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50,
+                          "unit": "reps"
+                        },
+                        "riseMs": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 100,
+                              "maximum": 20000,
+                              "unit": "ms"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 100,
+                              "maximum": 20000,
+                              "unit": "ms"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "unit": "ms"
+                        },
+                        "lowerMs": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 100,
+                              "maximum": 20000,
+                              "unit": "ms"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 100,
+                              "maximum": 20000,
+                              "unit": "ms"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "unit": "ms"
+                        },
+                        "standFrac": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "unit": "fraction"
+                        },
+                        "sitFrac": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "unit": "fraction"
+                        },
+                        "minStandRise": {
+                          "type": "number",
+                          "minimum": 0.05,
+                          "maximum": 2,
+                          "unit": "trunk lengths"
+                        },
+                        "maxScaleChange": {
+                          "type": "number",
+                          "minimum": 0.05,
+                          "maximum": 1,
+                          "unit": "fraction"
+                        }
+                      },
+                      "required": [
+                        "reps",
+                        "riseMs",
+                        "lowerMs",
+                        "standFrac",
+                        "sitFrac",
+                        "minStandRise",
+                        "maxScaleChange"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "shoulderRaise": {
+                      "type": "object",
+                      "properties": {
+                        "targetElevationDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 180,
+                          "unit": "deg"
+                        },
+                        "toleranceDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 30,
+                          "unit": "deg"
+                        },
+                        "reps": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50,
+                          "unit": "reps"
+                        },
+                        "leanToleranceDeg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 45,
+                          "unit": "deg"
+                        },
+                        "resetElevationDeg": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 180,
+                          "unit": "deg"
+                        }
+                      },
+                      "required": [
+                        "targetElevationDeg",
+                        "toleranceDeg",
+                        "reps",
+                        "leanToleranceDeg",
+                        "resetElevationDeg"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kneeExtension",
+                    "sitToStand",
+                    "shoulderRaise"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "configVersion",
+                "tracking",
+                "framing",
+                "calibration",
+                "smoothing",
+                "cues",
+                "countdownSeconds",
+                "exercises"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "schemaVersion": {
+                  "type": "number",
                   "const": 3
                 },
                 "configVersion": {

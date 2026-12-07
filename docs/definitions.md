@@ -33,6 +33,14 @@ Which angle is used (image-plane 2D or world 3D) per exercise is chosen from liv
 - **Hold break:** flexion leaves the target band before `holdSeconds` have passed. The hold timer resets. If the attempt then ends without a completed hold, it is logged as not counted with a `hold_break` issue **(provisional)**. *Best guess: keep. A hold is meant to be continuous, so letting go restarts it, and a patient who settles back in the band and holds for the full time still gets the repetition. `KE-HOLD-BREAK` is shown when the hold breaks, even if a later hold in the same attempt completes, so labelers mark `hold_break` for any break (`docs/recording-protocol.md` §6). That makes the cue a true positive, although the logged `issues` of a counted attempt don't list it.*
 - An attempt that never reaches the target band has an `insufficient_range` issue.
 - After an attempt ends by reversal, or after tracking loss, a new attempt can start only once flexion has returned above `startFlexionDeg`.
+- **Grace period** (`graceMs`, M7) **(provisional)**: each change of state above takes effect only once its condition has held on every frame for `graceMs`; a shorter run changes nothing.
+  - A hold starts once flexion has stayed in the band for `graceMs`, and its time counts from the first frame of that run, so a completed hold still means `holdSeconds` in the band.
+  - A running hold breaks only once flexion has stayed outside the band for `graceMs`. Until then the hold timer keeps running, but the hold completes only on a frame inside the band.
+  - An attempt ends by return or reversal only once that condition has held for `graceMs`; the attempt's logged end is the frame where it took effect.
+  - After a reversal or tracking loss, flexion must stay at or above `startFlexionDeg` for `graceMs` before the knee counts as back at rest.
+  - With `graceMs` 0 every change takes effect on its first frame, as before M7.
+
+  *Best guess: 300 ms. On the M7 development takes the pose model sometimes put the ankle on the other foot for a few frames while the leg was held straight and still (PLANS.md M7 open point 9), so the angle jumped out of the band by up to 50° and back. Without a grace period, one such frame broke the hold or ended the attempt. The cost: a real dip out of the band shorter than `graceMs` is not a hold break, and a hold break or attempt end reaches the display `graceMs` later. Feedback delay still counts from the frame where the condition began (see Latency).*
 
 ### Attempt indices and tracking loss
 
@@ -93,8 +101,8 @@ Every cue passes through one cue gate (PLANS.md §2). A condition must hold for 
 
 | Rule ID | Kind | Condition holds | `attemptIndex` |
 |---|---|---|---|
-| `KE-RANGE-LOW` | advice | From the frame an attempt ends without reaching the target band, until the next attempt starts | The attempt that fell short |
-| `KE-HOLD-BREAK` | advice | From the frame a running hold breaks, until the knee re-enters the band, the hold completes, or the next attempt starts | The attempt whose hold broke |
+| `KE-RANGE-LOW` | advice | From the frame an attempt ends without reaching the target band, until the next attempt starts. Its onset is the frame where the end condition began, `graceMs` before the attempt ends | The attempt that fell short |
+| `KE-HOLD-BREAK` | advice | From the frame a running hold breaks, until the knee re-enters the band, the hold completes, or the next attempt starts. Its onset is the frame where the knee left the band, `graceMs` before the hold breaks | The attempt whose hold broke |
 | `KE-HOLD-DONE` | positive | The frame a hold completes and the repetition is counted (an event, no dwell) | The counted attempt |
 
 A cue that would commit on the frame that completes the last repetition is not shown or logged, because the summary replaces the set screen on that frame. So the final `KE-HOLD-DONE` of a completed set has no cue event. The exception is advice about the final attempt (M2): if an advice condition holds on that frame, counting stops and the set screen stays up until that cue has been shown for `cues.displayMs`, or until it can no longer be shown (blocked by `cues.cooldownMs`). Shoulder raise also keeps the set screen up while its final attempt is still in progress (see Shoulder raise above). In that window the final attempt's conditions stay live, without counting: a lean that ends before its dwell gives no cue, and a lean beyond tolerance that starts after the count is cued like any other (found in review, M3). The set ends once the final attempt has ended and its advice cue is no longer pending or on screen. An unreliable frame ends the set at once. No knee rule holds on that frame, so knee behaviour is unchanged; for sit-to-stand it lets the last repetition's lower-tempo cue appear (AC 11).
@@ -164,7 +172,7 @@ Settled in M6 by the owner, 2026-11-30 **(provisional)**. *Best guess: keep. Rea
 
 Each `cue` event in the session log records three times (PLANS.md §5), all in ms on the frame clock:
 
-- `onsetT`: the frame in which the rule's condition first became true.
+- `onsetT`: the frame in which the rule's condition first became true. When an engine waits out a grace period before reporting a condition (knee extension, `graceMs`), `onsetT` is the frame where the underlying condition began, not the frame it was reported, and the dwell counts from there too. So the grace period is part of the measured delay.
 - `confirmT`: the frame in which its dwell time (`cues.dwellMs[ruleId]`) was met.
 - `shownAt`: the next animation frame after the cue was committed for display.
 

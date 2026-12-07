@@ -7,6 +7,14 @@
 // - Leaving the band before the hold completes is a hold break; the hold timer resets.
 // - The attempt ends when flexion returns above `startFlexionDeg`, or when, outside the band, it has
 //   risen by `reversalDeg` from the best (smallest) value reached.
+// - Grace period: the pose model can misplace the knee or ankle for a few frames while the leg is
+//   still, so each change of state takes effect only once its condition has held continuously for
+//   `graceMs`, and a shorter run changes nothing. A hold starts once the knee has stayed in the band
+//   that long, and its time counts from the first frame in the band. A running hold breaks, and an
+//   attempt ends, only once its condition has lasted that long; until then the hold timer keeps
+//   running. After a reversal, the knee is back at rest once it has stayed at or above
+//   `startFlexionDeg` that long. The hold completes only on a frame inside the band. A cue condition
+//   carries the frame where its condition began (`since`), so feedback delay includes the grace period.
 // - Issues: never reached the band → insufficient_range; reached it but never completed a hold →
 //   hold_break.
 //
@@ -47,6 +55,12 @@ interface Attempt {
   holdStart: number | null;
   holdMs: number;
   maxHoldMs: number;
+  /** When the current run of in-band frames began; null outside the band. */
+  inSince: number | null;
+  /** When the current run of out-of-band frames during a running hold began; null otherwise. */
+  outSince: number | null;
+  /** When the current run of frames meeting an end condition (return or reversal) began; null otherwise. */
+  endSince: number | null;
 }
 
 export class KneeExtensionEngine {
@@ -58,6 +72,8 @@ export class KneeExtensionEngine {
   private rangeLow: CueCandidate | null = null;
   private holdBreak: CueCandidate | null = null;
   private lastT = 0;
+  /** In `reset`: when the current run of frames at or above `startFlexionDeg` began. */
+  private restSince: number | null = null;
 
   constructor(private readonly cfg: TargetsConfig['exercises']['kneeExtension']) {}
 
@@ -96,14 +112,18 @@ export class KneeExtensionEngine {
     const result: KneeStepResult = { startedAttempt: null, repCounted: false, countedAttempt: null, ended: null };
 
     if (this.st === 'reset') {
-      if (flexion >= this.cfg.startFlexionDeg) this.st = 'rest';
+      this.restSince = flexion >= this.cfg.startFlexionDeg ? (this.restSince ?? t) : null;
+      if (this.restSince !== null && t - this.restSince >= this.cfg.graceMs) {
+        this.st = 'rest';
+        this.restSince = null;
+      }
       return result;
     }
     if (this.st === 'rest') {
       if (flexion >= this.cfg.startFlexionDeg) return result;
       this.attempt = {
         index: this.nextIndex++, tStart: t, best: flexion, reachedBand: false, counted: false,
-        holdStart: null, holdMs: 0, maxHoldMs: 0,
+        holdStart: null, holdMs: 0, maxHoldMs: 0, inSince: null, outSince: null, endSince: null,
       };
       this.rangeLow = null;
       this.holdBreak = null;
@@ -118,10 +138,17 @@ export class KneeExtensionEngine {
       a.reachedBand = true;
       this.holdBreak = null;
     }
+    const holding = !a.counted && a.holdStart !== null;
+    const returned = flexion >= this.cfg.startFlexionDeg;
+    const reversed = !inBand && flexion - a.best >= this.cfg.reversalDeg;
+    a.inSince = inBand ? (a.inSince ?? t) : null;
+    a.outSince = holding && !inBand ? (a.outSince ?? t) : null;
+    a.endSince = returned || reversed ? (a.endSince ?? t) : null;
+    const inGrace = (since: number | null) => since !== null && t - since < this.cfg.graceMs;
 
     if (!a.counted) {
-      if (inBand) {
-        a.holdStart ??= t;
+      if (inBand && a.holdStart === null && !inGrace(a.inSince)) a.holdStart = a.inSince;
+      if (inBand && a.holdStart !== null) {
         a.holdMs = t - a.holdStart;
         a.maxHoldMs = Math.max(a.maxHoldMs, a.holdMs);
         if (a.holdMs >= this.holdTargetMs) {
@@ -133,33 +160,40 @@ export class KneeExtensionEngine {
         } else {
           this.st = 'holding';
         }
+      } else if (inBand) {
+        // In the band, but not yet for the grace period: no hold yet.
+        this.st = 'extending';
+      } else if (inGrace(a.outSince)) {
+        // A brief excursion inside the grace period: the hold timer keeps running.
+        a.holdMs = t - a.holdStart!;
+        this.st = 'holding';
       } else {
         if (a.holdStart !== null) {
           // Hold break: the timer resets, and the condition holds until the band is re-entered.
+          this.holdBreak = { ruleId: 'KE-HOLD-BREAK', attemptIndex: a.index, since: a.outSince ?? t };
           a.holdStart = null;
           a.holdMs = 0;
-          this.holdBreak = { ruleId: 'KE-HOLD-BREAK', attemptIndex: a.index };
+          a.outSince = null;
         }
         this.st = 'extending';
       }
     }
 
-    const returned = flexion >= this.cfg.startFlexionDeg;
-    const reversed = !inBand && flexion - a.best >= this.cfg.reversalDeg;
-    if (returned || reversed) {
-      result.ended = this.close(t);
+    if ((returned || reversed) && !inGrace(a.endSince)) {
+      result.ended = this.close(t, a.endSince ?? t);
       this.st = returned ? 'rest' : 'reset';
     }
     return result;
   }
 
-  private close(t: number): KneeAttemptRecord {
+  /** Ends the attempt on frame `t`; `since` is the frame where the end condition began. */
+  private close(t: number, since = t): KneeAttemptRecord {
     const a = this.attempt!;
     this.attempt = null;
     const issues: IssueCategory[] = [];
     if (!a.reachedBand) {
       issues.push('insufficient_range');
-      this.rangeLow = { ruleId: 'KE-RANGE-LOW', attemptIndex: a.index };
+      this.rangeLow = { ruleId: 'KE-RANGE-LOW', attemptIndex: a.index, since };
     } else if (!a.counted) {
       issues.push('hold_break');
     }
@@ -182,6 +216,7 @@ export class KneeExtensionEngine {
     this.rangeLow = null;
     this.holdBreak = null;
     this.st = 'reset';
+    this.restSince = null;
     return kept;
   }
 }
