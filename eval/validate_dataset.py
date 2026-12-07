@@ -12,7 +12,8 @@ exercises that measure one (AC 23). No trace.json larger than the app's camera s
 (every take is extracted with --fit 1280x720, M7).
 
 --complete adds the checks for the finished dataset (M8): several sets of each exercise from every
-volunteer (AC 22), and test videos of every exercise from at least two camera positions (R-E6, AC 26).
+volunteer (AC 22), and test videos of sit-to-stand and shoulder raise from at least two camera positions and of knee extension
+from its standard position only (R-E6, AC 26).
 There is no minimum number of volunteers, and one lighting condition is enough (SPEC R-E1, R-E6 and
 AC 22, 26, amended 2026-12-06).
 

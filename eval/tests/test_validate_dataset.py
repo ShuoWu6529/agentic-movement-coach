@@ -105,7 +105,7 @@ def test_complete_dataset_coverage(dataset, capsys):
     assert "subj-b: 1 set(s) of kneeExtension; several (at least 2) are needed (AC 22)" in found
     assert "no shoulderRaise test videos (AC 24)" in found
     assert not any("lighting" in p for p in found)  # one lighting condition is enough (R-E6, amended 2026-12-06)
-    assert "kneeExtension test videos cover 1 camera positions (standard); at least 2 are needed (R-E6, AC 26)" in found
+    assert not any(p.startswith("kneeExtension test videos") for p in found)  # one knee position (R-E6, amended 2026-12-07)
     assert main([str(dataset.root), "--complete"]) == 1
     assert "problem: no sitToStand test videos (AC 24)" in capsys.readouterr().out
 
@@ -118,7 +118,8 @@ def test_complete_dataset_with_everything_passes(tmp_path):
             for k in range(2):
                 split = "test" if subj == "subj-b" else "dev"
                 readings = [(1, joint, 2)] if joint else []
-                cam = "standard" if k == 0 else "alternate"  # one lighting condition throughout (R-E6)
+                # One lighting condition throughout; knee extension at its standard position only (R-E6).
+                cam = "standard" if k == 0 or ex == "kneeExtension" else "alternate"
                 ds.video(make_labels(f"v{n}", split=split, exercise=ex, side=side, subject=subj, consent=consent, readings=readings, lighting="bright", camera=cam))
                 n += 1
     assert problems(ds, complete=True) == []
@@ -126,6 +127,18 @@ def test_complete_dataset_with_everything_passes(tmp_path):
 
 def write_trace(folder, width, height):
     (folder / "trace.json").write_text(json.dumps({"schemaVersion": 2, "video": {"width": width, "height": height}, "frames": []}))
+
+
+def test_test_coverage_of_camera_positions_per_exercise(tmp_path):
+    # Sit-to-stand needs two positions in the test split; knee extension only its standard side view.
+    ds = DatasetBuilder(tmp_path / "ds")
+    ds.video(make_labels("t1", split="test", exercise="sitToStand", side=None, readings=[], camera="standard"))
+    ds.video(make_labels("t2", split="test", exercise="sitToStand", side=None, readings=[], camera="standard"))
+    ds.video(make_labels("t3", split="test", readings=[(1, "kneeFlexion", 2)], camera="standard"))
+    ds.video(make_labels("t4", split="test", readings=[(1, "kneeFlexion", 2)], camera="side-30"))
+    found = problems(ds, complete=True)
+    assert "sitToStand test videos cover 1 camera positions (standard); at least 2 are needed (R-E6, AC 26)" in found
+    assert "kneeExtension test videos must all be at the standard camera position, found side-30, standard (R-E6, AC 26)" in found
 
 
 def test_a_trace_larger_than_the_app_camera_is_refused_in_either_split(dataset):
@@ -163,7 +176,8 @@ def test_one_volunteer_in_both_splits_with_video_goniometry_passes(tmp_path):
         for split in ("dev", "test"):
             for k in range(2):
                 readings = [(1, joint, 2)] if joint else []
-                labels = make_labels(f"v{n}", split=split, exercise=ex, side=side, readings=readings, camera="standard" if k == 0 else "alternate")
+                labels = make_labels(f"v{n}", split=split, exercise=ex, side=side, readings=readings,
+                                     camera="standard" if k == 0 or ex == "kneeExtension" else "alternate")
                 for r in labels["referenceAngles"]:
                     r["method"] = "video-goniometry"
                 ds.video(labels)

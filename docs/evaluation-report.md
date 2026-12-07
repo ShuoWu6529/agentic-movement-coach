@@ -36,7 +36,7 @@ _Paste the target table from `score.py --split test`: for each of the four targe
 
 ## Lighting and camera position (AC 26)
 
-_Paste the results by camera position from `score.py --split test` (at least two positions per exercise), and state the one lighting condition tested (SPEC R-E6, amended 2026-12-06)._
+_Paste the results by camera position from `score.py --split test` (at least two positions for sit-to-stand and for shoulder raise; knee extension at its standard side view only), and state the one lighting condition tested (SPEC R-E6, amended 2026-12-06 and 2026-12-07)._
 
 ## Failures (AC 26, R-E7)
 
@@ -56,6 +56,7 @@ _From live session logs only (`score.py --live-logs`): median and worst delay fr
 - **Reference angles from the video.** _If video goniometry was used (SPEC O-3), say that the angle error compares the app with joint centres marked by hand on the same image, so it measures pose-model error, not the camera-viewpoint error a goniometer on the body would also show._
 - **One lighting condition.** Every take was recorded in the room's normal lighting (SPEC R-E6, amended 2026-12-06). Dimmer or uneven light, or light behind the person, was not tested beyond the framing check's dim-room refusal (AC 19).
 - **Tested setup.** _List the computers, browsers and webcams tested, and any not tested (O-6, O-12)._
+- **One knee-extension camera position.** Knee extension was tested only at its standard side view (SPEC R-E6, amended 2026-12-07). At a camera turned about 30° toward the front, the pose model mistook one leg for the other during development and the set never started, so results at other placements are unknown.
 - _Add any further limitations found at M8._
 
 ## Repository checklist (AC 29)
