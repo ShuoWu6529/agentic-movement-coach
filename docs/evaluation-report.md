@@ -1,6 +1,6 @@
 # AI Movement Coach pilot: evaluation report
 
-Status: **completed** (M8, 2026-12-07). The test split was scored once against the freeze lock. The tables below are pasted unchanged from `eval/score.py --split test`, and `eval/check_report.py` passes on them. The counts of volunteers, takes and live sets come from the dataset (`data/eval/dataset.json` and the label files) and the live session logs, which stay outside this repository.
+Status: **completed** (M8, 2026-12-07; reviewed and accepted by the owner the same day). The test split was scored once against the freeze lock. The tables below are pasted unchanged from `eval/score.py --split test`, and `eval/check_report.py` passes on them. The counts of volunteers, takes and live sets come from the dataset (`data/eval/dataset.json` and the label files) and the live session logs, which stay outside this repository.
 
 > This is a small feasibility pilot. Its results are not clinically valid and are not clinical evidence. The app is experimental, supports an existing care plan, and does not diagnose or prescribe exercise. The prototype targets below (5°, 95%, 90%, 85%) are project goals, not clinical standards (SPEC 4.5, C-5).
 
