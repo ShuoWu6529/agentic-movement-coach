@@ -13,6 +13,7 @@ from coach_eval.common import ROOT
 from coach_eval.report_check import PLACEHOLDER, report_problems, sections
 from conftest import SHA, attempt, cue, frames, make_labels, make_log, write_lock
 from score import main as score_main
+from test_report_template import placeholder_problems
 from test_score import live_log
 
 TEMPLATE = (ROOT / "docs/evaluation-report.md").read_text(encoding="utf-8")
@@ -92,6 +93,7 @@ def test_a_filled_report_that_matches_the_tables_passes(scored, tmp_path, capsys
     tables, lock = scored
     report = fill(TEMPLATE, tables)
     assert report_problems(report, tables, json.loads(lock.read_text())) == []
+    assert placeholder_problems(report) == []  # the CI template test also passes on a completed report
     (tmp_path / "report.md").write_text(report)
     (tmp_path / "tables.md").write_text(tables)
     assert main([str(tmp_path / "tables.md"), "--report", str(tmp_path / "report.md"), "--lock", str(lock)]) == 0

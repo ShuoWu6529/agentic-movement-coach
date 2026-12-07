@@ -60,6 +60,14 @@ METHODS_LINE = re.compile(r"^Reference angles by method: (?P<list>.+)\.$", re.M)
 METHOD_WORDS = {"goniometer": r"goniometer", "inclinometer": r"inclinometer", "video-goniometry": r"video[- ]goniometry"}
 VIDEO_GONIOMETRY_LIMITATION = "Reference angles from the video"
 
+TEMPLATE_STATUS = re.compile(r"^Status: \*\*template\*\*", re.M)
+
+
+def is_template(report: str) -> bool:
+    """True while the report's status line still says template (before M8 fills it in)."""
+    return bool(TEMPLATE_STATUS.search(report))
+
+
 LOCK_LINE = re.compile(r"^Freeze lock: config `(?P<version>[^`]+)` \((?P<hash>[0-9a-f]+)…\), commit `(?P<sha>[0-9a-f]+)`, tag `(?P<tag>[^`]+)`\. Every log matched it\.$", re.M)
 
 
@@ -99,7 +107,7 @@ def report_problems(report: str, tables: str, lock: dict[str, Any] | None) -> li
     for h in HEADINGS:
         if h not in rep:
             out.append(f"no '## {h}' section")
-    if re.search(r"^Status: \*\*template\*\*", report, flags=re.M):
+    if is_template(report):
         out.append("the status line still says template")
     for i, line in enumerate(report.splitlines(), 1):
         if PLACEHOLDER in line:
