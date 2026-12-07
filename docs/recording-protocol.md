@@ -71,14 +71,16 @@ Write one `labels.json` per take (`eval/schemas/labels.schema.json`), with all t
 
 No goniometer is available (owner, 2026-12-06), so reference angles are measured on the video. They come from a person marking joint centres by hand, never from the app's output, its trace or its log.
 
+Use the local tool: `npm run goniometry`, then open the address it prints in Chrome or Edge. It opens the video from disk in the browser and sends it nowhere, runs no pose model, steps frame by frame with the same frame times as `extract`, and computes the angle with the app's own functions. It does steps 1–4 below. By hand, any image tool that gives pixel coordinates works too.
+
 1. Open the take's original video (not the 1280×720 trace), step to a frame in the middle of a still held pose, and note its time in ms of video time. That is `tVideo`.
-2. Mark the joint centres by eye, on the skin outline, without looking at the app's skeleton. Use any image tool that gives pixel coordinates.
+2. Mark the joint centres by eye, on the skin outline, without looking at the app's skeleton.
    - **Knee** (`kneeFlexion`): the hip (greater trochanter), the knee (centre of the joint, seen from the side) and the ankle (lateral malleolus) of the moving leg.
    - **Shoulder** (`shoulderElevation`): the moving shoulder and elbow centres, plus both shoulders and both hips, for the trunk midline.
 3. Compute the angle as `docs/definitions.md` defines it, in the image plane. Knee flexion is 180° minus the angle at the knee between hip and ankle, so a straight leg is 0°. Shoulder elevation is the angle at the shoulder between the upper arm and the line from the shoulder midpoint to the hip midpoint.
 4. Write `{ "tVideo": ..., "joint": ..., "deg": ..., "method": "video-goniometry" }`, rounded to 0.5°.
 
-It measures the same image-plane angle as the app, so the angle error shows how well the pose model finds the joints. It does not show the error from the camera's viewpoint that an instrument on the body would. The report says so (`docs/evaluation-report.md`, Method and Limitations). A tool that does steps 2–3 on a video in the browser is open point 8 in PLANS.md (M7 progress).
+It measures the same image-plane angle as the app, so the angle error shows how well the pose model finds the joints. It does not show the error from the camera's viewpoint that an instrument on the body would. The report says so (`docs/evaluation-report.md`, Method and Limitations). The tool's points and angle are checked by unit tests (`src/core/videoGoniometry.test.ts`).
 
 ### Labeling guide (provisional)
 
