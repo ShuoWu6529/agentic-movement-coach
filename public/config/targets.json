@@ -1,6 +1,6 @@
 {
   "schemaVersion": 4,
-  "configVersion": "0.5-dev",
+  "configVersion": "1.0.0-frozen",
   "tracking": {
     "minVisibility": 0.5,
     "boundsMargin": 0.02,
