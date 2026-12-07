@@ -51,6 +51,15 @@ describe('compareLogs', async () => {
     expect(compareLogs({ ...base, config: { ...base.config, hash: '0'.repeat(64) } }, base).problems).toContain('the two runs used different configs');
   });
 
+  it('does not match two runs that both made no attempt (e.g. the wrong --side)', () => {
+    const none = { ...structuredClone(base), events: base.events.filter((e) => e.type !== 'attempt'), frames: base.frames.map((f) => ({ ...f, rep: 0 })) };
+    const r = compareLogs(none, structuredClone(none));
+    expect(r.ok).toBe(false);
+    expect(r.reps).toEqual({ live: 0, replay: 0 });
+    expect(r.problems.join()).toMatch(/neither run made an attempt/);
+    expect(compareReport(r, { clip: 'clip.webm', live: none, replay: none, toleranceDeg: 2 })).toContain('**NO MATCH**');
+  });
+
   it('pairs attempts in order and reports a missing one', () => {
     const live = { ...structuredClone(base), events: base.events.filter((e) => !(e.type === 'attempt' && e.index === 2)) };
     const r = compareLogs(live, base);

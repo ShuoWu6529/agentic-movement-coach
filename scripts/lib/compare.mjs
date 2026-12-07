@@ -31,6 +31,8 @@ export function compareLogs(live, replay, { toleranceDeg = 2 } = {}) {
   const a = attempts(live);
   const b = attempts(replay);
   if (a.length !== b.length) problems.push(`attempt count differs: live ${a.length}, replay ${b.length}`);
+  // Two runs that both saw no attempt agree only vacuously (a wrong --side, or a clip with no movement).
+  if (a.length === 0 && b.length === 0) problems.push('neither run made an attempt, so there is nothing to compare: check --exercise and --side, and that the clip shows the movement');
   const angle = PEAK_IS_ANGLE[live.exercise] ?? false;
   const rows = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
