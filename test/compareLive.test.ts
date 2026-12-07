@@ -60,6 +60,21 @@ describe('compareLogs', async () => {
     expect(compareReport(r, { clip: 'clip.webm', live: none, replay: none, toleranceDeg: 2 })).toContain('**NO MATCH**');
   });
 
+  it('calls a live run below tracking.minFps inconclusive, even when it would match', () => {
+    expect(logFps(base)).toBeGreaterThan(config.tracking.minFps);
+    expect(compareLogs(base, base).verdict).toBe('match');
+    // Every fourth frame of a 30 fps log is about 7.5 fps, below minFps (12).
+    const slow = { ...structuredClone(base), frames: base.frames.filter((_, i) => i % 4 === 0) };
+    const r = compareLogs(slow, base);
+    expect(r).toMatchObject({ ok: false, verdict: 'inconclusive' });
+    expect(r.inconclusive).toMatch(/median \d+\.\d fps, below tracking\.minFps \(12\)/);
+    const md = compareReport(r, { clip: 'clip.webm', live: slow, replay: base, toleranceDeg: 2 });
+    expect(md).toContain('**INCONCLUSIVE**');
+    expect(md).toMatch(/Inconclusive: the live run processed a median/);
+    // The replay's own frame rate does not matter.
+    expect(compareLogs(base, slow).verdict).not.toBe('inconclusive');
+  });
+
   it('pairs attempts in order and reports a missing one', () => {
     const live = { ...structuredClone(base), events: base.events.filter((e) => !(e.type === 'attempt' && e.index === 2)) };
     const r = compareLogs(live, base);

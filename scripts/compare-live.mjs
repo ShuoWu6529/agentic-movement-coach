@@ -13,7 +13,8 @@
 // The clip should open with the person still in the calibration pose for about 10 s, and must be a
 // recording the owner may use (a team member, SPEC O-5); keep it and the outputs under data/ (C-4).
 // Writes trace.json, replay-log.json, live-log.json and report.md to --out (default: compare-live/
-// next to the clip). Exit status 0 on a match, 1 otherwise.
+// next to the clip). Exit status 0 on a match, 3 when the live run was too slow to judge (median frame
+// rate below tracking.minFps: inconclusive), 1 otherwise.
 //
 // The live app runs the model on its CPU delegate by default (its research switch ?delegate=cpu), the
 // same one extract uses; --gpu lets it try the GPU first as patients' browsers do (only useful with a
@@ -153,7 +154,7 @@ async function main() {
   writeFileSync(join(out, 'report.md'), report);
   process.stdout.write(report);
   log(`wrote ${out}`);
-  process.exit(result.ok ? 0 : 1);
+  process.exit(result.verdict === 'match' ? 0 : result.verdict === 'inconclusive' ? 3 : 1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main().catch((e) => {
