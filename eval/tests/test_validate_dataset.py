@@ -73,6 +73,16 @@ def test_label_details_per_exercise(dataset):
     assert "test/t1/labels.json: no reference angle measurements for a kneeExtension test video (AC 23)" in found
 
 
+def test_a_test_video_with_counted_repetitions_needs_the_therapists_attempts(dataset):
+    dataset.video(make_labels("d1", manual=3))  # development labels may be in progress
+    dataset.video(make_labels("t1", split="test", subject="subj-b", consent="consent-b", manual=2, readings=[(1, "kneeFlexion", 2)]))
+    dataset.video(make_labels("t2", split="test", subject="subj-b", consent="consent-b", manual=0, readings=[(1, "kneeFlexion", 2)]))
+    dataset.video(make_labels("t3", split="test", subject="subj-b", consent="consent-b", manual=1, readings=[(1, "kneeFlexion", 2)], attempts=[(0, 100, [])]))
+    assert problems(dataset) == [
+        "test/t1/labels.json: 2 repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)",
+    ]
+
+
 def test_schema_errors_missing_files_and_stray_entries(dataset):
     dataset.video(make_labels("d1"))
     (dataset.root / "dev" / "d1" / "video.webm").unlink()
@@ -186,3 +196,14 @@ def test_one_volunteer_in_both_splits_with_video_goniometry_passes(tmp_path):
     ds.manifest["testOnlySubjectReason"] = "Fewer volunteers than planned (R-E1)."
     ds.write_manifest()
     assert problems(ds, complete=True) == []
+
+
+def test_provisional_team_labels_are_refused_on_a_test_take(dataset):
+    # SPEC O-4b: until a therapist is recruited the research team labels development takes only, with this
+    # note (docs/recording-protocol.md §6). Test attempts must be the therapist's assessment (R-E5, AC 23).
+    note = "Provisional labels by the research team (SPEC O-4b)."
+    dataset.video(make_labels("d1") | {"notes": note})
+    dataset.video(make_labels("t1", split="test", subject="subj-b", consent="consent-b", readings=[(1, "kneeFlexion", 2)]) | {"notes": note})
+    assert problems(dataset) == [
+        "test/t1/labels.json: provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's assessment (R-E5, AC 23, SPEC O-4b)",
+    ]

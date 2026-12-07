@@ -38,6 +38,9 @@ VIDEO_EXTENSIONS = {".webm", ".mp4", ".mov", ".mkv", ".m4v", ".avi"}
 ALLOWED_TOP = {"dataset.json", "dev", "test", "live", "README.md"}
 # "Several sets of each of the three exercises" (R-E1, AC 22), read as at least two.
 MIN_SETS_PER_SUBJECT_AND_EXERCISE = 2
+# The note the research team writes on provisional labels (docs/recording-protocol.md §6, SPEC O-4b).
+# Test labels must be the physical therapist's assessment (R-E5, AC 23), so a test label carrying it is refused.
+PROVISIONAL_NOTE = "Provisional labels by the research team"
 # R-E6, AC 26: camera positions per exercise in the test split. One lighting condition is enough (SPEC R-E6,
 # amended 2026-12-06), and knee extension is tested at its standard side view only (amended 2026-12-07).
 MIN_CAMERA_POSITIONS = {"kneeExtension": 1, "sitToStand": 2, "shoulderRaise": 2}
@@ -174,6 +177,10 @@ def label_problems(v: Video) -> list[str]:
             out.append(f"referenceAngles[{i}]: {ex} has no {r['joint']} angle (allowed: {', '.join(joints) or 'none'})")
     if v.split == "test" and joints and not lab["referenceAngles"]:
         out.append(f"no reference angle measurements for a {ex} test video (AC 23)")
+    if v.split == "test" and PROVISIONAL_NOTE.lower() in lab.get("notes", "").lower():
+        out.append("provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's assessment (R-E5, AC 23, SPEC O-4b)")
+    if v.split == "test" and lab["manualRepCount"] > 0 and not lab["therapistAttempts"]:
+        out.append(f"{lab['manualRepCount']} repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)")
     allowed = advice_categories(ex)
     seen_index: set[int] = set()
     prev_end = float("-inf")

@@ -7,9 +7,9 @@ Always checked: dataset.json and every labels.json against their schemas; a labe
 file per video; label details (folder name, split, joints and issue categories the exercise has,
 attempt times); every label's consent ID listed for that volunteer (AC 22); no video in both dev/ and
 test/, by ID or by file content (R-E2); and, once the test split has videos, a volunteer who appears
-only in the test set or a recorded reason (AC 22, R-E1). A reference angle per test video for the
-exercises that measure one (AC 23). No trace.json larger than the app's camera size, 1280x720
-(every take is extracted with --fit 1280x720, M7).
+only in the test set or a recorded reason (AC 22, R-E1). For each test video (AC 23): a reference angle
+for the exercises that measure one, and the therapist's attempts whenever repetitions were counted, and no provisional research-team labels (SPEC O-4b). No
+trace.json larger than the app's camera size, 1280x720 (every take is extracted with --fit 1280x720, M7).
 
 --complete adds the checks for the finished dataset (M8): several sets of each exercise from every
 volunteer (AC 22), and test videos of sit-to-stand and shoulder raise from at least two camera positions and of knee extension

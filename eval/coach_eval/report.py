@@ -117,6 +117,16 @@ def delay_table(delays: list[LogDelays]) -> list[str]:
     return rows
 
 
+def reference_methods(scores: list[VideoScore]) -> dict[str, int]:
+    """Reference readings per method (goniometer, inclinometer, video-goniometry), so the report's Method
+    section can be checked against what the labels used (AC 23, SPEC O-3)."""
+    out: dict[str, int] = {}
+    for s in scores:
+        for r in s.readings:
+            out[r.method] = out.get(r.method, 0) + 1
+    return dict(sorted(out.items()))
+
+
 def failure_lists(scores: list[VideoScore]) -> list[str]:
     """AC 26: every repetition-count error, incorrect-feedback case and tracking failure."""
     out = ["### Repetition count errors", ""]
@@ -172,6 +182,10 @@ def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] 
         "",
         "Angle error is |app − reference| at the reliable frame nearest each reading, within 100 ms; readings with no such frame are missing and listed under tracking failures. Precision and recall count advice cues per attempt (docs/definitions.md).",
         "",
+        "Reference angles by method: " + (", ".join(f"{m} {n}" for m, n in reference_methods(scores).items()) or "none") + ".",
+        "",
+        "Scores come from replays of each video's pose trace at the video's frame rate, which is higher than the live app processes (PLANS.md, M7 open point 4).",
+        "",
         "## Prototype targets (AC 25)",
         "",
         *targets_table(sums),
@@ -185,6 +199,10 @@ def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] 
     ]
     if delays:
         out += [*delay_table(delays), "", "From live session logs only (`device.clock` captureTime or callback); replayed logs have no display clock. Delay from onset includes each rule's dwell time."]
+        if lock:
+            out[-1] += " Only live logs from the locked config and commit are counted."
+    elif skipped_live:
+        out.append("No usable live session log, so feedback delay is not measured here (PLANS.md §7: delay comes from live sessions).")
     else:
         out.append("No live session logs were given, so feedback delay is not measured here (PLANS.md §7: delay comes from live sessions).")
     if skipped_live:
@@ -210,6 +228,7 @@ def as_json(*, split: str, synthetic: bool, lock: dict[str, Any] | None, scores:
             name: {k: {"value": get(sums[k]), "met": None if get(sums[k]) is None else ok(get(sums[k]))} for k in (*EXERCISES, "all")}  # type: ignore[arg-type]
             for name, _, get, ok, _ in TARGETS
         },
+        "referenceMethods": reference_methods(scores),
         "videos": [
             {
                 "name": s.name, "exercise": s.exercise, "lighting": s.lighting, "cameraPosition": s.camera_position,
