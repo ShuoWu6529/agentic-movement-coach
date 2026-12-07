@@ -1,7 +1,8 @@
 """check_report.py: a filled-in report agrees with score.py's test-split tables (AC 21, 23, 25-27, 29).
 
 The tables come from score.py on a hand-built test split with a count error, incorrect feedback and a
-tracking loss; the report is the real template with those tables pasted in. No real people."""
+tracking loss; the report is the M7 template (kept as a fixture since M8 filled in the real report) with
+those tables pasted in. No real people."""
 
 import json
 import re
@@ -16,7 +17,7 @@ from score import main as score_main
 from test_report_template import placeholder_problems
 from test_score import live_log
 
-TEMPLATE = (ROOT / "docs/evaluation-report.md").read_text(encoding="utf-8")
+TEMPLATE = (ROOT / "eval/tests/fixtures/evaluation-report-template.md").read_text(encoding="utf-8")
 
 
 def build_split(ds, method="goniometer"):
