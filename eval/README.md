@@ -59,7 +59,7 @@ The freeze lock (`eval/freeze.lock.json`) names the commit that holds the frozen
    cd ../coach-frozen && npm ci && npm run fetch-models
    npm run extract -- /path/to/data/eval/test/<videoId>/video.webm --fit 1280x720 --out /path/to/data/eval/test/<videoId>/trace.json   # each test video
    npm run replay -- --dataset /path/to/data/eval --split test --lock /path/to/main/eval/freeze.lock.json   # the tag predates the lock
-   cd - && .venv/bin/python eval/score.py data/eval --split test --live-logs data/eval/live --out data/eval/tables-test.md --json data/eval/scores-test.json
+   cd - && .venv/bin/python eval/score.py data/eval --split test --live-logs data/eval/live --out data/tables-test.md --json data/scores-test.json
    ```
 
    Every test log then carries the locked commit and config hash. `score.py` refuses a log from any other commit, from uncommitted code or with another config.
@@ -68,14 +68,14 @@ The freeze lock (`eval/freeze.lock.json`) names the commit that holds the frozen
 
 In this order, so nothing about the test split is seen before the labels and the freeze are fixed (R-E2, R-E9). The recording side is in `docs/recording-protocol.md`, section 8.
 
-1. **Labels first.** Every test take has its `labels.json` (manual count, reference angles, the therapist's attempts) before any test trace or log exists. The therapist and the person counting have not seen the app's output for those takes.
+1. **Labels first.** Every test take has its `labels.json` (manual count, reference angles by `npm run goniometry`, and the therapist's attempts) before any test trace or log exists. The therapist's attempts wait until a physical therapist is recruited (SPEC O-4b); research-team labels are for the development split only, and `validate_dataset.py` refuses a test label marked as provisional. The therapist and the person counting have not seen the app's output for those takes.
 2. **Live sets for feedback delay** on the frozen build: in the worktree at the frozen tag, `npm run build && npm run preview`, do live sets of each exercise on each computer and browser to be reported, and save each Research export as `data/eval/live/session-<anything>.json`. Live logs from earlier builds can stay in that folder: on the test split `score.py` counts only those from the locked config and commit, and lists the rest.
-3. **Check the finished dataset:** `.venv/bin/python eval/validate_dataset.py data/eval --complete` (AC 22, 23, 26: two volunteers with several sets of each exercise, a test-only volunteer or a recorded reason, a label file per test video with the therapist's attempts and, for knee extension and shoulder raise, reference angles, and two lighting conditions and two camera positions per exercise in the test split).
+3. **Check the finished dataset:** `.venv/bin/python eval/validate_dataset.py data/eval --complete` (AC 22, 23, 26: several sets of each exercise from every volunteer, a test-only volunteer or the reason in `dataset.json`, a label file per test video with the therapist's attempts and no provisional research-team labels, reference angles for knee extension and shoulder raise, and in the test split two camera positions for sit-to-stand and for shoulder raise and knee extension at `standard` only).
 4. **Extract, replay and score the test split once**, as in step 5 of "Freezing the config" above.
 5. **Write the report** (`docs/evaluation-report.md`): replace every **To fill in (M8)** placeholder, paste the tables from `tables-test.md` unchanged, list every failure (a note on the cause may follow each one on the same line), state the frozen config version, hash, commit and tag in Method, tick the repository checklist and change the status line.
-6. **Check it:** `.venv/bin/python eval/check_report.py data/eval/tables-test.md`. Then a human review of the prose and the consent records (AC 22, 29).
+6. **Check it:** `.venv/bin/python eval/check_report.py data/tables-test.md`. Then a human review of the prose and the consent records (AC 22, 29).
 
-The tables, scores and the dataset stay under `data/`. Only the report, with its aggregated numbers and pseudonymous video IDs, is committed.
+The tables and scores go in `data/`, outside `data/eval/` (an extra file at the top of the dataset makes `score.py` refuse it), and stay out of git with the dataset. Only the report, with its aggregated numbers and pseudonymous video IDs, is committed.
 
 
 ## Dataset layout

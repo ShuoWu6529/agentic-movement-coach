@@ -13,8 +13,11 @@ check makes the M8 report review mechanical where it can be (PLANS.md §8 M8, §
 - every count error, incorrect-feedback case and tracking failure score.py lists appears in the
   Failures section; a note may follow it on the same line (AC 26, R-E7);
 - the delay was measured from live logs of the frozen build (AC 21);
-- the reference-angle instrument is named in Method (AC 23), the limitations say what AC 27 requires,
-  the targets are framed as project goals, and every repository checklist box is ticked (AC 29).
+- every reference-angle method the test labels used is named in Method (AC 23), and with video
+  goniometry the limitation that says what it measures is kept (SPEC O-3);
+- the limitations say what AC 27 requires, and that the scores come from replays at the video's frame
+  rate (PLANS.md, M7 open point 4); the targets are framed as project goals, and every repository
+  checklist box is ticked (AC 29).
 
 It does not judge the prose: the summary, the notes on each failure, and the consent records stay a
 human review (PLANS.md §9, "D").
@@ -51,6 +54,11 @@ TABLE_SECTIONS = {
 }
 FAILURES_TABLES = "Failures (AC 26)"
 FAILURES_REPORT = "Failures (AC 26, R-E7)"
+
+METHODS_LINE = re.compile(r"^Reference angles by method: (?P<list>.+)\.$", re.M)
+# How Method may name each reference-angle method (labels' `method`, SPEC O-3).
+METHOD_WORDS = {"goniometer": r"goniometer", "inclinometer": r"inclinometer", "video-goniometry": r"video[- ]goniometry"}
+VIDEO_GONIOMETRY_LIMITATION = "Reference angles from the video"
 
 LOCK_LINE = re.compile(r"^Freeze lock: config `(?P<version>[^`]+)` \((?P<hash>[0-9a-f]+)…\), commit `(?P<sha>[0-9a-f]+)`, tag `(?P<tag>[^`]+)`\. Every log matched it\.$", re.M)
 
@@ -140,12 +148,23 @@ def report_problems(report: str, tables: str, lock: dict[str, Any] | None) -> li
             out.append(f"'{FAILURES_REPORT}' does not list: {b[2:]}")
 
     # Method, limitations, framing and checklist (AC 23, 27, 29; SPEC 4.5, C-5).
-    if not re.search(r"goniometer|inclinometer", rep.get("Method", ""), flags=re.I):
-        out.append("Method does not name the reference-angle instrument (goniometer or inclinometer) (AC 23)")
-    lim = rep.get("Limitations (AC 27)", "").lower()
+    method = rep.get("Method", "")
+    lim_text = rep.get("Limitations (AC 27)", "")
+    mm = METHODS_LINE.search(tables)
+    used = [] if not mm or mm["list"] == "none" else [part.rsplit(" ", 1)[0] for part in mm["list"].split(", ")]
+    if not used and not re.search("|".join(METHOD_WORDS.values()), method, flags=re.I):
+        out.append("Method does not name the reference-angle method (goniometer, inclinometer or video goniometry) (AC 23)")
+    for m_name in used:
+        if not re.search(METHOD_WORDS.get(m_name, re.escape(m_name)), method, flags=re.I):
+            out.append(f"Method does not name {m_name}, which the test labels used for reference angles (AC 23, SPEC O-3)")
+    if "video-goniometry" in used and VIDEO_GONIOMETRY_LIMITATION not in lim_text:
+        out.append(f"Limitations lack '{VIDEO_GONIOMETRY_LIMITATION}': video goniometry measures pose-model error, not camera-viewpoint error (SPEC O-3)")
+    lim = lim_text.lower()
     for phrase in ("small sample", "feasibility pilot", "not clinically valid"):
         if phrase not in lim:
             out.append(f"Limitations do not say '{phrase}' (AC 27)")
+    if "replay" not in lim or "frame rate" not in lim:
+        out.append("Limitations do not say the scores come from replays at the video's frame rate (PLANS.md, M7 open point 4)")
     if "project goals, not clinical standards" not in report:
         out.append("the report does not say the prototype targets are project goals, not clinical standards (SPEC 4.5)")
     if "not clinically valid" not in report.split("## Summary")[0].lower():

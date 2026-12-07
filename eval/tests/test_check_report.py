@@ -18,7 +18,7 @@ from test_score import live_log
 TEMPLATE = (ROOT / "docs/evaluation-report.md").read_text(encoding="utf-8")
 
 
-def build_split(ds):
+def build_split(ds, method="goniometer"):
     ds.video(make_labels("dev-1"), make_log())
     # Test: two counted holds, the app counted one; a missed hold_break, a false range cue; tracking lost.
     rows = frames(6000, lambda t: 12.0 if t == 1500 else 40.0, unreliable=((4000, 4300),), reps=(1500,))
@@ -33,13 +33,17 @@ def build_split(ds):
                     attempts=[(900, 2100, ["hold_break"]), (2400, 3600, [])]),
         make_log(frame_rows=rows, events=events),
     )
+    labels = ds.root / "test" / "test-1" / "labels.json"
+    lab = json.loads(labels.read_text())
+    for r in lab["referenceAngles"]:
+        r["method"] = method
+    labels.write_text(json.dumps(lab))
     return ds
 
 
-@pytest.fixture
-def scored(dataset, tmp_path):
+def score_split(dataset, tmp_path, method="goniometer"):
     """(tables text, lock path) for a test split scored against the lock, with one frozen live log."""
-    build_split(dataset)
+    build_split(dataset, method)
     lock = write_lock(tmp_path / "lock.json", tag="config-1.0.0-frozen")
     live = tmp_path / "live"
     live.mkdir()
@@ -49,7 +53,15 @@ def scored(dataset, tmp_path):
     return tables.read_text(encoding="utf-8"), lock
 
 
-def fill(template: str, tables: str) -> str:
+@pytest.fixture
+def scored(dataset, tmp_path):
+    return score_split(dataset, tmp_path)
+
+
+VIDEO_LIMITATION = f"**Reference angles from the video.** **{PLACEHOLDER}:** if video goniometry was used"
+
+
+def fill(template: str, tables: str, method_text: str = "Readings with a goniometer.", keep_video_limitation: bool = False) -> str:
     """The template filled in as the M8 instructions say: tables pasted, a note after one failure."""
     tab = sections(tables)
     lock = re.search(r"config `([^`]+)` \(([0-9a-f]+)…\), commit `([0-9a-f]+)`, tag `([^`]+)`", tables)
@@ -59,7 +71,7 @@ def fill(template: str, tables: str) -> str:
     body = {
         "Summary": "Synthetic test text for the checker. Two of four targets were met.\n",
         "Sample and consent": "Two volunteers, one test-only, each with a documented consent record.\n",
-        "Method": f"Readings with a goniometer. Frozen config `{version}`, hash `{h}`, commit `{sha}`, tag `{tag}`.\n",
+        "Method": f"{method_text} Frozen config `{version}`, hash `{h}`, commit `{sha}`, tag `{tag}`.\n",
         "Results per exercise (AC 24)": tab["Accuracy per exercise (AC 24)"],
         "Prototype targets (AC 25)": tab["Prototype targets (AC 25)"],
         "Lighting and camera position (AC 26)": tab["Lighting and camera position (AC 26)"],
@@ -70,6 +82,8 @@ def fill(template: str, tables: str) -> str:
     for head, text in body.items():
         out = re.sub(rf"(^## {re.escape(head)}\n)(.*?)(?=^## |\Z)", lambda m: m.group(1) + "\n" + text.strip() + "\n\n", out, count=1, flags=re.M | re.S)
     out = out.replace(f"**Tested setup.** **{PLACEHOLDER}:** list the computers, browsers and webcams tested, and any not tested (O-6, O-12).", "**Tested setup.** One laptop.")
+    if keep_video_limitation:
+        out = out.replace(VIDEO_LIMITATION, "**Reference angles from the video.** Joint centres were marked by hand on the same frames")
     out = "\n".join(ln for ln in out.splitlines() if PLACEHOLDER not in ln) + "\n"
     return out.replace("- [ ]", "- [x]")
 
@@ -89,6 +103,21 @@ def test_the_tables_have_what_the_check_compares(scored):
     assert "test/test-1 (Seated knee extension): app 1, manual 2" in tables
     assert "false negative, hold_break" in tables and "false positive, insufficient_range" in tables
     assert "tracking lost at 4.00 s" in tables and "no reliable kneeFlexion within 100 ms" in tables
+    assert "Reference angles by method: goniometer 2." in tables
+    assert "Scores come from replays of each video's pose trace at the video's frame rate" in tables
+
+
+def test_video_goniometry_must_be_named_with_its_limitation(dataset, tmp_path):
+    # SPEC O-3 (amended 2026-12-06): reference angles may come from video goniometry; the report must say
+    # so in Method and keep the limitation on what it measures.
+    tables, lock = score_split(dataset, tmp_path, method="video-goniometry")
+    lock_value = json.loads(lock.read_text())
+    assert "Reference angles by method: video-goniometry 2." in tables
+    found = report_problems(fill(TEMPLATE, tables), tables, lock_value)
+    assert "Method does not name video-goniometry, which the test labels used for reference angles (AC 23, SPEC O-3)" in found
+    assert any(p.startswith("Limitations lack 'Reference angles from the video'") for p in found)
+    ok = fill(TEMPLATE, tables, method_text="Reference angles by video goniometry (SPEC O-3), marked by a research team member.", keep_video_limitation=True)
+    assert report_problems(ok, tables, lock_value) == []
 
 
 def test_the_unfilled_template_fails(scored):
@@ -115,11 +144,12 @@ def test_the_unfilled_template_fails(scored):
         # The delay table left out (AC 21).
         (lambda r: "\n".join(ln for ln in r.splitlines() if not ln.startswith("| Shoulder raise |")), "'Feedback delay (AC 21)' lacks this row"),
         # Method without the instrument or the frozen commit.
-        (lambda r: r.replace("Readings with a goniometer.", "Readings by hand."), "Method does not name the reference-angle instrument"),
+        (lambda r: r.replace("Readings with a goniometer.", "Readings by hand."), "Method does not name goniometer, which the test labels used"),
         (lambda r: r.replace(f"commit `{SHA}`", "commit `?`"), f"Method does not give the frozen commit {SHA} (R-E9)"),
         # Limitations, framing and the checklist (AC 27, 29).
         (lambda r: r.replace("- **Small sample.** The pilot", "- The pilot"), "Limitations do not say 'small sample' (AC 27)"),
         (lambda r: r.replace("- **Feasibility pilot.** This is a feasibility pilot, built", "- This was built"), "Limitations do not say 'feasibility pilot' (AC 27)"),
+        (lambda r: "\n".join(ln for ln in r.splitlines() if not ln.startswith("- **Scores from replays.**")), "Limitations do not say the scores come from replays at the video's frame rate"),
         (lambda r: r.replace("- [x] This report.", "- [ ] This report."), "repository checklist item not ticked: This report. (AC 29)"),
         (lambda r: r.replace("project goals, not clinical standards", "goals"), "the report does not say the prototype targets are project goals, not clinical standards (SPEC 4.5)"),
         # A section removed.

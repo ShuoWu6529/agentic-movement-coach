@@ -8,7 +8,7 @@ file per video; label details (folder name, split, joints and issue categories t
 attempt times); every label's consent ID listed for that volunteer (AC 22); no video in both dev/ and
 test/, by ID or by file content (R-E2); and, once the test split has videos, a volunteer who appears
 only in the test set or a recorded reason (AC 22, R-E1). For each test video (AC 23): a reference angle
-for the exercises that measure one, and the therapist's attempts whenever repetitions were counted. No
+for the exercises that measure one, and the therapist's attempts whenever repetitions were counted, and no provisional research-team labels (SPEC O-4b). No
 trace.json larger than the app's camera size, 1280x720 (every take is extracted with --fit 1280x720, M7).
 
 --complete adds the checks for the finished dataset (M8): several sets of each exercise from every
