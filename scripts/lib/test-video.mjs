@@ -36,9 +36,9 @@ export async function writeGreyVideo(path, { frames = 40, width = 320, height = 
         };
         draw(levels[0]);
         rec.start();
-        for (const v of levels) {
+        for (const [i, v] of levels.entries()) {
           draw(v);
-          await new Promise((r) => setTimeout(r, frameMs));
+          await new Promise((r) => setTimeout(r, Array.isArray(frameMs) ? frameMs[i] ?? frameMs.at(-1) : frameMs));
         }
         rec.stop();
         await stopped;

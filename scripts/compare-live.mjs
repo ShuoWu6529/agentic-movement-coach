@@ -15,8 +15,9 @@
 // Writes trace.json, replay-log.json, live-log.json and report.md to --out (default: compare-live/
 // next to the clip). Exit status 0 on a match, 1 otherwise.
 //
-// The live browser runs without a GPU by default, so the app falls back to the model's CPU delegate, the
-// same one extract uses; --gpu keeps the GPU (only useful with a hardware GPU, e.g. --channel chrome --headed).
+// The live app runs the model on its CPU delegate by default (its research switch ?delegate=cpu), the
+// same one extract uses; --gpu lets it try the GPU first as patients' browsers do (only useful with a
+// hardware GPU, e.g. --channel chrome --headed).
 
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -35,21 +36,31 @@ const BUTTON = {
   sitToStand: () => /^Sit-to-stand/,
 };
 
+/**
+ * The camera size the app asks for (src/pose/camera.ts: ideal 1280 × 720). The fake-camera clip and the
+ * replayed trace are made at this size: when Chrome has to scale fake-camera frames, the model in a
+ * headless browser (software WebGL) reads them with the wrong geometry (skeleton shrunk and shifted,
+ * found 2026-12-06), and at the same size both runs see the same pixels.
+ */
+const CAMERA_FIT = { width: 1280, height: 720 };
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (m) => console.error(`compare-live: ${m}`);
 
 export async function liveRun({ y4m, exercise, side, durationMs, gpu, channel, headed, outFile }) {
   if (!existsSync(join(ROOT, 'dist/index.html'))) throw new Error('no production build: run `npm run build` first');
   const server = await preview({ root: ROOT, configFile: false, base: './', logLevel: 'error', preview: { host: '127.0.0.1', port: 0, strictPort: false } });
-  const url = server.resolvedUrls.local[0];
+  // The model needs WebGL even on its CPU delegate (to read video frames), so WebGL stays on. Without --gpu
+  // the app is opened with its research switch ?delegate=cpu (src/app/deps.ts), the delegate extract uses:
+  // a headless browser has only a software GPU, too slow for a live set.
+  const url = server.resolvedUrls.local[0] + (gpu ? '' : '?delegate=cpu');
   const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${y4m}`];
-  // Without WebGL (software WebGL included), the app's GPU delegate fails and it falls back to CPU.
-  if (!gpu) args.push('--disable-gpu', '--disable-software-rasterizer');
   const browser = await chromium.launch({ channel, headless: !headed, args });
   try {
     const context = await browser.newContext({ permissions: ['camera'], acceptDownloads: true });
     const page = await context.newPage();
     page.on('console', (m) => /XNNPACK delegate/.test(m.text()) && log('the live model runs on the CPU delegate'));
+    page.on('crash', () => log('the page crashed'));
     await page.goto(url);
     // The fake camera starts the clip when the camera opens, just after this click.
     await page.getByRole('button', { name: BUTTON[exercise](side) }).click();
@@ -58,7 +69,14 @@ export async function liveRun({ y4m, exercise, side, durationMs, gpu, channel, h
     log('camera open, model loaded; running the set live');
     const deadline = opened + durationMs;
     const summary = page.getByRole('heading', { name: 'Set summary' });
+    let said = '';
     while (Date.now() < deadline && !(await summary.isVisible())) {
+      // What the app tells the patient (position check, calibration, pauses), whenever it changes.
+      const now = (await page.getByRole('status').allTextContents().catch(() => [])).join(' | ').replace(/\s+/g, ' ').trim();
+      if (now && now !== said) {
+        said = now;
+        log(`app at ${((Date.now() - opened) / 1000).toFixed(1)} s: ${now.slice(0, 160)}`);
+      }
       for (const name of ['Start set', 'Resume']) {
         const b = page.getByRole('button', { name, exact: true });
         if ((await b.count()) && (await b.isEnabled())) {
@@ -115,7 +133,7 @@ async function main() {
   const toleranceDeg = Number(values['tolerance-deg']);
 
   log('extracting the clip (trace and fake-camera file)');
-  const { trace, summary } = await extract(clip, { y4mPath: y4m, padStartMs, padEndMs, channel: values.channel, log });
+  const { trace, summary } = await extract(clip, { y4mPath: y4m, fit: CAMERA_FIT, padStartMs, padEndMs, channel: values.channel, log });
   writeFileSync(join(out, 'trace.json'), JSON.stringify(trace));
   log(`${summary.frames} frames, a pose in ${summary.poses}; fake-camera file ${summary.y4m.frames} frames at ${summary.y4m.fps} fps, ${(statSync(y4m).size / 1e6).toFixed(0)} MB`);
 

@@ -61,7 +61,7 @@ export function compareReport(result, { clip, live, replay, toleranceDeg }) {
     `# Live fake-camera run versus extract + replay`,
     '',
     `Clip: \`${clip}\`. Exercise: ${live.exercise}${live.side ? ` (${live.side})` : ''}. Live model: ${live.model.variant} on ${live.model.delegate}; replay trace: ${replay.model.variant} on ${replay.model.delegate}.`,
-    `Live camera ${live.device.camera.w}×${live.device.camera.h} at ${live.device.camera.fps} fps, ${live.frames.length} frames processed (median ${logFps(live).toFixed(1)} fps), clock ${live.device.clock}; replay ${replay.frames.length} frames (median ${logFps(replay).toFixed(1)} fps). App ${live.app.gitSha}, config ${live.config.value.configVersion}.`,
+    `Live camera ${live.device.camera.w}×${live.device.camera.h} at ${live.device.camera.fps} fps, ${live.frames.length} frames processed (median ${logFps(live).toFixed(1)} fps), clock ${live.device.clock}; replay of a ${replay.device.camera.w}×${replay.device.camera.h} trace, ${replay.frames.length} frames (median ${logFps(replay).toFixed(1)} fps). App ${live.app.gitSha}, config ${live.config.value.configVersion}.`,
     '',
     `**${result.ok ? 'MATCH' : 'NO MATCH'}**: repetitions live ${result.reps.live}, replay ${result.reps.replay}; ` +
       (result.angle ? `attempt peaks within ${toleranceDeg}°.` : 'sit-to-stand has no angle; peaks are standing progress and not judged.'),
