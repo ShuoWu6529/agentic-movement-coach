@@ -8,7 +8,8 @@ file per video; label details (folder name, split, joints and issue categories t
 attempt times); every label's consent ID listed for that volunteer (AC 22); no video in both dev/ and
 test/, by ID or by file content (R-E2); and, once the test split has videos, a volunteer who appears
 only in the test set or a recorded reason (AC 22, R-E1). A reference angle per test video for the
-exercises that measure one (AC 23).
+exercises that measure one (AC 23). No trace.json larger than the app's camera size, 1280x720
+(every take is extracted with --fit 1280x720, M7).
 
 --complete adds the checks for the finished dataset (M8): at least two volunteers with several sets of
 each exercise (AC 22), and test videos of every exercise under at least two lighting conditions and two

@@ -33,6 +33,11 @@ class EvalError(Exception):
     """A problem that stops a tool: bad input, a refused log, a missing lock."""
 
 
+# The picture size the live app asks the camera for (src/pose/camera.ts, `ideal` width and height).
+# Evaluation traces are extracted no larger than this (`extract --fit 1280x720`, M7); a test keeps the two in step.
+APP_CAMERA_SIZE = (1280, 720)
+
+
 def load_json(path: Path, what: str = "file") -> Any:
     try:
         text = Path(path).read_text(encoding="utf-8")

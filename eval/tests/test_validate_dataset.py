@@ -122,3 +122,33 @@ def test_complete_dataset_with_everything_passes(tmp_path):
                 ds.video(make_labels(f"v{n}", split=split, exercise=ex, side=side, subject=subj, consent=consent, readings=readings, lighting=light, camera=cam))
                 n += 1
     assert problems(ds, complete=True) == []
+
+
+def write_trace(folder, width, height):
+    (folder / "trace.json").write_text(json.dumps({"schemaVersion": 2, "video": {"width": width, "height": height}, "frames": []}))
+
+
+def test_a_trace_larger_than_the_app_camera_is_refused_in_either_split(dataset):
+    # M7 (owner decision 2026-12-06): every take is extracted with --fit 1280x720.
+    write_trace(dataset.video(make_labels("d1")), 1920, 1080)
+    write_trace(dataset.video(make_labels("d2")), 1280, 720)
+    write_trace(dataset.video(make_labels("d3")), 640, 480)  # smaller videos are extracted as they are
+    write_trace(dataset.video(make_labels("t1", split="test", subject="subj-b", consent="consent-b", readings=[(1, "kneeFlexion", 2)])), 1280, 960)
+    found = [p for p in problems(dataset) if "trace.json" in p]
+    assert found == [
+        "dev/d1/trace.json: extracted at 1920x1080, larger than the app's camera size 1280x720; extract it again with --fit 1280x720 (docs/recording-protocol.md)",
+        "test/t1/trace.json: extracted at 1280x960, larger than the app's camera size 1280x720; extract it again with --fit 1280x720 (docs/recording-protocol.md)",
+    ]
+
+
+def test_the_camera_size_matches_the_app_and_compare_live():
+    import re
+
+    from coach_eval.common import APP_CAMERA_SIZE, ROOT
+
+    camera = (ROOT / "src/pose/camera.ts").read_text()
+    m = re.search(r"width: \{ ideal: (\d+) \}, height: \{ ideal: (\d+) \}", camera)
+    assert m and (int(m[1]), int(m[2])) == APP_CAMERA_SIZE
+    compare = (ROOT / "scripts/compare-live.mjs").read_text()
+    m = re.search(r"CAMERA_FIT = \{ width: (\d+), height: (\d+) \}", compare)
+    assert m and (int(m[1]), int(m[2])) == APP_CAMERA_SIZE

@@ -1,6 +1,6 @@
 # Recording protocol (development and test sets)
 
-Status: v1 draft, written in M7 (2026-12-02), before the first development recording (PLANS.md §10). Items marked **(confirm)** need the physical therapist's agreement before labeling starts (O-4). This protocol is for the feasibility pilot only. Nothing recorded under it is clinical evidence (SPEC C-5), and the prototype targets in SPEC 4.5 are project goals, not clinical standards.
+Status: v1 draft, written in M7 (2026-12-02) before the first development recording (PLANS.md §10), and updated on 2026-12-06 after M6 closed (video size, and the live-versus-replay check per exercise). Items marked **(confirm)** need the physical therapist's agreement before labeling starts (O-4). This protocol is for the feasibility pilot only. Nothing recorded under it is clinical evidence (SPEC C-5), and the prototype targets in SPEC 4.5 are project goals, not clinical standards.
 
 How the recordings are scored is in `docs/definitions.md`. The dataset layout and tools are in `eval/README.md`.
 
@@ -45,7 +45,7 @@ Aim for at least 3 takes per volunteer per exercise in each split they are in. C
 
 ## 4. Video files
 
-- Record with the computer's camera at 1280×720, 30 fps where the camera allows it (the app asks for the same). Use the camera app or browser recorder that writes WebM (VP8, VP9 or AV1) or H.264 MP4, so `extract` can read the file. Transcode HEVC first (`eval/README.md`). Don't trim, crop, mirror or re-encode the file after recording, other than an HEVC transcode. Label times are in the file's own media time.
+- Record with the computer's camera at 30 fps where the camera allows it. Any size works: 1280×720, which the app asks for, or larger. The Windows Camera app's 1920×1080 H.264 MP4 worked in the M6 check. An uneven frame rate is fine, because extract keeps each frame's own time and recovers frames the browser drops in playback. Every take, in both splits, is extracted with `--fit 1280x720` (owner decision, 2026-12-06). That scales a larger video down to the picture size the live app gets, and leaves 1280×720 or smaller as it is. `validate_dataset.py`, and so `score.py` and `tune`, refuse a trace larger than 1280×720. Use a camera app or browser recorder that writes WebM (VP8, VP9 or AV1) or H.264 MP4, so `extract` can read the file. Transcode HEVC first (`eval/README.md`). Don't trim, crop, mirror or re-encode the file after recording, other than an HEVC transcode. Label times are in the file's own media time.
 - **Video ID:** `<exercise>-<subjectId>-<side or na>-<cameraPosition>-<lighting>-<nn>`, for example `kneeExtension-S01-left-standard-bright-01`. Use the same ID for the folder name and `labels.json` `videoId`. No names or dates of birth.
 - Save to `data/eval/<split>/<videoId>/video.webm` (or `.mp4`). `data/` is never committed (`npm run check:data`), and the folder should be on storage the consent allows. Keep a copy only where the consent allows.
 
@@ -67,12 +67,13 @@ Write one `labels.json` per take (`eval/schemas/labels.schema.json`), with all t
 Then run, for the development split:
 
 ```bash
-npm run extract -- data/eval/dev/<videoId>/video.webm --out data/eval/dev/<videoId>/trace.json
+npm run extract -- data/eval/dev/<videoId>/video.webm --fit 1280x720 --out data/eval/dev/<videoId>/trace.json
 .venv/bin/python eval/validate_dataset.py data/eval
 ```
 
 ## 7. Tuning and the freeze (M7)
 
+0. **Replay must match the live app for the exercise first** (owner decision, 2026-12-06). Before tuning any threshold of an exercise, a team-member clip of that exercise must pass `npm run compare-live`. It has to say MATCH: INCONCLUSIVE (live frame rate below `tracking.minFps`) and NO MATCH don't count. Shoulder raise passed in M6 (2026-12-06). Knee extension and sit-to-stand still need their clips: about 10 s still in the calibration pose, then a few repetitions, kept in `data/`. Recording volunteers does not wait for this.
 1. Replay and score the development split with the current config: `npm run replay -- --dataset data/eval --split dev`, then `.venv/bin/python eval/score.py data/eval --split dev --out data/eval/tables-dev.md`.
 2. To compare candidate configs without touching the dataset's own logs, use `npm run tune -- --dataset data/eval --config candidate-a.json --config candidate-b.json --out data/tuning/<date>`. It replays and scores the development split only, and it never reads the test split. Keep candidate configs and tuning outputs under `data/`.
 3. Record each change and the development numbers that motivated it in `PLANS.md` (M7 decisions), then edit `public/config/targets.json`. A change to a config field's shape needs a `schemaVersion` bump (AGENTS.md). A change to how a measure is defined needs a matching change to `docs/definitions.md`.

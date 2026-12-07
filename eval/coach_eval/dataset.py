@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import (
+    APP_CAMERA_SIZE,
     DATASET_SCHEMA,
     LABELS_SCHEMA,
     REFERENCE_JOINTS,
@@ -136,6 +137,25 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def trace_size_problems(v: Video) -> list[str]:
+    """A trace must be no larger than the picture the live app asks the camera for (M7, owner decision
+    2026-12-06): every take, in both splits, is extracted with `--fit 1280x720`, so the model sees the
+    picture size the live app gets whatever size the camera app recorded. A video already that size or
+    smaller is extracted as it is."""
+    path = v.folder / "trace.json"
+    if not path.exists():
+        return []
+    try:
+        size = load_json(path, "pose trace").get("video") or {}
+    except (EvalError, AttributeError) as e:
+        return [f"{v.name}/trace.json: {e}"]
+    w, h = size.get("width"), size.get("height")
+    max_w, max_h = APP_CAMERA_SIZE
+    if isinstance(w, int) and isinstance(h, int) and (w > max_w or h > max_h):
+        return [f"{v.name}/trace.json: extracted at {w}x{h}, larger than the app's camera size {max_w}x{max_h}; extract it again with --fit {max_w}x{max_h} (docs/recording-protocol.md)"]
+    return []
+
+
 def label_problems(v: Video) -> list[str]:
     """Checks a label file beyond its schema: folder, exercise-specific joints and issues, attempt times."""
     lab = v.labels
@@ -190,6 +210,7 @@ def dataset_problems(ds: Dataset, complete: bool = False) -> list[str]:
             out.append(f"{v.name}: more than one video file")
         for f in v.video_files:
             hashes[_sha256(f)].append(v.name)
+        out += trace_size_problems(v)
         if v.labels is None:
             if not (v.folder / "labels.json").exists():
                 out.append(f"{v.name}: no labels.json (AC 23)")
