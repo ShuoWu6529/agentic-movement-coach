@@ -2,6 +2,10 @@
 // run through extract and replay, must count the same repetitions with attempt angles within a
 // tolerance (1–2°). Attempts are paired in order, because the two runs start the clip at different
 // moments, so their clocks differ.
+//
+// A live run whose median frame rate is below the config's tracking.minFps is judged inconclusive, not
+// matched or failed: at about 10 fps the live app catches the top of a movement less often, and that
+// alone moved a peak by 2° on a real clip (PLANS.md, M6 open point 8).
 
 const PEAK_IS_ANGLE = { kneeExtension: true, shoulderRaise: true, sitToStand: false };
 
@@ -16,8 +20,9 @@ export function logFps(log) {
 const finalRep = (log) => log.frames.at(-1)?.rep ?? 0;
 
 /**
- * Compares a live log with a replayed one. Returns { ok, problems, rows, reps } where each row pairs one
- * attempt from each log.
+ * Compares a live log with a replayed one. Returns { ok, verdict, problems, rows, reps, inconclusive }
+ * where each row pairs one attempt from each log. `verdict` is 'match', 'no match', or 'inconclusive'
+ * when the live run was too slow to judge (`inconclusive` then says why); `ok` only for a match.
  */
 export function compareLogs(live, replay, { toleranceDeg = 2 } = {}) {
   const problems = [];
@@ -31,6 +36,8 @@ export function compareLogs(live, replay, { toleranceDeg = 2 } = {}) {
   const a = attempts(live);
   const b = attempts(replay);
   if (a.length !== b.length) problems.push(`attempt count differs: live ${a.length}, replay ${b.length}`);
+  // Two runs that both saw no attempt agree only vacuously (a wrong --side, or a clip with no movement).
+  if (a.length === 0 && b.length === 0) problems.push('neither run made an attempt, so there is nothing to compare: check --exercise and --side, and that the clip shows the movement');
   const angle = PEAK_IS_ANGLE[live.exercise] ?? false;
   const rows = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -51,7 +58,14 @@ export function compareLogs(live, replay, { toleranceDeg = 2 } = {}) {
     }
     rows.push(row);
   }
-  return { ok: problems.length === 0, problems, rows, reps, angle };
+  const liveFps = logFps(live);
+  const minFps = live.config.value.tracking.minFps;
+  const inconclusive =
+    liveFps < minFps
+      ? `the live run processed a median ${liveFps.toFixed(1)} fps, below tracking.minFps (${minFps}), so its peaks and counts cannot be judged against replay; run it again on a less busy machine, or with --gpu on a hardware GPU`
+      : null;
+  const verdict = inconclusive ? 'inconclusive' : problems.length === 0 ? 'match' : 'no match';
+  return { ok: verdict === 'match', verdict, inconclusive, problems, rows, reps, angle };
 }
 
 /** A short Markdown report of a comparison. */
@@ -63,8 +77,9 @@ export function compareReport(result, { clip, live, replay, toleranceDeg }) {
     `Clip: \`${clip}\`. Exercise: ${live.exercise}${live.side ? ` (${live.side})` : ''}. Live model: ${live.model.variant} on ${live.model.delegate}; replay trace: ${replay.model.variant} on ${replay.model.delegate}.`,
     `Live camera ${live.device.camera.w}×${live.device.camera.h} at ${live.device.camera.fps} fps, ${live.frames.length} frames processed (median ${logFps(live).toFixed(1)} fps), clock ${live.device.clock}; replay of a ${replay.device.camera.w}×${replay.device.camera.h} trace, ${replay.frames.length} frames (median ${logFps(replay).toFixed(1)} fps). App ${live.app.gitSha}, config ${live.config.value.configVersion}.`,
     '',
-    `**${result.ok ? 'MATCH' : 'NO MATCH'}**: repetitions live ${result.reps.live}, replay ${result.reps.replay}; ` +
+    `**${result.verdict.toUpperCase()}**: repetitions live ${result.reps.live}, replay ${result.reps.replay}; ` +
       (result.angle ? `attempt peaks within ${toleranceDeg}°.` : 'sit-to-stand has no angle; peaks are standing progress and not judged.'),
+    ...(result.inconclusive ? ['', `Inconclusive: ${result.inconclusive}.`] : []),
     '',
     `| Attempt | Live counted | Live peak${unit} | Replay counted | Replay peak${unit} | Difference |`,
     '|---:|---|---:|---|---:|---:|',
