@@ -2,8 +2,12 @@
 // own PoseEngine (same model file, VIDEO running mode) and brightness measure on each frame. Driven by
 // scripts/extract.mjs through Playwright; every frame goes back to Node, nothing leaves the computer.
 //
-// Frame stepping: the video plays, and on each requestVideoFrameCallback the presented frame is drawn
-// to a canvas and playback pauses while the model runs, then resumes. `presentedFrames` must go up by
+// Frame stepping: the video plays, and on each requestVideoFrameCallback the presented frame is taken
+// as a VideoFrame and drawn to a canvas, and playback pauses while the model runs, then resumes. Each
+// picture is timed by the VideoFrame's own timestamp, not the callback's: on a busy machine the video can
+// move on to the next frame before the callback runs, and the picture taken is then that next frame
+// (found 2026-12-06: about 0.2% of frames of a 1080p clip were stored under the previous frame's time).
+//
 // On real 1080p clips playback sometimes drops a frame, and the browser's counters do not always show it.
 // So any interval longer than 1.5 × the recent median (or a jump in `presentedFrames`) is checked: extract
 // seeks to just before the frame that ended the gap, which shows the frame preceding it in the video. If
@@ -33,6 +37,18 @@ export interface ExtractSummary {
   repeats: number;
   duration: number;
 }
+
+/** A picture taken from the video, with the time of the frame it shows. */
+interface Shown {
+  /** The picture's own media time (VideoFrame timestamp), in ms. */
+  t: number;
+  /** The media time the frame callback reported, in ms; differs from `t` when the video moved on first. */
+  reportedT: number;
+  presented: number;
+}
+
+/** True when the picture is the frame the callback reported. */
+const settled = (s: Shown) => Math.abs(s.t - s.reportedT) < 0.5;
 
 export interface ExtractFrame {
   t: number;
@@ -94,23 +110,24 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
   const canvas = document.createElement('canvas');
   let ctx: CanvasRenderingContext2D | null = null;
   const lctx = lumaContext()!;
-  /** Copies the frame being presented, before anything can move the video on. */
-  const grab = () => {
-    if (!ctx) {
-      const scale = fit ? Math.min(1, fit.width / video.videoWidth, fit.height / video.videoHeight) : 1;
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
-      ctx = canvas.getContext('2d', { willReadFrequently: y4m })!;
+  /** Copies the video's current picture to the canvas, with the media time of the frame it shows. */
+  const grab = (meta: VideoFrameCallbackMetadata): Shown => {
+    const vf = new VideoFrame(video);
+    try {
+      if (!ctx) {
+        const scale = fit ? Math.min(1, fit.width / video.videoWidth, fit.height / video.videoHeight) : 1;
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        ctx = canvas.getContext('2d', { willReadFrequently: y4m })!;
+      }
+      ctx.drawImage(vf, 0, 0, canvas.width, canvas.height);
+      return { t: vf.timestamp / 1000, reportedT: meta.mediaTime * 1000, presented: meta.presentedFrames };
+    } finally {
+      vf.close();
     }
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   };
   // The first frame is presented when the video loads, before playback, so its callback is set first.
-  const first = new Promise<VideoFrameCallbackMetadata>((resolve) =>
-    video.requestVideoFrameCallback((_now, meta) => {
-      grab();
-      resolve(meta);
-    }),
-  );
+  const first = new Promise<Shown>((resolve) => video.requestVideoFrameCallback((_now, meta) => resolve(grab(meta))));
   video.src = url;
   await new Promise<void>((resolve, reject) => {
     video.addEventListener('loadeddata', () => resolve(), { once: true });
@@ -121,15 +138,16 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
   let skipped = 0;
   let repeats = 0;
   let recovered = 0;
+  let movedOn = 0;
   let lastPresented = -1;
   let lastT = -Infinity;
   let detectMs = 0;
   const loopStart = performance.now();
 
   /** Runs the model on the grabbed frame, unless it is one already done (a repeat). */
-  const handle = async (meta: VideoFrameCallbackMetadata) => {
-    lastPresented = meta.presentedFrames;
-    const t = meta.mediaTime * 1000;
+  const handle = async (s: Shown) => {
+    lastPresented = s.presented;
+    const t = s.t;
     if (t <= lastT) {
       repeats++;
       return;
@@ -160,7 +178,7 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
     /** Gaps already checked and found to be in the recording itself, by the time of the frame after them. */
     const verified = new Set<number>();
     const tries = new Map<number, number>();
-    let probing: { gapT: number; gapMeta: VideoFrameCallbackMetadata; timer: ReturnType<typeof setTimeout> | null } | null = null;
+    let probing: { gapT: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
 
     const fail = (e: unknown) => reject(e instanceof Error ? e : new Error(String(e)));
     const finish = () => {
@@ -172,7 +190,8 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
       console.info(
         `extract: ${frames} frames in ${Math.round(total)} ms, ${Math.round(detectMs / Math.max(frames, 1))} ms per frame in the model` +
           (recovered ? `; ${recovered} frame(s) dropped in playback and recovered by seeking back` : '') +
-          (verified.size ? `; ${verified.size} longer interval(s) checked and found in the recording` : ''),
+          (verified.size ? `; ${verified.size} longer interval(s) checked and found in the recording` : '') +
+          (movedOn ? `; ${movedOn} picture(s) taken after the video had moved on, timed by the frame shown` : ''),
       );
       resolve({ width: canvas.width, height: canvas.height, delegate: engine.delegate, frames, skipped, repeats, duration: video.duration * 1000 });
     };
@@ -223,13 +242,13 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
     };
 
     /** Processes a frame and records its interval, then plays on. */
-    const take = async (meta: VideoFrameCallbackMetadata, countInterval: boolean) => {
-      const t = meta.mediaTime * 1000;
+    const take = async (s: Shown, countInterval: boolean) => {
+      const t = s.t;
       if (countInterval && t > lastT && Number.isFinite(lastT)) {
         intervals.push(t - lastT);
         if (intervals.length > 61) intervals.shift();
       }
-      await handle(meta);
+      await handle(s);
       playOn();
     };
 
@@ -237,18 +256,18 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
      * Seeks to just before `gapT`, the frame after a suspicious gap: the frame shown there is the one
      * that precedes it in the video. If that is the last frame processed, nothing is missing.
      */
-    const probe = (gapT: number, gapMeta: VideoFrameCallbackMetadata) => {
+    const probe = (gapT: number) => {
       const n = tries.get(gapT) ?? 0;
       if (n >= 4) {
+        // Counted as skipped, so extract fails; playback goes on to report any others.
         skipped++;
         console.info(`extract: could not check the gap before ${gapT.toFixed(1)} ms`);
         verified.add(gapT);
-        grab();
-        take(gapMeta, false).catch(fail);
+        playOn();
         return;
       }
       tries.set(gapT, n + 1);
-      const r = { gapT, gapMeta, timer: null as ReturnType<typeof setTimeout> | null };
+      const r = { gapT, timer: null as ReturnType<typeof setTimeout> | null };
       probing = r;
       video.addEventListener(
         'seeked',
@@ -257,7 +276,7 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
           r.timer = setTimeout(() => {
             if (probing !== r) return;
             probing = null;
-            probe(gapT, gapMeta);
+            probe(gapT);
           }, 500);
         },
         { once: true },
@@ -269,25 +288,34 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
 
     const onFrame = async (_now: number, meta: VideoFrameCallbackMetadata) => {
       busy = true;
-      grab();
+      const s = grab(meta);
       video.pause();
       try {
-        const t = meta.mediaTime * 1000;
+        const t = s.t;
         const med = medianInterval();
         if (endProbe?.active && !probing) {
           endProbe.active = false;
           if (endProbe.timer !== null) clearTimeout(endProbe.timer);
           lastPresented = -1;
+          if (!settled(s)) {
+            // The picture is not yet the frame the seek reached: look again, and count it if it never is.
+            busy = false;
+            if (endProbe.tries >= 4) {
+              skipped++;
+              finish();
+            } else atEnd();
+            return;
+          }
           if (t <= lastT) {
             finish();
             return;
           }
           if (med !== null && t - lastT > 1.5 * med && !verified.has(t)) {
-            probe(t, meta);
+            probe(t);
             return;
           }
           recovered++;
-          await handle(meta);
+          await handle(s);
           finish();
           return;
         }
@@ -296,6 +324,11 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
           probing = null;
           if (r.timer !== null) clearTimeout(r.timer);
           lastPresented = -1;
+          if (!settled(s)) {
+            // The picture is not yet the frame the seek reached, so it cannot show what precedes the gap.
+            probe(r.gapT);
+            return;
+          }
           if (t <= lastT) {
             // The frame before the gap is the last one processed: the gap is in the recording.
             verified.add(r.gapT);
@@ -309,25 +342,28 @@ window.runExtract = async ({ url, y4m, delegate, fit }) => {
             skipped++;
             verified.add(r.gapT);
             console.info(`extract: the seek before ${r.gapT.toFixed(1)} ms landed at ${t.toFixed(1)} ms`);
-            await take(meta, false);
+            await take(s, false);
             return;
           }
           // A frame playback dropped. If there is still a gap before it, look further back first.
           if (med !== null && t - lastT > 1.5 * med) {
-            probe(t, meta);
+            probe(t);
             return;
           }
           recovered++;
-          await take(meta, true);
+          await take(s, true);
           return;
         }
-        const jumped = lastPresented >= 0 && meta.presentedFrames > lastPresented + 1;
+        // In playback, a picture of a later frame than reported is still timed right; the frame it skipped
+        // shows as a gap below and is recovered by seeking back.
+        if (!settled(s)) movedOn++;
+        const jumped = lastPresented >= 0 && s.presented > lastPresented + 1;
         const long = med !== null && t - lastT > 1.5 * med;
         if (Number.isFinite(lastT) && t > lastT && !verified.has(t) && (jumped || long)) {
-          probe(t, meta);
+          probe(t);
           return;
         }
-        await take(meta, !verified.has(t));
+        await take(s, !verified.has(t));
       } catch (e) {
         fail(e);
       }
