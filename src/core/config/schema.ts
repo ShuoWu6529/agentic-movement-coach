@@ -3,7 +3,8 @@
 // Ranges are sanity bounds to catch typos, not clinical limits.
 // v2 (M2): `exercises.sitToStand.minStandRise`, for the standing pose of sit-to-stand calibration.
 // v3 (M2 manual checks): `exercises.sitToStand.maxScaleChange`, the body-size guard.
-// Older shapes are kept only to read session logs recorded with them (log/schema.ts); the app loads v3.
+// v4 (M7): `exercises.kneeExtension.graceMs`, so a brief pose fault neither breaks a hold nor ends an attempt.
+// Older shapes are kept only to read session logs recorded with them (log/schema.ts); the app loads v4.
 
 import { z } from 'zod';
 import { isRuleId, RULES } from '../rules/registry';
@@ -39,6 +40,27 @@ const SitToStandV3 = SitToStandV2.extend({
   maxScaleChange: num(0.05, 1, 'fraction'),
 });
 
+const KneeExtensionV1 = z.strictObject({
+  targetFlexionAtMostDeg: num(0, 90, 'deg'),
+  toleranceDeg: num(0, 30, 'deg'),
+  holdSeconds: num(0, 60, 's'),
+  reps: num(1, 50, 'reps', { int: true }),
+  startFlexionDeg: num(0, 150, 'deg'),
+  reversalDeg: num(1, 45, 'deg'),
+});
+
+const KneeExtensionV4 = KneeExtensionV1.extend({
+  // A hold break or an attempt end takes effect only once its condition has held this long: the pose
+  // model can misplace the knee or ankle for a few frames while the leg is still (docs/definitions.md).
+  graceMs: num(0, 1000, 'ms', { int: true }),
+});
+
+const kneeExtensionChecks = <T extends typeof KneeExtensionV1>(schema: T) =>
+  schema.refine((k) => k.startFlexionDeg > k.targetFlexionAtMostDeg + k.toleranceDeg, {
+    path: ['startFlexionDeg'],
+    message: 'Must be greater than targetFlexionAtMostDeg + toleranceDeg, or an attempt starts inside the target band',
+  });
+
 const sitToStandChecks = <T extends typeof SitToStandV1>(schema: T) =>
   schema.refine((s) => s.sitFrac < s.standFrac, {
     path: ['sitFrac'],
@@ -46,7 +68,7 @@ const sitToStandChecks = <T extends typeof SitToStandV1>(schema: T) =>
   });
 
 export const TargetsConfigSchema = z.strictObject({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   configVersion: z.string().min(1),
   tracking: z.strictObject({
     minVisibility: num(0, 1, 'score'),
@@ -82,19 +104,7 @@ export const TargetsConfigSchema = z.strictObject({
   countdownSeconds: num(0, 10, 's', { int: true }),
   // Cross-field checks (docs/definitions.md): each one rejects a config whose attempt or cycle could never work.
   exercises: z.strictObject({
-    kneeExtension: z
-      .strictObject({
-        targetFlexionAtMostDeg: num(0, 90, 'deg'),
-        toleranceDeg: num(0, 30, 'deg'),
-        holdSeconds: num(0, 60, 's'),
-        reps: num(1, 50, 'reps', { int: true }),
-        startFlexionDeg: num(0, 150, 'deg'),
-        reversalDeg: num(1, 45, 'deg'),
-      })
-      .refine((k) => k.startFlexionDeg > k.targetFlexionAtMostDeg + k.toleranceDeg, {
-        path: ['startFlexionDeg'],
-        message: 'Must be greater than targetFlexionAtMostDeg + toleranceDeg, or an attempt starts inside the target band',
-      }),
+    kneeExtension: kneeExtensionChecks(KneeExtensionV4),
     sitToStand: sitToStandChecks(SitToStandV3),
     shoulderRaise: z
       .strictObject({
@@ -115,14 +125,20 @@ export const TargetsConfigSchema = z.strictObject({
 
 export type TargetsConfig = z.infer<typeof TargetsConfigSchema>;
 
+/** Config v3 (M2 manual checks to M7): v4 without `graceMs`. Only for reading logs. */
+export const TargetsConfigV3Schema = TargetsConfigSchema.extend({
+  schemaVersion: z.literal(3),
+  exercises: TargetsConfigSchema.shape.exercises.extend({ kneeExtension: kneeExtensionChecks(KneeExtensionV1) }),
+});
+
 /** Config v2 (M2, before the manual checks): v3 without `maxScaleChange`. Only for reading logs. */
-export const TargetsConfigV2Schema = TargetsConfigSchema.extend({
+export const TargetsConfigV2Schema = TargetsConfigV3Schema.extend({
   schemaVersion: z.literal(2),
-  exercises: TargetsConfigSchema.shape.exercises.extend({ sitToStand: sitToStandChecks(SitToStandV2) }),
+  exercises: TargetsConfigV3Schema.shape.exercises.extend({ sitToStand: sitToStandChecks(SitToStandV2) }),
 });
 
 /** Config v1 (M0–M1): v2 without `sitToStand.minStandRise`. Only for reading logs recorded then. */
-export const TargetsConfigV1Schema = TargetsConfigSchema.extend({
+export const TargetsConfigV1Schema = TargetsConfigV3Schema.extend({
   schemaVersion: z.literal(1),
-  exercises: TargetsConfigSchema.shape.exercises.extend({ sitToStand: sitToStandChecks(SitToStandV1) }),
+  exercises: TargetsConfigV3Schema.shape.exercises.extend({ sitToStand: sitToStandChecks(SitToStandV1) }),
 });

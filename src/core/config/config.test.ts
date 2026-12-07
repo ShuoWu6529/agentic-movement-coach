@@ -71,9 +71,15 @@ describe('targets config', () => {
     expect(problemsOf(c).join('\n')).toMatch(new RegExp(`^${path.replaceAll('.', '\\.')}: `, 'm'));
   });
 
-  it('rejects an unknown schemaVersion, and the older v1 and v2 shapes', () => {
-    expect(problemsOf({ ...base(), schemaVersion: 4 }).join('\n')).toMatch(/^schemaVersion: /m);
-    const v2 = base();
+  it('rejects an unknown schemaVersion, and the older v1, v2 and v3 shapes', () => {
+    expect(problemsOf({ ...base(), schemaVersion: 5 }).join('\n')).toMatch(/^schemaVersion: /m);
+    const v3 = base();
+    v3.schemaVersion = 3;
+    delete v3.exercises.kneeExtension.graceMs;
+    const p3 = problemsOf(v3).join('\n');
+    expect(p3).toMatch(/^schemaVersion: /m);
+    expect(p3).toMatch(/^exercises\.kneeExtension\.graceMs: /m);
+    const v2 = structuredClone(v3);
     v2.schemaVersion = 2;
     delete v2.exercises.sitToStand.maxScaleChange;
     const p2 = problemsOf(v2).join('\n');

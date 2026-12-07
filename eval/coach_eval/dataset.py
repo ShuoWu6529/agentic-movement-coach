@@ -38,8 +38,10 @@ VIDEO_EXTENSIONS = {".webm", ".mp4", ".mov", ".mkv", ".m4v", ".avi"}
 ALLOWED_TOP = {"dataset.json", "dev", "test", "live", "README.md"}
 # "Several sets of each of the three exercises" (R-E1, AC 22), read as at least two.
 MIN_SETS_PER_SUBJECT_AND_EXERCISE = 2
-MIN_VOLUNTEERS = 2  # AC 22
-MIN_CONDITIONS = 2  # R-E6, AC 26: lighting conditions and camera positions, per exercise
+# R-E6, AC 26: camera positions per exercise in the test split. One lighting condition is enough (SPEC R-E6,
+# amended 2026-12-06), and knee extension is tested at its standard side view only (amended 2026-12-07).
+MIN_CAMERA_POSITIONS = {"kneeExtension": 1, "sitToStand": 2, "shoulderRaise": 2}
+ONLY_CAMERA_POSITION = {"kneeExtension": "standard"}
 
 
 @dataclass
@@ -245,9 +247,9 @@ def dataset_problems(ds: Dataset, complete: bool = False) -> list[str]:
 
 def _completeness_problems(labeled: list[Video], test_videos: list[Video]) -> list[str]:
     out: list[str] = []
+    # No minimum number of volunteers: R-E1 and AC 22 (amended 2026-12-06) accept fewer than planned, with
+    # the number in the report. Every volunteer still needs several sets of each exercise.
     all_subjects = {v.labels["subjectId"] for v in labeled}  # type: ignore[index]
-    if len(all_subjects) < MIN_VOLUNTEERS:
-        out.append(f"{len(all_subjects)} volunteer(s); at least {MIN_VOLUNTEERS} are needed (AC 22)")
     sets: dict[tuple[str, str], int] = defaultdict(int)
     for v in labeled:
         sets[(v.labels["subjectId"], v.labels["exercise"])] += 1  # type: ignore[index]
@@ -260,8 +262,10 @@ def _completeness_problems(labeled: list[Video], test_videos: list[Video]) -> li
         if not tv:
             out.append(f"no {ex} test videos (AC 24)")
             continue
-        for key, what in (("lighting", "lighting conditions"), ("cameraPosition", "camera positions")):
-            values = {v.labels[key] for v in tv}  # type: ignore[index]
-            if len(values) < MIN_CONDITIONS:
-                out.append(f"{ex} test videos cover {len(values)} {what} ({', '.join(sorted(values))}); at least {MIN_CONDITIONS} are needed (R-E6, AC 26)")
+        positions = {v.labels["cameraPosition"] for v in tv}  # type: ignore[index]
+        only = ONLY_CAMERA_POSITION.get(ex)
+        if only is not None and positions != {only}:
+            out.append(f"{ex} test videos must all be at the {only} camera position, found {', '.join(sorted(positions))} (R-E6, AC 26)")
+        elif len(positions) < MIN_CAMERA_POSITIONS[ex]:
+            out.append(f"{ex} test videos cover {len(positions)} camera positions ({', '.join(sorted(positions))}); at least {MIN_CAMERA_POSITIONS[ex]} are needed (R-E6, AC 26)")
     return out

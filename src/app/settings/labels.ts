@@ -38,6 +38,7 @@ const LABELS: Record<string, string> = {
   'exercises.kneeExtension.reps': 'Repetitions per set',
   'exercises.kneeExtension.startFlexionDeg': 'An attempt starts below this knee angle',
   'exercises.kneeExtension.reversalDeg': 'An attempt ends after bending back by',
+  'exercises.kneeExtension.graceMs': 'A hold break or attempt end needs to last',
   'exercises.sitToStand.reps': 'Repetitions per set',
   'exercises.sitToStand.riseMs': 'Rise time',
   'exercises.sitToStand.lowerMs': 'Lowering time',

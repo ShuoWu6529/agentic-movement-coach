@@ -38,7 +38,7 @@ describe('settings form fields', () => {
     expect(field('cues.dwellMs.SR-LEAN')).toMatchObject({ kind: 'number', min: 0, max: 5000, int: true, unit: 'ms' });
     expect(field('exercises.shoulderRaise.resetElevationDeg')).toMatchObject({ min: 1, max: 180 });
     expect(field('configVersion')).toMatchObject({ kind: 'text', minLength: 1 });
-    expect(field('schemaVersion')).toMatchObject({ kind: 'fixed', value: 3 });
+    expect(field('schemaVersion')).toMatchObject({ kind: 'fixed', value: 4 });
     expect(field('smoothing.kind')).toMatchObject({ kind: 'fixed', value: 'ema' });
   });
 
@@ -104,7 +104,7 @@ describe('settings form fields', () => {
   });
 
   it('keeps fixed values fixed, whatever the draft says', () => {
-    const r = checkDraft(fields, config, { ...draftOf(fields, config), schemaVersion: '4', 'smoothing.kind': 'one-euro' });
+    const r = checkDraft(fields, config, { ...draftOf(fields, config), schemaVersion: '5', 'smoothing.kind': 'one-euro' });
     expect(r).toEqual({ ok: true, config });
   });
 

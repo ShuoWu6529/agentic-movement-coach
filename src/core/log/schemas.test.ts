@@ -36,23 +36,28 @@ describe('session log schema v2', () => {
     expect(SessionLogSchema.safeParse(await minimalLog()).success).toBe(true);
   });
 
-  it('still accepts logs recorded with config v1 (M1) and v2 (early M2)', async () => {
+  it('still accepts logs recorded with config v1 (M1), v2 (early M2) and v3 (M2 to M7)', async () => {
     const log = await minimalLog();
     const withConfig = (value: unknown) => SessionLogSchema.safeParse({ ...log, config: { ...log.config, value } }).success;
-    const v2 = structuredClone(config);
+    const v3 = structuredClone(config);
+    v3.schemaVersion = 3;
+    delete v3.exercises.kneeExtension.graceMs;
+    const v2 = structuredClone(v3);
     v2.schemaVersion = 2;
     delete v2.exercises.sitToStand.maxScaleChange;
     const v1 = structuredClone(v2);
     v1.schemaVersion = 1;
     delete v1.exercises.sitToStand.minStandRise;
+    expect(withConfig(v3)).toBe(true);
     expect(withConfig(v2)).toBe(true);
     expect(withConfig(v1)).toBe(true);
     // Each version is checked against its own shape: an older version with newer fields, or the
     // current version without them, is rejected, and so is an unknown version.
     expect(withConfig({ ...v1, exercises: config.exercises })).toBe(false);
     expect(withConfig({ ...v2, exercises: config.exercises })).toBe(false);
-    expect(withConfig({ ...config, exercises: v2.exercises })).toBe(false);
-    expect(withConfig({ ...config, schemaVersion: 4 })).toBe(false);
+    expect(withConfig({ ...v3, exercises: config.exercises })).toBe(false);
+    expect(withConfig({ ...config, exercises: v3.exercises })).toBe(false);
+    expect(withConfig({ ...config, schemaVersion: 5 })).toBe(false);
   });
 
   it('rejects an unknown schemaVersion and a missing observer note', async () => {

@@ -84,6 +84,7 @@ describe('freeze CLI', () => {
     }
     symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
     writeFileSync(join(dir, '.gitignore'), 'node_modules\n');
+    setVersion('0.9-dev'); // start from a development config, whatever the repository's config is now
     git('init', '-q');
     git('add', '.');
     git('commit', '-q', '-m', 'dev config');

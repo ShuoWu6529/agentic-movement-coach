@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Video goniometry (research tool)</title>
+    <!-- Served only by scripts/goniometry.mjs on 127.0.0.1; not part of the app build. -->
+    <style>
+      body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; color: #1b1b1b; background: #fafafa; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      .note { color: #555; margin: 0 0 12px; max-width: 70em; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+      .main { display: flex; gap: 16px; align-items: flex-start; }
+      #frame { max-width: min(1100px, calc(100vw - 320px)); width: 100%; cursor: crosshair; background: #222; display: block; }
+      #loupe { width: 240px; height: 240px; border: 1px solid #999; background: #222; image-rendering: pixelated; }
+      .side { width: 260px; flex: none; }
+      #next { font-weight: 600; }
+      #angle { font-size: 20px; font-weight: 600; margin: 8px 0; }
+      #readings { width: 100%; height: 160px; font: 12px ui-monospace, monospace; }
+      button { font: inherit; padding: 4px 10px; }
+      .warn { color: #a00; }
+    </style>
+  </head>
+  <body>
+    <h1>Video goniometry</h1>
+    <p class="note">
+      Reference angles for <code>labels.json</code> (SPEC O-3, <code>docs/recording-protocol.md</code> §6). Open the take's
+      original video, step to a frame in the middle of a still held pose, and mark the joint centres by eye. The video is
+      read from this computer only; nothing is uploaded, and no pose model runs here, so the marks are yours, not the app's.
+    </p>
+    <div class="row">
+      <label>Video <input id="file" type="file" accept="video/*" /></label>
+      <label>
+        Angle
+        <select id="joint">
+          <option value="kneeFlexion">Knee flexion (side view)</option>
+          <option value="shoulderElevation">Shoulder elevation (front view)</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button id="back1s" title="Shift+Left">−1 s</button>
+      <button id="back1f" title="Left">−1 frame</button>
+      <button id="fwd1f" title="Right">+1 frame</button>
+      <button id="fwd1s" title="Shift+Right">+1 s</button>
+      <label>Go to <input id="goto" type="number" min="0" step="1" style="width: 8em" /> ms</label>
+      <button id="go">Go</button>
+      <span id="time">No video</span>
+    </div>
+    <div class="main">
+      <canvas id="frame" width="1280" height="720" aria-label="Video frame: click to mark the next point"></canvas>
+      <div class="side">
+        <canvas id="loupe" width="240" height="240" aria-label="Magnified view around the pointer"></canvas>
+        <p>Click: <span id="next">open a video</span></p>
+        <div class="row">
+          <button id="undo" title="Backspace">Undo point</button>
+          <button id="clear">Clear points</button>
+        </div>
+        <div id="angle">–</div>
+        <div class="row">
+          <button id="add" disabled>Add reading</button>
+          <button id="copy">Copy readings</button>
+        </div>
+        <p class="note">Paste the readings into the take's <code>referenceAngles</code>. Changing the frame clears the points.</p>
+        <textarea id="readings" spellcheck="false" aria-label="Readings as JSON">[]</textarea>
+        <p id="status" class="note"></p>
+      </div>
+    </div>
+    <video id="video" muted playsinline preload="auto" hidden></video>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>
