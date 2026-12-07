@@ -3,7 +3,7 @@
 // config exported from the form loads back with the same values (AC 14); disclaimer shown (AC 7).
 
 import { readFileSync } from 'node:fs';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { extension, kneeTrace, SETTLE } from '../../fixtures/synthetic/kneeTrace';
@@ -153,7 +153,7 @@ describe('settings form', () => {
     await setValue(user, knee.getByLabelText('Hold time'), '1.5');
     await setValue(user, knee.getByLabelText('Repetitions per set'), '2');
     await user.click(screen.getByRole('button', { name: /use these settings/i }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/using settings changed on the settings page/i);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/using settings changed on the settings page/i));
 
     await user.click(screen.getByRole('button', { name: /seated knee extension, left leg/i }));
     expect(await screen.findByLabelText('Repetitions completed')).toHaveTextContent('2 / 2');
@@ -203,12 +203,12 @@ describe('settings form', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/reset to the values in config\/targets\.json/i);
 
     await user.upload(screen.getByLabelText(/import settings file/i), new File([exported], 'targets.json', { type: 'application/json' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/loaded targets\.json/i);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/loaded targets\.json/i));
     expect(section('Shoulder raise').getByLabelText('Target arm elevation')).toHaveValue('100');
     expect(section('Sit-to-stand').getByLabelText('Lowering time, to')).toHaveValue('5000');
 
     await user.click(screen.getByRole('button', { name: /use these settings/i }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/using settings changed/i);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/using settings changed/i));
 
     // Reset and apply again: the file's values are back in use, and the notice goes.
     await openSettings(user);
