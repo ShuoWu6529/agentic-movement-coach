@@ -20,6 +20,17 @@ describe('cue gate', () => {
     expect(out.commit).toMatchObject({ ruleId: 'KE-RANGE-LOW', attemptIndex: 0, onsetT: 1000, confirmT: 1000 + dwell });
   });
 
+  it('starts onset and dwell at `since` when the engine reports a condition late', () => {
+    // The knee engine reports a hold break only after its grace period; the cue's onset stays at the
+    // frame the knee left the band, so feedback delay includes the grace period.
+    const g = new CueGate(config.cues);
+    const late = { ...range, since: 700 };
+    const out = g.step(1000, open([late]));
+    expect(out.commit).toMatchObject({ ruleId: 'KE-RANGE-LOW', onsetT: 700, confirmT: 1000 });
+    const g2 = new CueGate(config.cues);
+    expect(g2.step(1000, open([{ ...range, since: 2000 }])).commit).toBeNull(); // a future `since` is clamped to now
+  });
+
   it('forgets a condition that ends before its dwell', () => {
     const g = new CueGate(config.cues);
     g.step(0, open([range]));

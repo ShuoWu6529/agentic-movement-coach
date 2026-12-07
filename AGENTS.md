@@ -19,6 +19,7 @@ npm run fetch-models   # copy MediaPipe wasm, download pose models, verify pinne
 npm run gen:schemas    # regenerate eval/schemas/ from the zod schemas and rule registry
 npm run replay -- ...  # pose trace -> session log in Node (scripts/replay.mjs)
 npm run extract -- ... # video -> pose trace in Playwright's Chromium (scripts/extract.mjs)
+npm run goniometry     # local page for reference angles by video goniometry (scripts/goniometry/)
 npm run eval:dry-run   # synthetic dataset through replay, validate_dataset.py and score.py
 npm run tune -- ...    # compare candidate configs on the dev split only (scripts/tune.mjs)
 npm run freeze         # targets.json agrees with eval/freeze.lock.json (CI); --write writes the lock at the freeze
@@ -47,7 +48,7 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `freeze`, `typeche
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
 - `docs/definitions.md`: attempt, repetition, angle, latency and scoring definitions.
 - `docs/recording-protocol.md`: how development and test videos are recorded and labeled; `docs/evaluation-report.md`: the report (template until M8).
-- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `compare-live`, `eval-dry-run`, `tune`, `freeze`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
+- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `goniometry` (with its page in `scripts/goniometry/`), `compare-live`, `eval-dry-run`, `tune`, `freeze`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
 - `eval/`: Python scoring and validation (`score.py`, `validate_dataset.py`, `validate_logs.py`, `check_report.py` for the filled report, `coach_eval/`), schemas, pytest tests; usage in `eval/README.md`.
 
 ## Code Review Rules

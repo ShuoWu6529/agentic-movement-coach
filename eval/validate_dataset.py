@@ -8,11 +8,14 @@ file per video; label details (folder name, split, joints and issue categories t
 attempt times); every label's consent ID listed for that volunteer (AC 22); no video in both dev/ and
 test/, by ID or by file content (R-E2); and, once the test split has videos, a volunteer who appears
 only in the test set or a recorded reason (AC 22, R-E1). For each test video (AC 23): a reference angle
-for the exercises that measure one, and the therapist's attempts whenever repetitions were counted.
+for the exercises that measure one, and the therapist's attempts whenever repetitions were counted. No
+trace.json larger than the app's camera size, 1280x720 (every take is extracted with --fit 1280x720, M7).
 
---complete adds the checks for the finished dataset (M8): at least two volunteers with several sets of
-each exercise (AC 22), and test videos of every exercise under at least two lighting conditions and two
-camera positions (R-E6, AC 26).
+--complete adds the checks for the finished dataset (M8): several sets of each exercise from every
+volunteer (AC 22), and test videos of sit-to-stand and shoulder raise from at least two camera positions and of knee extension
+from its standard position only (R-E6, AC 26).
+There is no minimum number of volunteers, and one lighting condition is enough (SPEC R-E1, R-E6 and
+AC 22, 26, amended 2026-12-06).
 
 Exit status 0 when there is no problem, 1 otherwise, 2 on bad usage.
 """

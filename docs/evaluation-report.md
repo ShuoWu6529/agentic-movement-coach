@@ -1,6 +1,6 @@
 # AI Movement Coach pilot: evaluation report
 
-Status: **template** (M7, 2026-12-02; placeholders marked for M8 on 2026-12-03). It holds no results yet. Sections are filled in at M8 from the test split, scored once against the freeze lock. Every number comes from `score.py` output or from the consent and take records, and the report says which. When it is filled in, change this status line, and run `eval/check_report.py` on the `score.py` tables (`eval/README.md`, "Test split and report").
+Status: **template** (M7, 2026-12-02; placeholders marked for M8). It holds no results yet. Sections are filled in at M8 from the test split, scored once against the freeze lock. Every number comes from `score.py` output or from the consent and take records, and the report says which. When it is filled in, change this status line, and run `eval/check_report.py` on the `score.py` tables (`eval/README.md`, "Test split and report").
 
 > This is a small feasibility pilot. Its results are not clinically valid and are not clinical evidence. The app is experimental, supports an existing care plan, and does not diagnose or prescribe exercise. The prototype targets below (5°, 95%, 90%, 85%) are project goals, not clinical standards (SPEC 4.5, C-5).
 
@@ -21,7 +21,7 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8 on 2026-12-03).
 **To fill in (M8):**
 
 - **Recordings:** the computer, webcam and browser, and the camera positions and lighting conditions (`docs/recording-protocol.md`).
-- **Reference angles** (AC 23, R-E3): instrument (goniometer or inclinometer), who took the readings (by role), and how the reading's time was matched to the video.
+- **Reference angles** (AC 23, R-E3): the method (goniometer, inclinometer or video goniometry, SPEC O-3), who took the readings (by role), and how the reading's time was matched to the video.
 - **Labels:** manual repetition counts and the physical therapist's per-attempt assessment (O-8), done without seeing the app's output.
 - **Frozen config and code** (R-E9): `configVersion`, config hash (at least its first 12 characters), commit and tag from `eval/freeze.lock.json`. Thresholds were tuned on development recordings only; the test split was scored once, against the lock.
 - **Feedback delay:** live sets on the frozen build, on which computers and browsers. Only live logs from the locked config and commit are counted.
@@ -37,7 +37,7 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8 on 2026-12-03).
 
 ## Lighting and camera position (AC 26)
 
-**To fill in (M8):** paste the results by lighting condition and by camera position from `score.py --split test` (at least two of each).
+**To fill in (M8):** paste the results by lighting condition and by camera position from `score.py --split test` (at least two positions for sit-to-stand and for shoulder raise; knee extension at its standard side view only), and state the one lighting condition tested (SPEC R-E6, amended 2026-12-06 and 2026-12-07).
 
 ## Failures (AC 26, R-E7)
 
@@ -53,7 +53,11 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8 on 2026-12-03).
 - **Feasibility pilot.** This is a feasibility pilot, built to see whether the approach is workable. It is not a clinical study.
 - **Not clinically valid.** The results are not clinically valid and must not be used as clinical evidence, or to judge the app as safe or effective for patients. The prototype targets are project goals, not clinical standards.
 - **One therapist's assessment.** Feedback quality is measured against a single physical therapist's labels.
+- **Fewer volunteers than planned.** **To fill in (M8):** state the number of volunteers (R-E1, AC 22). With fewer than 2–3, the same person may appear in development and test takes, so the test set checks new recordings, not a new body.
+- **Reference angles from the video.** **To fill in (M8):** if video goniometry was used (SPEC O-3), say that the angle error compares the app with joint centres marked by hand on the same image, so it measures pose-model error, not the camera-viewpoint error a goniometer on the body would also show. Otherwise delete this line.
+- **One lighting condition.** Every take was recorded in the room's normal lighting (SPEC R-E6, amended 2026-12-06). Dimmer or uneven light, or light behind the person, was not tested beyond the framing check's dim-room refusal (AC 19).
 - **Tested setup.** **To fill in (M8):** list the computers, browsers and webcams tested, and any not tested (O-6, O-12).
+- **One knee-extension camera position.** Knee extension was tested only at its standard side view (SPEC R-E6, amended 2026-12-07). At a camera turned about 30° toward the front, the pose model mistook one leg for the other during development and the set never started, so results at other placements are unknown.
 - **To fill in (M8):** add any further limitations found at M8, or delete this line.
 
 ## Repository checklist (AC 29)
