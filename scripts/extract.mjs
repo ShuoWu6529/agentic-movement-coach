@@ -4,8 +4,11 @@
 // is the video's media time in ms, so session logs replayed from the trace line up with the labels.
 // Fails, and writes nothing, if the browser skips a frame.
 //
-//   node scripts/extract.mjs VIDEO [--out trace.json] [--delegate cpu|gpu] [--channel chrome] [--headed]
+//   node scripts/extract.mjs VIDEO [--out trace.json] [--delegate cpu|gpu] [--fit WxH] [--channel chrome] [--headed]
 //                            [--y4m clip.y4m [--pad-start-ms 10000] [--pad-end-ms 5000]]
+//
+// --fit scales frames down (never up) to fit WxH before the model and the .y4m see them; compare-live
+// uses the camera size the app asks for. Without it the video's own size is used, as for evaluation.
 //
 // The model runs on the CPU delegate by default: headless browsers usually have only a software GPU
 // (about 15× slower here), and CPU results do not depend on the graphics hardware. The trace records
@@ -34,7 +37,7 @@ import { createServer } from 'vite';
 import { ROOT } from './lib/core.mjs';
 import { resampleIndices, y4mHeader } from './lib/y4m.mjs';
 
-const USAGE = 'usage: extract VIDEO [--out FILE] [--delegate cpu|gpu] [--channel chrome] [--headed] [--y4m FILE [--pad-start-ms N] [--pad-end-ms N]]';
+const USAGE = 'usage: extract VIDEO [--out FILE] [--delegate cpu|gpu] [--fit WxH] [--channel chrome] [--headed] [--y4m FILE [--pad-start-ms N] [--pad-end-ms N]]';
 const MODEL = join(ROOT, 'public/models/pose_landmarker_full.task');
 const WASM = join(ROOT, 'public/wasm');
 
@@ -49,7 +52,7 @@ function medianInterval(frames) {
  * Extracts a pose trace from `video`. Returns { trace, summary }. With `y4mPath`, also writes the
  * decoded frames there. Throws on a decoding problem or a skipped frame.
  */
-export async function extract(video, { channel, headed = false, delegate = 'CPU', y4mPath, padStartMs = 10_000, padEndMs = 5_000, log = () => {} } = {}) {
+export async function extract(video, { channel, headed = false, delegate = 'CPU', fit, y4mPath, padStartMs = 10_000, padEndMs = 5_000, log = () => {} } = {}) {
   if (!existsSync(MODEL) || !existsSync(WASM)) throw new Error('the pose model or wasm is missing: run `npm run fetch-models` first');
   const abs = resolve(video);
   if (!existsSync(abs)) throw new Error(`no such video: ${video}`);
@@ -86,7 +89,7 @@ export async function extract(video, { channel, headed = false, delegate = 'CPU'
     await page.exposeFunction('__extractI420', (b64) => new Promise((ok) => rawOut.write(Buffer.from(b64, 'base64'), ok)));
     await page.goto(`${base}scripts/extract/index.html`);
     await page.waitForFunction(() => typeof window.runExtract === 'function');
-    const summary = await page.evaluate((opts) => window.runExtract(opts), { url: `/@fs${abs}`, y4m: Boolean(y4mPath), delegate });
+    const summary = await page.evaluate((opts) => window.runExtract(opts), { url: `/@fs${abs}`, y4m: Boolean(y4mPath), delegate, fit });
     if (summary.skipped > 0) {
       throw new Error(`the browser skipped ${summary.skipped} frame(s) while decoding; no trace written. Try again, or with --headed or --channel chrome.`);
     }
@@ -160,6 +163,7 @@ async function main() {
       channel: { type: 'string' },
       headed: { type: 'boolean', default: false },
       delegate: { type: 'string', default: 'cpu' },
+      fit: { type: 'string' },
       y4m: { type: 'string' },
       'pad-start-ms': { type: 'string', default: '10000' },
       'pad-end-ms': { type: 'string', default: '5000' },
@@ -172,6 +176,15 @@ async function main() {
   }
   const video = positionals[0];
   const out = resolve(values.out ?? join(dirname(resolve(video)), 'trace.json'));
+  let fit;
+  if (values.fit) {
+    const m = /^(\d+)x(\d+)$/.exec(values.fit);
+    if (!m) {
+      console.error('extract: --fit must look like 1280x720');
+      process.exit(2);
+    }
+    fit = { width: Number(m[1]), height: Number(m[2]) };
+  }
   const delegate = values.delegate.toUpperCase();
   if (delegate !== 'CPU' && delegate !== 'GPU') {
     console.error('extract: --delegate must be cpu or gpu');
@@ -182,6 +195,7 @@ async function main() {
       channel: values.channel,
       headed: values.headed,
       delegate,
+      fit,
       y4mPath: values.y4m ? resolve(values.y4m) : undefined,
       padStartMs: Number(values['pad-start-ms']),
       padEndMs: Number(values['pad-end-ms']),

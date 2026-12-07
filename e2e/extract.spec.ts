@@ -1,6 +1,7 @@
 // extract in a real browser (PLANS.md §7, §8 M6), on synthetic videos with no people in them: it decodes
 // every frame of a WebM and an H.264 MP4 in order, at the video's media time, with the app's brightness
-// measure, writes the .y4m fake-camera file with its padding, and refuses a file it cannot decode.
+// measure, writes the .y4m fake-camera file with its padding, keeps a real gap in the recording as it is,
+// scales frames down with --fit, and refuses a file it cannot decode.
 
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -59,4 +60,32 @@ test('extract refuses a file the browser cannot decode, and writes nothing', asy
   expect(err?.code).toBe(1);
   expect(err?.stderr).toMatch(/cannot decode/);
   expect(() => readFileSync(out)).toThrow();
+});
+
+test('extract keeps a real gap in the recording, without losing or repeating a frame', async () => {
+  // 40 ms frames with a 250 ms pause after frame 20: the long interval is checked and kept.
+  const video = join(dir, 'gap.webm');
+  const n = 40;
+  await writeGreyVideo(video, { frames: n, frameMs: Array.from({ length: n }, (_, i) => (i === 20 ? 250 : 40)) });
+  const out = join(dir, 'trace-gap.json');
+  const { stderr } = await extract(video, '--out', out);
+  const trace = PoseTraceSchema.parse(JSON.parse(readFileSync(out, 'utf8')));
+  expect(trace.frames.map((f) => Math.round(('luma' in f && f.luma) || 0))).toEqual(frameLevels(n));
+  const gaps = trace.frames.slice(1).map((f, i) => f.t - trace.frames[i]!.t);
+  expect(Math.max(...gaps)).toBeGreaterThan(200);
+  expect(stderr).toMatch(/longer interval\(s\) checked and found in the recording/);
+});
+
+test('extract --fit scales frames down for the model and the .y4m', async () => {
+  const video = join(dir, 'fit.webm');
+  await writeGreyVideo(video, { frames: 12, width: 320, height: 240, frameMs: 40 });
+  const out = join(dir, 'trace-fit.json');
+  const y4m = join(dir, 'clip-fit.y4m');
+  await extract(video, '--out', out, '--fit', '160x160', '--y4m', y4m, '--pad-start-ms', '0', '--pad-end-ms', '0');
+  const trace = PoseTraceSchema.parse(JSON.parse(readFileSync(out, 'utf8')));
+  expect(trace.video).toEqual({ width: 160, height: 120 });
+  expect(trace.frames).toHaveLength(12);
+  expect(parseY4m(readFileSync(y4m))).toMatchObject({ width: 160, height: 120 });
+  const err = await extract(video, '--out', out, '--fit', 'big').then(() => null, (e: { code: number; stderr: string }) => e);
+  expect(err?.code).toBe(2);
 });
