@@ -1,7 +1,7 @@
 // Automated check of patient-facing text (R-S2, R-S3, PLANS.md §8 M5). It reads every string and JSX
 // text in the app's source, plus the cue and framing texts built at run time, and fails on words
 // that diagnose, prescribe, suggest changing the therapist's targets, alarm, mention pain or make a
-// clinical claim. It is a tripwire, not a judgement: a therapist still reads every cue (O-4).
+// clinical claim. It is a tripwire, not a judgement: a therapist still reads every cue (SPEC O-4b).
 //
 // Left out: the therapist settings form and config validation messages, which legitimately talk about
 // changing targets, and the log and trace schemas and log invariants, whose messages are for the

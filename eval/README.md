@@ -46,7 +46,7 @@ For the current `public/config/targets.json` and each candidate config, `tune` c
 
 The freeze lock (`eval/freeze.lock.json`) names the commit that holds the frozen config. The lock is committed after that commit, so it can never name the commit it is in. Test-split traces and logs are therefore made in a clean worktree at the frozen tag, and `score.py` runs from any later commit with the lock.
 
-1. Tuning is finished on the development split, each change is recorded in `PLANS.md`, and `docs/definitions.md` and the rule IDs are final (the therapist has confirmed the **(confirm)** items).
+1. Tuning is finished on the development split, each change is recorded in `PLANS.md`, and `docs/definitions.md` and the rule IDs are final. Ideally a therapist has reviewed the **(provisional)** items first (SPEC O-4b); if not, the report says so.
 2. Set `configVersion` in `public/config/targets.json` to `1.0.0-frozen` and merge that change to `main` with a merge commit (not squash or rebase, which would change the commit).
 3. On a clean checkout of that commit on `main`: `npm run freeze -- --write`. It refuses a tree with uncommitted changes to tracked files, a config whose version is not frozen, and a second freeze. It writes the lock (config hash, the 12-character commit and the tag `config-1.0.0-frozen`) and prints the next commands.
 4. Tag the locked commit, `git tag -a config-1.0.0-frozen <sha> -m "Frozen thresholds 1.0.0-frozen (R-E9)"`, and push the tag. Commit the lock in its own pull request. From then on CI runs `npm run freeze`, which fails if `targets.json` differs from the lock. In a full clone, `npm run freeze -- --require-tag` also checks that the tag points to the locked commit and that the config there has the locked hash.

@@ -1,6 +1,6 @@
 # Definitions (v1, draft)
 
-Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard) and M3 (shoulder elevation and trunk lean measurement, shoulder raise counting moment, required joints and cue conditions; after review: the set follows the final raise to its end) and M6 (attempt alignment, and how feedback, angle error and counts are scored). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(confirm)** are working assumptions (PLANS.md §11) to check with the therapist once one is recruited (O-4). Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
+Status: draft, v0 written in M0, extended in M1 (knee attempt end, attempt indices, tracking reliability, cue conditions) and M2 (sit-to-stand calibration, progress, tempo, cue conditions, the last repetition's cue; after the manual set: calibration hold order, recalibration on Resume, the body-size guard) and M3 (shoulder elevation and trunk lean measurement, shoulder raise counting moment, required joints and cue conditions; after review: the set follows the final raise to its end) and M6 (attempt alignment, and how feedback, angle error and counts are scored). These definitions decide what counts in manual counts, therapist labels and scoring, so they must be settled before M7 (PLANS.md §10). Items marked **(provisional)** are working assumptions (PLANS.md §11). No physical therapist is recruited yet (SPEC O-4b). On 2026-12-06 the owner asked the agent to settle them by best guess, and each one gives its reason. They are the definitions used for development labels (`docs/recording-protocol.md` §6) and for tuning. A therapist reviews them before the test labels are made. If the review changes one, the affected development labels are redone and tuning is checked again; after the freeze, that would need a new freeze, so the report states whether the review happened first. Numbers in `code` are config fields in `public/config/targets.json`. Their values are tuned on development data only (R-E9).
 
 ## Angle conventions
 
@@ -24,13 +24,13 @@ Which angle is used (image-plane 2D or world 3D) per exercise is chosen from liv
 
 - An **attempt** is one movement cycle, whether or not it counts. Therapist labels and feedback scoring are per attempt (O-8).
 - A **repetition** is an attempt that meets the exercise's completion rule below. Only repetitions increase the on-screen counter.
-- An attempt in progress when tracking becomes unreliable is discarded: it is neither an attempt nor a repetition. Completed repetitions are kept (PLANS.md §3) **(confirm)**.
+- An attempt in progress when tracking becomes unreliable is discarded: it is neither an attempt nor a repetition. Completed repetitions are kept (PLANS.md §3) **(provisional)**. *Best guess: keep. It is the safe choice (R-S1): a movement the app did not see is never judged, and the patient never loses a repetition they finished.*
 
 ### Seated knee extension
 
 - An attempt starts when flexion drops below `startFlexionDeg`. It ends when flexion returns above `startFlexionDeg`, or when flexion is outside the target band and has risen by `reversalDeg` from the best (smallest) value reached. The reversal end applies only outside the band, so a patient who straightens past the target and settles back inside the band keeps holding (M1: without this, with the default 10° target, 5° tolerance and 10° reversal, a knee that reaches 3° and settles at 13° would end its attempt mid-hold).
 - It counts as a repetition when flexion stays within the target band (`targetFlexionAtMostDeg` + `toleranceDeg`) continuously for `holdSeconds`. The repetition counter increases at that moment, while the leg is still up (AC 8). The attempt is logged when it ends.
-- **Hold break:** flexion leaves the target band before `holdSeconds` have passed. The hold timer resets. If the attempt then ends without a completed hold, it is logged as not counted with a `hold_break` issue **(confirm)**.
+- **Hold break:** flexion leaves the target band before `holdSeconds` have passed. The hold timer resets. If the attempt then ends without a completed hold, it is logged as not counted with a `hold_break` issue **(provisional)**. *Best guess: keep. A hold is meant to be continuous, so letting go restarts it, and a patient who settles back in the band and holds for the full time still gets the repetition. `KE-HOLD-BREAK` is shown when the hold breaks, even if a later hold in the same attempt completes, so labelers mark `hold_break` for any break (`docs/recording-protocol.md` §6). That makes the cue a true positive, although the logged `issues` of a counted attempt don't list it.*
 - An attempt that never reaches the target band has an `insufficient_range` issue.
 - After an attempt ends by reversal, or after tracking loss, a new attempt can start only once flexion has returned above `startFlexionDeg`.
 
@@ -125,7 +125,7 @@ The same cue gate rules apply as for the knee.
 
 ## Best angle
 
-Peak extension (smallest flexion) for the knee, peak elevation for the shoulder **(confirm)**. Sit-to-stand measures no angle: its summary reports tempo instead (mean and per-repetition rise and lower times against `riseMs` and `lowerMs`; owner decision, 2026-11-27).
+Peak extension (smallest flexion) for the knee, peak elevation for the shoulder **(provisional)**. *Best guess: keep. It is what a goniometer reading at the patient's best repetition would show.* Sit-to-stand measures no angle: its summary reports tempo instead (mean and per-repetition rise and lower times against `riseMs` and `lowerMs`; owner decision, 2026-11-27).
 
 ## Issue categories
 
@@ -145,7 +145,7 @@ Rule kinds: `advice` rules carry a category and are scored. `positive` and `stat
 
 For each attempt, the therapist labels the set of issue categories that occurred. For each `advice` cue the app showed, its `attemptIndex` links it to an app attempt (an `attempt` event in the session log). Positive and status cues are not scored.
 
-**Alignment** (settled in M6 by the owner, 2026-11-30) **(confirm)**: each app attempt (`tStart`–`t` of its `attempt` event) is aligned with the labeled attempt (`tStart`–`tEnd` in the label file) it overlaps most in time. There is no extra tolerance: the overlap must be more than 0 ms, so attempts that only touch do not align. A tie goes to the earlier labeled attempt. Several app attempts may align with one labeled attempt.
+**Alignment** (settled in M6 by the owner, 2026-11-30) **(provisional)**: each app attempt (`tStart`–`t` of its `attempt` event) is aligned with the labeled attempt (`tStart`–`tEnd` in the label file) it overlaps most in time. There is no extra tolerance: the overlap must be more than 0 ms, so attempts that only touch do not align. A tie goes to the earlier labeled attempt. Several app attempts may align with one labeled attempt. *Best guess: keep. Hand-marked start and end times are rough, and the app starts an attempt at a threshold (for example `startFlexionDeg`) rather than at the first movement, but one movement cycle overlaps its own label far more than a neighbour's.*
 
 - **True positive:** a labeled issue of an attempt, with an advice cue of that category on an app attempt aligned with it. Several such cues count once per labeled attempt and category.
 - **False positive:** an advice cue whose category the aligned labeled attempt does not have, or whose app attempt aligns with no labeled attempt. These count once per app attempt and category, like true positives. A cue with no logged attempt (`attemptIndex` null, or an attempt discarded by tracking loss) counts on its own.
@@ -154,7 +154,7 @@ For each attempt, the therapist labels the set of issue categories that occurred
 
 ## Angle error and count accuracy
 
-Settled in M6 by the owner, 2026-11-30 **(confirm)**.
+Settled in M6 by the owner, 2026-11-30 **(provisional)**. *Best guess: keep. Readings are taken at held poses, so the angle barely changes within 100 ms, and at 30 fps the nearest frame is at most about 17 ms away.*
 
 - **Label times** are in ms of video time, the clock of a session log replayed from the video's trace (`extract` writes the video's media time as frame `t`).
 - **Angle error** is |app angle − reference| for each goniometer or inclinometer reading (R-E3). The app angle is the log angle named by the reading's `joint` (`kneeFlexion`, `shoulderElevation` or `trunkLean`), at the reliable frame (`trackingOk`, angle not null) nearest the reading's `tVideo`, within 100 ms; a tie goes to the earlier frame. A reading with no such frame is listed as a tracking failure and left out of the mean. Mean angle error is the mean over an exercise's readings. Sit-to-stand measures no angle.

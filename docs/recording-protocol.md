@@ -1,24 +1,24 @@
 # Recording protocol (development and test sets)
 
-Status: v1 draft, written in M7 (2026-12-02) before the first development recording (PLANS.md §10), and updated on 2026-12-06 after M6 closed (video size, and the live-versus-replay check per exercise). Items marked **(confirm)** need the physical therapist's agreement before labeling starts (O-4). This protocol is for the feasibility pilot only. Nothing recorded under it is clinical evidence (SPEC C-5), and the prototype targets in SPEC 4.5 are project goals, not clinical standards.
+Status: v1 draft, written in M7 (2026-12-02) before the first development recording (PLANS.md §10), and updated on 2026-12-06 after M6 closed (video size, and the live-versus-replay check per exercise). No physical therapist is recruited yet (SPEC O-4b). Items marked **(provisional)** are the agent's best guesses, adopted by the owner on 2026-12-06, and a therapist reviews them later. Until then the research team labels development takes (section 6). This protocol is for the feasibility pilot only. Nothing recorded under it is clinical evidence (SPEC C-5), and the prototype targets in SPEC 4.5 are project goals, not clinical standards.
 
 How the recordings are scored is in `docs/definitions.md`. The dataset layout and tools are in `eval/README.md`.
 
 ## 1. Before any recording
 
 - **Consent first (C-4, O-5).** Each volunteer has a signed consent record before the camera is switched on. The record gets a `consentId`, and the volunteer gets a pseudonymous `subjectId` (for example `S01`). Names, faces in stills, contact details and the consent forms themselves stay in the access-controlled consent store, never in the dataset, a label file, a file name, a commit or an issue.
-- **Split assignment before the first take (R-E1, R-E2).** Decide which volunteers are development-only, test-only and both, and write it in the consent store. At least one volunteer should appear in the test set only. If that isn't possible, write the reason in `dataset.json` as `testOnlySubjectReason` (AC 22). A take never moves between splits after it is recorded.
-- **Test recordings wait for the freeze.** Record and label development takes first. Tune on them, then freeze (section 7). Test takes may be recorded before the freeze, but nobody runs `extract`, `replay` or `score.py` on them, views their logs, or watches them to judge thresholds until the lock is committed. Anyone who has seen a test take must not change thresholds afterwards (R-E9).
+- **Split assignment before the first take (R-E1, R-E2).** Done (owner, 2026-12-06): which volunteers are development-only, test-only and both is written in the consent store. At least one volunteer should appear in the test set only. If that isn't possible, write the reason in `dataset.json` as `testOnlySubjectReason` (AC 22). A take never moves between splits after it is recorded.
+- **Test recordings wait for the freeze.** Record and label development takes first. Tune on them, then freeze (section 7). Test takes may be recorded before the freeze. Until the lock is committed, nobody runs `extract`, `replay` or `score.py` on them, opens them in the app, or watches them back to judge thresholds. Being in the room while a test take is recorded is fine. Anyone who has looked at a test take's trace, log or app output must not change thresholds afterwards (R-E9).
 - **Equipment.** Use one of the computers the app is meant for: a laptop or desktop webcam (C-1). Note the computer, browser and webcam in the take sheet (section 5). Use a straight-backed chair without armrests for knee extension and sit-to-stand, and put a goniometer and/or an inclinometer within reach (O-3).
-- **Software.** Use the frozen build for test takes, and the current development build for development takes. Run `npm run build` and `npm run preview`.
+- **Software.** Videos are recorded with the computer's camera app, not with the movement-coach app (section 4). The app (`npm run build`, then `npm run preview`) is only used before a take to check that the room's light passes its position check (section 2), and for the separate live sets that measure feedback delay (section 7).
 
 ## 2. Camera, framing and lighting
 
 | Exercise | Standard camera position (O-1) | Alternate position (R-E6) | Must be in the picture throughout |
 |---|---|---|---|
-| Seated knee extension | Side view, the camera level with the knee, about 2–3 m away, facing the moving leg | Turned about 30° toward the front (`side-30`) **(confirm)** | Hip, knee and ankle of the moving leg, with a margin at the edges |
-| Sit-to-stand | 45° front-side, about 2.5–3 m away, at about chest height when seated | Front view (`front`) **(confirm)** | Both shoulders and hips, seated and standing, with headroom above the standing shoulders |
-| Shoulder raise | Front view, camera at chest height, about 2 m away | 45° front-side (`front-45`) **(confirm)** | Both shoulders and hips and the moving elbow with the arm raised; leave room above the raised arm |
+| Seated knee extension | Side view, the camera level with the knee, about 2–3 m away, facing the moving leg | Turned about 30° toward the front (`side-30`) **(provisional)** | Hip, knee and ankle of the moving leg, with a margin at the edges |
+| Sit-to-stand | 45° front-side, about 2.5–3 m away, at about chest height when seated | Front view (`front`) **(provisional)** | Both shoulders and hips, seated and standing, with headroom above the standing shoulders |
+| Shoulder raise | Front view, camera at chest height, about 2 m away | 45° front-side (`front-45`) **(provisional)** | Both shoulders and hips and the moving elbow with the arm raised; leave room above the raised arm |
 
 - Use the `cameraPosition` values above (`standard`, `side-30`, `front`, `front-45`) in labels.
 - Use two lighting conditions per exercise (R-E6, AC 26). `bright`: the room's normal lighting with daylight or the main light on. `lamp`: one lamp, the main light off, and no strong light behind the volunteer. The `lamp` room must still let the app's framing check pass. Check this once with the app before the take; if the app says the room looks dim, add light until it passes. A deliberately dim room, which the app is expected to refuse, may be recorded as an extra take with `lighting: "dim"`. It is scored as a set that did not start (`no-log.txt`).
@@ -37,8 +37,8 @@ One take is one set of one exercise, on one side, at one camera position and in 
    - Sit-to-stand: one quick rise, one slow sit-down, and one half rise that does not reach standing.
    - Shoulder raise: one or two raises that stop short, and one raise with a sideways lean.
 
-   Nobody is asked to move in a way that is painful or uncomfortable for them. A volunteer can skip any variation or stop the take at any time, and the take is kept or deleted as they choose (R-S3, C-4). **(confirm)** with the therapist which variations are suitable for each volunteer.
-5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. Take 2–3 readings per take, each at a held position the volunteer can keep comfortably for about 3 s: for example, at the top of a counted repetition and at a part-way position. The reader places the instrument, reads it, and says the value aloud. The researcher writes the value and the video time of the moment it was read in the take sheet. Hands and the instrument may cover the joint briefly. Note it in the take sheet, because a reading with no reliable frame within 100 ms is listed as a tracking failure (`docs/definitions.md`). Readings of `trunkLean` with an inclinometer are optional.
+   Nobody is asked to move in a way that is painful or uncomfortable for them. A volunteer can skip any variation or stop the take at any time, and the take is kept or deleted as they choose (R-S3, C-4). **(provisional)** Without a therapist (SPEC O-4b), each volunteer decides which variations they are comfortable doing, and does them within their own comfortable range.
+5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. Take 2–3 readings per take, each at a held position the volunteer can keep comfortably for about 3 s: for example, at the top of a counted repetition and at a part-way position. The reader, a research team member (SPEC O-3), places the instrument, reads it, and says the value aloud. The researcher writes the value and the video time of the moment it was read in the take sheet. Hands and the instrument may cover the joint briefly. Note it in the take sheet, because a reading with no reliable frame within 100 ms is listed as a tracking failure (`docs/definitions.md`). Readings of `trunkLean` with an inclinometer are optional.
 6. Stop the recording after the last repetition and a few seconds still.
 
 Aim for at least 3 takes per volunteer per exercise in each split they are in. Cover both lighting conditions and both camera positions for every exercise in the test split (`validate_dataset.py --complete`, AC 22, 26).
@@ -61,8 +61,29 @@ Write one `labels.json` per take (`eval/schemas/labels.schema.json`), with all t
 
 - `manualRepCount`: repetitions counted by hand from the video, by the definitions in `docs/definitions.md`. It is counted by someone who has not seen the app's count for that take (R-E4).
 - `referenceAngles`: from the take sheet.
-- `therapistAttempts`: the physical therapist watches the video and marks every attempt (one movement cycle, counted or not), with its start and end times and the issues they saw in it, using only the categories in `docs/definitions.md` (O-8). The therapist labels without seeing the app's cues or session log for that take. In development takes, they may see them once their own labels are written.
+- `therapistAttempts`: every attempt (one movement cycle, counted or not), with its start and end times and the issues seen in it, using only the categories in `docs/definitions.md` (O-8) and the labeling guide below. For test takes this must be the physical therapist's assessment (R-E5, AC 23). Don't write test `therapistAttempts` until a therapist is recruited (SPEC O-4b). Until then, a research team member labels the **development** takes provisionally, and writes `Provisional labels by the research team (SPEC O-4b)` in `notes`. The labeler doesn't look at the app's cues or session log for a take before its labels are written.
 - `lighting`, `cameraPosition`, `side`, `split`, `subjectId`, `consentId` as above. `notes` must not hold a name or other identifying detail.
+
+### Labeling guide (provisional)
+
+Best guesses made without a therapist (SPEC O-4b, 2026-12-06), for development labels. Label what actually happened, not what was planned in the take sheet. Judge against the therapist's target in the config (`targetFlexionAtMostDeg`, `targetElevationDeg`, `riseMs`, `lowerMs`), not against the tolerances being tuned. If you can't decide, use the held-pose reading if there is one; otherwise choose, and list the attempt `index` as borderline in `notes`, so tuning can look at it separately.
+
+Find the times by stepping through frames in a player that shows the time to the millisecond, and give them in ms of video time.
+
+| Exercise | One attempt runs from | to |
+|---|---|---|
+| Knee extension | the foot starting to rise from rest | the leg back down at rest |
+| Sit-to-stand | starting to lean forward to rise, or the bottom leaving the seat, whichever is first | seated again; a rise that never reaches standing is still an attempt |
+| Shoulder raise | the arm starting to move away from the side | the arm back at the side |
+
+An attempt can have no issue, or more than one.
+
+| Issue | Label it when |
+|---|---|
+| `insufficient_range` | Knee: at its straightest point the knee is visibly short of the target (currently straight to within 10°). Shoulder: at its highest the arm is visibly below the target (currently shoulder height, 90°). |
+| `hold_break` | Knee only: the leg reached the target position and dropped out of it before the hold time (currently 3 s), even if it then went back up and held for the full time in the same attempt. |
+| `too_fast` / `too_slow` | Sit-to-stand only. Time the rise from leaving the seat to standing upright, and the sit-down from starting to lower to seated. A rise outside 1–3 s or a sit-down outside 1.5–4 s (the current `riseMs` and `lowerMs`) is too fast or too slow. |
+| `trunk_lean` | Shoulder raise only: during the raise the trunk tilts sideways visibly more than about 10° compared with how the volunteer sat at the start (the current `leanToleranceDeg`). |
 
 Then run, for the development split:
 
