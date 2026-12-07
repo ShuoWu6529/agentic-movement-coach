@@ -34,6 +34,7 @@ HEADINGS = [
     "Sample and consent",
     "Method",
     "Results per exercise (AC 24)",
+    "Label agreement (R-E5, O-4b)",
     "Prototype targets (AC 25)",
     "Lighting and camera position (AC 26)",
     "Failures (AC 26, R-E7)",
@@ -55,6 +56,10 @@ TABLE_SECTIONS = {
 FAILURES_TABLES = "Failures (AC 26)"
 FAILURES_REPORT = "Failures (AC 26, R-E7)"
 
+LABELERS_LINE = re.compile(r"^Feedback labels assessed by: (?P<list>.+)\.$", re.M)
+AGREEMENT = "Label agreement (R-E5, O-4b)"
+NO_THERAPIST_LIMITATION = "No therapist"
+ONE_THERAPIST_LIMITATION = "One therapist's assessment"
 METHODS_LINE = re.compile(r"^Reference angles by method: (?P<list>.+)\.$", re.M)
 # How Method may name each reference-angle method (labels' `method`, SPEC O-3).
 METHOD_WORDS = {"goniometer": r"goniometer", "inclinometer": r"inclinometer", "video-goniometry": r"video[- ]goniometry"}
@@ -95,6 +100,40 @@ def _table_rows(text: str) -> list[str]:
 
 def _bullets(text: str) -> list[str]:
     return [_norm(ln) for ln in text.splitlines() if ln.startswith("- ") and _norm(ln) != "- None."]
+
+
+def _labeler_problems(rep: dict[str, str], tab: dict[str, str], tables: str) -> list[str]:
+    """With AI labels (SPEC O-4b), Method says so, the 'No therapist' limitation is kept, and the second
+    pass's agreement table and every disagreement are in the report. With a therapist, the
+    'One therapist's assessment' limitation is kept."""
+    out: list[str] = []
+    m = LABELERS_LINE.search(tables)
+    if not m:
+        return ["the tables do not say who assessed the feedback labels: score them with the current score.py (SPEC O-4b)"]
+    who = {part.rsplit(" ", 1)[0] for part in m["list"].split(", ")} if m["list"] != "none" else set()
+    lim = rep.get("Limitations (AC 27)", "")
+    if "ai" in who:
+        if not re.search(r"\bAI labeler\b", rep.get("Method", "")):
+            out.append("Method does not say the feedback labels were written by an AI labeler (SPEC R-E5, O-4b)")
+        if NO_THERAPIST_LIMITATION not in lim:
+            out.append(f"Limitations lack '{NO_THERAPIST_LIMITATION}': the test labels are an AI labeler's, not a therapist's (SPEC O-4b)")
+        rows = _table_rows(tab.get(AGREEMENT, ""))
+        if not rows:
+            out.append("the test labels are an AI labeler's but no take has a second, independent labeling pass (labels-second.json; SPEC O-4b)")
+        else:
+            have = set(_table_rows(rep.get(AGREEMENT, "")))
+            out += [f"'{AGREEMENT}' lacks this row from score.py, or it differs: | {r.replace('|', ' | ')} |" for r in rows if r not in have]
+    if "therapist" in who and ONE_THERAPIST_LIMITATION not in lim:
+        out.append(f"Limitations lack '{ONE_THERAPIST_LIMITATION}' (SPEC R-E5)")
+    for heading, fits in ((NO_THERAPIST_LIMITATION, "ai"), (ONE_THERAPIST_LIMITATION, "therapist")):
+        kept = re.search(rf"^- \*\*{re.escape(heading)}\.\*\*", lim, flags=re.M)
+        if kept and fits not in who:
+            out.append(f"Limitations keep '{heading}', which does not fit who labeled the test takes ({', '.join(sorted(who)) or 'nobody'})")
+    lines = [_norm(ln) for ln in rep.get(AGREEMENT, "").splitlines()]
+    for b in _bullets(tab.get(AGREEMENT, "")):
+        if not any(ln == b or ln.startswith(b + " ") for ln in lines):
+            out.append(f"'{AGREEMENT}' does not list: {b[2:]}")
+    return out
 
 
 def _delay_measured(rows: list[str]) -> list[str]:
@@ -164,6 +203,9 @@ def report_problems(report: str, tables: str, lock: dict[str, Any] | None) -> li
         for r in rows:
             if r not in have:
                 out.append(f"'{rsec}' lacks this row from score.py, or it differs: | {r.replace('|', ' | ')} |")
+
+    # Who labeled the feedback, and the second labeling pass (SPEC R-E5, AC 23, O-4b).
+    out += _labeler_problems(rep, tab, tables)
 
     # Every failure listed (AC 26, R-E7). A note may follow on the same line.
     have_lines = [_norm(ln) for ln in rep.get(FAILURES_REPORT, "").splitlines()]

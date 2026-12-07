@@ -205,5 +205,5 @@ def test_provisional_team_labels_are_refused_on_a_test_take(dataset):
     dataset.video(make_labels("d1") | {"notes": note})
     dataset.video(make_labels("t1", split="test", subject="subj-b", consent="consent-b", readings=[(1, "kneeFlexion", 2)]) | {"notes": note})
     assert problems(dataset) == [
-        "test/t1/labels.json: provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's assessment (R-E5, AC 23, SPEC O-4b)",
+        "test/t1/labels.json: provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's or the AI labeler's assessment (R-E5, AC 23, SPEC O-4b)",
     ]

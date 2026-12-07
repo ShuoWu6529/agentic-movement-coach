@@ -51,6 +51,7 @@
         }
       }
     },
+    "assessedBy": { "enum": ["therapist", "research-team", "ai", "synthetic"], "description": "Who wrote therapistAttempts (SPEC R-E5, O-4b): the physical therapist; the research team (provisional, development takes only); an AI labeler applying the written labeling guide (docs/recording-protocol.md §6) when no therapist is available; or, in a synthetic dataset only, the generator's movement plan (the M6 dry run). Required on test labels. The field name therapistAttempts is kept for every labeler." },
     "notes": { "type": "string", "description": "Free text for the research team. Never a name or other identifying detail." }
   },
   "if": { "properties": { "exercise": { "const": "sitToStand" } } },

@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any, Callable
 
+from .agreement import TakeAgreement, summarize_agreement
 from .common import fmt_num, fmt_pct
 from .scoring import DELAY_TARGET_MS, TRACKING_LOSS_LIMIT_MS, LogDelays, Summary, VideoScore, merge_delays, stats, summarize
 
@@ -117,6 +118,25 @@ def delay_table(delays: list[LogDelays]) -> list[str]:
     return rows
 
 
+def agreement_table(takes: list[TakeAgreement]) -> list[str]:
+    """SPEC R-E5, O-4b: the labels against a second, independent labeling pass, per exercise."""
+    rows = [
+        "| Exercise | Takes labeled twice | Repetition counts agree | Attempts (first / second / paired) | Issue decisions | Issue agreement | Cohen's kappa | Reference-angle pairs | Mean angle difference |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    groups = [(ex, [t for t in takes if t.exercise == ex]) for ex in EXERCISES] + [("all", takes)]
+    for ex, ts in groups:
+        if not ts and ex != "all":
+            continue
+        m = summarize_agreement(ts)
+        kappa = "n/a" if m.kappa is None else f"{m.kappa:.2f}"
+        rows.append(
+            f"| {EXERCISE_NAMES.get(ex, 'All exercises')} | {m.takes} | {m.counts_agree}/{m.takes} | {m.attempts_first} / {m.attempts_second} / {m.paired} | "
+            f"{m.decisions} | {fmt_pct(m.issue_agreement)} | {kappa} | {m.angle_pairs} | {fmt_num(m.mean_angle_diff, 1, '°')} |"
+        )
+    return rows
+
+
 def reference_methods(scores: list[VideoScore]) -> dict[str, int]:
     """Reference readings per method (goniometer, inclinometer, video-goniometry), so the report's Method
     section can be checked against what the labels used (AC 23, SPEC O-3)."""
@@ -163,7 +183,8 @@ def failure_lists(scores: list[VideoScore]) -> list[str]:
     return out
 
 
-def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] | None, scores: list[VideoScore], delays: list[LogDelays] | None, skipped_live: list[str]) -> str:
+def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] | None, scores: list[VideoScore], delays: list[LogDelays] | None, skipped_live: list[str],
+             labelers: dict[str, int] | None = None, agreement: list[TakeAgreement] | None = None) -> str:
     sums = by_exercise(scores)
     title = f"Evaluation tables: {split} split"
     out = [f"# {title}", ""]
@@ -183,6 +204,8 @@ def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] 
         "Angle error is |app − reference| at the reliable frame nearest each reading, within 100 ms; readings with no such frame are missing and listed under tracking failures. Precision and recall count advice cues per attempt (docs/definitions.md).",
         "",
         "Reference angles by method: " + (", ".join(f"{m} {n}" for m, n in reference_methods(scores).items()) or "none") + ".",
+        "",
+        "Feedback labels assessed by: " + (", ".join(f"{who} {n}" for who, n in sorted((labelers or {}).items())) or "none") + ".",
         "",
         "Scores come from replays of each video's pose trace at the video's frame rate, which is higher than the live app processes (PLANS.md, M7 open point 4).",
         "",
@@ -207,11 +230,25 @@ def markdown(*, split: str, dataset: str, synthetic: bool, lock: dict[str, Any] 
         out.append("No live session logs were given, so feedback delay is not measured here (PLANS.md §7: delay comes from live sessions).")
     if skipped_live:
         out += ["", "Live logs left out of the delay table:", *[f"- {s}" for s in skipped_live]]
+    out += ["", "## Label agreement (R-E5, O-4b)", ""]
+    if agreement:
+        out += [
+            *agreement_table(agreement),
+            "",
+            "Each take's labels against a second, independent labeling pass (labels-second.json). This is consistency between two passes, not correctness: both can agree and be wrong.",
+            "",
+            "### Label disagreements",
+            "",
+            *([f"- {d}" for t in agreement for d in t.disagreements] or ["- None."]),
+        ]
+    else:
+        out.append("No take has a second labeling pass (labels-second.json), so label agreement is not measured.")
     out += ["", "## Failures (AC 26)", "", *failure_lists(scores), ""]
     return "\n".join(out)
 
 
-def as_json(*, split: str, synthetic: bool, lock: dict[str, Any] | None, scores: list[VideoScore], delays: list[LogDelays] | None) -> dict[str, Any]:
+def as_json(*, split: str, synthetic: bool, lock: dict[str, Any] | None, scores: list[VideoScore], delays: list[LogDelays] | None,
+            labelers: dict[str, int] | None = None, agreement: list[TakeAgreement] | None = None) -> dict[str, Any]:
     sums = by_exercise(scores)
 
     def summary(s: Summary) -> dict[str, Any]:
@@ -229,6 +266,14 @@ def as_json(*, split: str, synthetic: bool, lock: dict[str, Any] | None, scores:
             for name, _, get, ok, _ in TARGETS
         },
         "referenceMethods": reference_methods(scores),
+        "labelers": dict(sorted((labelers or {}).items())),
+        "agreement": None if not agreement else {
+            k: asdict(summarize_agreement([t for t in agreement if k == "all" or t.exercise == k])) | {
+                "issueAgreement": summarize_agreement([t for t in agreement if k == "all" or t.exercise == k]).issue_agreement,
+                "kappa": summarize_agreement([t for t in agreement if k == "all" or t.exercise == k]).kappa,
+            }
+            for k in (*EXERCISES, "all")
+        },
         "videos": [
             {
                 "name": s.name, "exercise": s.exercise, "lighting": s.lighting, "cameraPosition": s.camera_position,

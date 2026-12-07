@@ -22,7 +22,7 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8). It holds no r
 
 - **Recordings:** the computer, webcam and browser, and the camera positions and lighting conditions (`docs/recording-protocol.md`).
 - **Reference angles** (AC 23, R-E3): the method (goniometer, inclinometer or video goniometry, SPEC O-3), who took the readings (by role), and how the reading's time was matched to the video.
-- **Labels:** manual repetition counts and the physical therapist's per-attempt assessment (O-8), done without seeing the app's output.
+- **Labels:** manual repetition counts and the per-attempt feedback assessment (O-8), done without seeing the app's output. Say who wrote the assessment: the physical therapist, or, with no therapist (SPEC O-4b), the AI labeler (Claude), applying the written labeling guide (`docs/recording-protocol.md` §6) to still frames of the raw video, in a session that saw only the guide and the frames, before any test trace or log existed. Say how the second, independent labeling pass was made.
 - **Frozen config and code** (R-E9): `configVersion`, config hash (at least its first 12 characters), commit and tag from `eval/freeze.lock.json`. Thresholds were tuned on development recordings only; the test split was scored once, against the lock.
 - **Feedback delay:** live sets on the frozen build, on which computers and browsers. Only live logs from the locked config and commit are counted.
 - **Scoring:** `eval/score.py --split test`, with the definitions in `docs/definitions.md`.
@@ -30,6 +30,10 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8). It holds no r
 ## Results per exercise (AC 24)
 
 **To fill in (M8):** paste the "Accuracy per exercise (AC 24)" table from `score.py --split test` here: mean angle error, share of sets with an exact repetition count, feedback precision and feedback recall, for each exercise.
+
+## Label agreement (R-E5, O-4b)
+
+**To fill in (M8):** paste the "Label agreement (R-E5, O-4b)" table and every label disagreement from `score.py --split test`. With AI labels, say that the agreement is between two AI passes, so it measures consistency, not correctness. With a therapist's labels and no second pass, say so.
 
 ## Prototype targets (AC 25)
 
@@ -52,7 +56,8 @@ Status: **template** (M7, 2026-12-02; placeholders marked for M8). It holds no r
 - **Small sample.** The pilot has only 2–3 volunteers and a few sets of each exercise. The numbers have wide uncertainty and may not hold for other people, rooms, cameras or computers.
 - **Feasibility pilot.** This is a feasibility pilot, built to see whether the approach is workable. It is not a clinical study.
 - **Not clinically valid.** The results are not clinically valid and must not be used as clinical evidence, or to judge the app as safe or effective for patients. The prototype targets are project goals, not clinical standards.
-- **One therapist's assessment.** Feedback quality is measured against a single physical therapist's labels.
+- **One therapist's assessment.** **To fill in (M8):** keep this line only if a physical therapist labeled the test takes, and delete this instruction: Feedback quality is measured against a single physical therapist's labels.
+- **No therapist.** **To fill in (M8):** keep this line if the AI labeler labeled the test takes (SPEC O-4b), and delete this instruction: No physical therapist took part. The test labels were written by an AI labeler (Claude) applying a written guide to still video frames, so feedback precision and recall measure agreement with that guide, not clinical judgement. The label agreement is between two AI passes and measures consistency, not correctness. No clinician reviewed the definitions, the labeling guide or the cue wording (R-S2, R-S3), and the targets in the config are the research team's, not a therapist's.
 - **Fewer volunteers than planned.** **To fill in (M8):** state the number of volunteers (R-E1, AC 22). With fewer than 2–3, the same person may appear in development and test takes, so the test set checks new recordings, not a new body.
 - **Reference angles from the video.** **To fill in (M8):** if video goniometry was used (SPEC O-3), say that the angle error compares the app with joint centres marked by hand on the same image, so it measures pose-model error, not the camera-viewpoint error a goniometer on the body would also show. Otherwise delete this line.
 - **Scores from replays.** Every test score comes from replaying the video's pose trace at the video's frame rate, about 30 fps. The live app processes fewer frames (about 20 fps on the laptop in M5), and in M6 thinning a trace to about 15 or 10 fps lowered attempt peaks by up to 1° or 2° (PLANS.md, M7 open point 4). Feedback delay is the exception: it comes from live sets.

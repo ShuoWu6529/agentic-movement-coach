@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from coach_eval.agreement import agree_take
 from coach_eval.common import DEFAULT_LOCK, LOCK_SCHEMA, EvalError, load_json, schema_problems
 from coach_eval.dataset import Video, dataset_problems, load_dataset
 from coach_eval.invariants import log_problems
@@ -137,13 +138,20 @@ def main(argv: list[str] | None = None) -> int:
     live = args.live_logs if args.live_logs is not None else ([args.dataset / "live"] if (args.dataset / "live").is_dir() else [])
     delays, skipped = live_delays(live, lock) if live else ([], [])
 
-    md = markdown(split=args.split, dataset=str(args.dataset), synthetic=ds.synthetic, lock=lock, scores=scores, delays=delays, skipped_live=skipped)
+    labelers: dict[str, int] = {}
+    for v in videos:
+        who = v.labels.get("assessedBy", "not stated")  # type: ignore[union-attr]
+        labelers[who] = labelers.get(who, 0) + 1
+    agreement = [agree_take(v.name, v.labels, v.second_labels) for v in videos if v.second_labels is not None]  # type: ignore[arg-type]
+
+    md = markdown(split=args.split, dataset=str(args.dataset), synthetic=ds.synthetic, lock=lock, scores=scores, delays=delays, skipped_live=skipped,
+                  labelers=labelers, agreement=agreement)
     if args.out:
         args.out.write_text(md, encoding="utf-8")
     else:
         sys.stdout.write(md)
     if args.json:
-        args.json.write_text(json.dumps(as_json(split=args.split, synthetic=ds.synthetic, lock=lock, scores=scores, delays=delays), indent=2) + "\n", encoding="utf-8")
+        args.json.write_text(json.dumps(as_json(split=args.split, synthetic=ds.synthetic, lock=lock, scores=scores, delays=delays, labelers=labelers, agreement=agreement), indent=2) + "\n", encoding="utf-8")
     return 0
 
 

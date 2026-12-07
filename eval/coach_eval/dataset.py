@@ -39,8 +39,15 @@ ALLOWED_TOP = {"dataset.json", "dev", "test", "live", "README.md"}
 # "Several sets of each of the three exercises" (R-E1, AC 22), read as at least two.
 MIN_SETS_PER_SUBJECT_AND_EXERCISE = 2
 # The note the research team writes on provisional labels (docs/recording-protocol.md §6, SPEC O-4b).
-# Test labels must be the physical therapist's assessment (R-E5, AC 23), so a test label carrying it is refused.
+# Test labels are the physical therapist's or, with no therapist (SPEC O-4b, decided 2026-12-07), the AI
+# labeler's (R-E5, AC 23), so a test label carrying it is refused.
 PROVISIONAL_NOTE = "Provisional labels by the research team"
+# Who may write a test label's therapistAttempts (labels `assessedBy`; SPEC R-E5, AC 23, O-4b).
+TEST_ASSESSORS = ("therapist", "ai")
+# The second, independent labeling pass of a take, for label agreement (SPEC R-E5, O-4b). Optional.
+SECOND_LABELS = "labels-second.json"
+# Fields the second pass must share with the first: it labels the same take.
+SAME_IN_SECOND = ("videoId", "subjectId", "consentId", "split", "exercise", "side", "lighting", "cameraPosition")
 # R-E6, AC 26: camera positions per exercise in the test split. One lighting condition is enough (SPEC R-E6,
 # amended 2026-12-06), and knee extension is tested at its standard side view only (amended 2026-12-07).
 MIN_CAMERA_POSITIONS = {"kneeExtension": 1, "sitToStand": 2, "shoulderRaise": 2}
@@ -53,6 +60,7 @@ class Video:
     video_id: str
     folder: Path
     labels: dict[str, Any] | None = None
+    second_labels: dict[str, Any] | None = None
     log: dict[str, Any] | None = None
     no_log_reason: str | None = None
     video_files: list[Path] = field(default_factory=list)
@@ -121,6 +129,16 @@ def load_dataset(root: Path) -> tuple[Dataset, list[str]]:
                         v.labels = raw
                 except EvalError as e:
                     problems.append(str(e))
+            spath = folder / SECOND_LABELS
+            if spath.exists():
+                try:
+                    raw = load_json(spath, "second labels")
+                    found = schema_problems(raw, LABELS_SCHEMA)
+                    problems += [f"{v.name}/{SECOND_LABELS}: {p}" for p in found]
+                    if not found:
+                        v.second_labels = raw
+                except EvalError as e:
+                    problems.append(str(e))
             log_path = folder / "log.json"
             if log_path.exists():
                 try:
@@ -161,26 +179,10 @@ def trace_size_problems(v: Video) -> list[str]:
     return []
 
 
-def label_problems(v: Video) -> list[str]:
-    """Checks a label file beyond its schema: folder, exercise-specific joints and issues, attempt times."""
-    lab = v.labels
-    assert lab is not None
+def _attempt_problems(lab: dict[str, Any]) -> list[str]:
+    """Attempts in time order without overlap, unique indices, and only issues the exercise scores."""
     out: list[str] = []
     ex = lab["exercise"]
-    if lab["videoId"] != v.video_id:
-        out.append(f"videoId {lab['videoId']!r} differs from its folder name")
-    if lab["split"] != v.split:
-        out.append(f"split {lab['split']!r} but the video is in {v.split}/ (R-E2)")
-    joints = REFERENCE_JOINTS[ex]
-    for i, r in enumerate(lab["referenceAngles"]):
-        if r["joint"] not in joints:
-            out.append(f"referenceAngles[{i}]: {ex} has no {r['joint']} angle (allowed: {', '.join(joints) or 'none'})")
-    if v.split == "test" and joints and not lab["referenceAngles"]:
-        out.append(f"no reference angle measurements for a {ex} test video (AC 23)")
-    if v.split == "test" and PROVISIONAL_NOTE.lower() in lab.get("notes", "").lower():
-        out.append("provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's assessment (R-E5, AC 23, SPEC O-4b)")
-    if v.split == "test" and lab["manualRepCount"] > 0 and not lab["therapistAttempts"]:
-        out.append(f"{lab['manualRepCount']} repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)")
     allowed = advice_categories(ex)
     seen_index: set[int] = set()
     prev_end = float("-inf")
@@ -196,6 +198,48 @@ def label_problems(v: Video) -> list[str]:
         for c in a["issues"]:
             if c not in allowed:
                 out.append(f"therapistAttempts[{i}]: {c} is not an issue the app scores for {ex} (allowed: {', '.join(sorted(allowed))})")
+    joints = REFERENCE_JOINTS[ex]
+    for i, r in enumerate(lab["referenceAngles"]):
+        if r["joint"] not in joints:
+            out.append(f"referenceAngles[{i}]: {ex} has no {r['joint']} angle (allowed: {', '.join(joints) or 'none'})")
+    return out
+
+
+def second_label_problems(v: Video) -> list[str]:
+    """The second labeling pass labels the same take as labels.json, says who wrote it, and is itself valid."""
+    sec, lab = v.second_labels, v.labels
+    assert sec is not None and lab is not None
+    out = [f"{f} {sec.get(f)!r} differs from labels.json ({lab.get(f)!r})" for f in SAME_IN_SECOND if sec.get(f) != lab.get(f)]
+    if "assessedBy" not in sec:
+        out.append("no assessedBy: say who wrote the second pass (SPEC O-4b)")
+    out += _attempt_problems(sec)
+    return [f"{v.name}/{SECOND_LABELS}: {p}" for p in out]
+
+
+def label_problems(v: Video, synthetic: bool = False) -> list[str]:
+    """Checks a label file beyond its schema: folder, exercise-specific joints and issues, attempt times."""
+    lab = v.labels
+    assert lab is not None
+    out: list[str] = []
+    ex = lab["exercise"]
+    if lab["videoId"] != v.video_id:
+        out.append(f"videoId {lab['videoId']!r} differs from its folder name")
+    if lab["split"] != v.split:
+        out.append(f"split {lab['split']!r} but the video is in {v.split}/ (R-E2)")
+    joints = REFERENCE_JOINTS[ex]
+    if v.split == "test" and joints and not lab["referenceAngles"]:
+        out.append(f"no reference angle measurements for a {ex} test video (AC 23)")
+    if v.split == "test" and PROVISIONAL_NOTE.lower() in lab.get("notes", "").lower():
+        out.append("provisional research-team labels on a test take; test therapistAttempts must be the physical therapist's or the AI labeler's assessment (R-E5, AC 23, SPEC O-4b)")
+    assessors = (*TEST_ASSESSORS, "synthetic") if synthetic else TEST_ASSESSORS
+    if v.split == "test" and lab.get("assessedBy") not in assessors:
+        found = lab.get("assessedBy")
+        out.append(("no assessedBy" if found is None else f"assessedBy {found!r}") + f" on a test take: test therapistAttempts must be assessed by one of {', '.join(assessors)} (R-E5, AC 23, SPEC O-4b)")
+    if lab.get("assessedBy") == "synthetic" and not synthetic:
+        out.append("assessedBy 'synthetic' is only for a synthetic dataset (the dry run)")
+    if v.split == "test" and lab["manualRepCount"] > 0 and not lab["therapistAttempts"]:
+        out.append(f"{lab['manualRepCount']} repetition(s) counted by hand but no therapist attempts: the therapist's assessment is missing (AC 23)")
+    out += _attempt_problems(lab)
     return [f"{v.name}/labels.json: {p}" for p in out]
 
 
@@ -224,7 +268,9 @@ def dataset_problems(ds: Dataset, complete: bool = False) -> list[str]:
             if not (v.folder / "labels.json").exists():
                 out.append(f"{v.name}: no labels.json (AC 23)")
             continue
-        out += label_problems(v)
+        out += label_problems(v, ds.synthetic)
+        if v.second_labels is not None:
+            out += second_label_problems(v)
         subject, consent = v.labels["subjectId"], v.labels["consentId"]
         if consent not in by_consent:
             out.append(f"{v.name}: consentId {consent} is not in dataset.json (AC 22)")
