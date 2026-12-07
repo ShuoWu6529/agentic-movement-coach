@@ -36,7 +36,7 @@ _Paste the target table from `score.py --split test`: for each of the four targe
 
 ## Lighting and camera position (AC 26)
 
-_Paste the results by lighting condition and by camera position from `score.py --split test` (at least two of each)._
+_Paste the results by camera position from `score.py --split test` (at least two positions per exercise), and state the one lighting condition tested (SPEC R-E6, amended 2026-12-06)._
 
 ## Failures (AC 26, R-E7)
 
@@ -52,6 +52,7 @@ _From live session logs only (`score.py --live-logs`): median and worst delay fr
 - **Feasibility pilot.** This is a feasibility pilot, built to see whether the approach is workable. It is not a clinical study.
 - **Not clinically valid.** The results are not clinically valid and must not be used as clinical evidence, or to judge the app as safe or effective for patients. The prototype targets are project goals, not clinical standards.
 - **One therapist's assessment.** Feedback quality is measured against a single physical therapist's labels.
+- **One lighting condition.** Every take was recorded in the room's normal lighting (SPEC R-E6, amended 2026-12-06). Dimmer or uneven light, or light behind the person, was not tested beyond the framing check's dim-room refusal (AC 19).
 - **Tested setup.** _List the computers, browsers and webcams tested, and any not tested (O-6, O-12)._
 - _Add any further limitations found at M8._
 

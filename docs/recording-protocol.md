@@ -10,7 +10,7 @@ How the recordings are scored is in `docs/definitions.md`. The dataset layout an
 - **Split assignment before the first take (R-E1, R-E2).** Done (owner, 2026-12-06): which volunteers are development-only, test-only and both is written in the consent store. At least one volunteer should appear in the test set only. If that isn't possible, write the reason in `dataset.json` as `testOnlySubjectReason` (AC 22). A take never moves between splits after it is recorded.
 - **Test recordings wait for the freeze.** Record and label development takes first. Tune on them, then freeze (section 7). Test takes may be recorded before the freeze. Until the lock is committed, nobody runs `extract`, `replay` or `score.py` on them, opens them in the app, or watches them back to judge thresholds. Being in the room while a test take is recorded is fine. Anyone who has looked at a test take's trace, log or app output must not change thresholds afterwards (R-E9).
 - **Equipment.** Use one of the computers the app is meant for: a laptop or desktop webcam (C-1). Note the computer, browser and webcam in the take sheet (section 5). Use a straight-backed chair without armrests for knee extension and sit-to-stand, and put a goniometer and/or an inclinometer within reach (O-3).
-- **Software.** Videos are recorded with the computer's camera app, not with the movement-coach app (section 4). The app (`npm run build`, then `npm run preview`) is only used before a take to check that the room's light passes its position check (section 2), and for the separate live sets that measure feedback delay (section 7).
+- **Software.** Videos are recorded with the computer's camera app, not with the movement-coach app (section 4). The app (`npm run build`, then `npm run preview`) is only used for the separate live sets that measure feedback delay (section 7).
 
 ## 2. Camera, framing and lighting
 
@@ -21,7 +21,7 @@ How the recordings are scored is in `docs/definitions.md`. The dataset layout an
 | Shoulder raise | Front view, camera at chest height, about 2 m away | 45° front-side (`front-45`) **(provisional)** | Both shoulders and hips and the moving elbow with the arm raised; leave room above the raised arm |
 
 - Use the `cameraPosition` values above (`standard`, `side-30`, `front`, `front-45`) in labels.
-- Use two lighting conditions per exercise (R-E6, AC 26). `bright`: the room's normal lighting with daylight or the main light on. `lamp`: one lamp, the main light off, and no strong light behind the volunteer. The `lamp` room must still let the app's framing check pass. Check this once with the app before the take; if the app says the room looks dim, add light until it passes. A deliberately dim room, which the app is expected to refuse, may be recorded as an extra take with `lighting: "dim"`. It is scored as a set that did not start (`no-log.txt`).
+- Use one lighting condition, `bright`: the room's normal lighting with daylight or the main light on, and no strong light behind the volunteer (SPEC R-E6, reduced to one lighting condition by the owner on 2026-12-06; the report lists it as a limitation). Set `lighting: "bright"` in every label. A deliberately dim room, which the app is expected to refuse, may be recorded as an extra take with `lighting: "dim"`. It is scored as a set that did not start (`no-log.txt`).
 - Only the volunteer is in the picture (C-7). The person taking angle readings stays out of the picture, except for their hands and the instrument while they take a reading.
 - The camera does not move during a take. If it is knocked, stop and start a new take.
 
@@ -31,7 +31,7 @@ One take is one set of one exercise, on one side, at one camera position and in 
 
 1. **About 10 s still in the calibration pose** at the start, before any movement. Use seated with the leg relaxed for knee extension, seated for sit-to-stand, and arms relaxed at the sides for shoulder raise. Replay presses Start as soon as framing passes, so this lead-in lets replay and the live app reach the set before the first repetition (M6 open point 3). For sit-to-stand, then stand still for about 3 s and sit down again, as the app's standing calibration asks.
 2. **About 4 s** of the same still pose for the countdown.
-3. **The set:** the configured number of repetitions (10 for knee extension and shoulder raise, 5 for sit-to-stand in the current config), done as the volunteer normally would.
+3. **The set:** the configured number of repetitions (10 for knee extension and shoulder raise, 5 for sit-to-stand in the current config), done as the volunteer normally would. For knee extension, hold each straightened leg for a slow count of four, longer than the configured 3 s hold, except for the planned early let-go. A hold shorter than 3 s is not a repetition, so a take of short holds counts nothing (found in the 2026-12-06 clip check).
 4. **Planned variations**, so recall and precision can be measured (R-E5). In each take, the volunteer does some attempts as the researcher asks, and the researcher writes which attempts in the take sheet. The therapist labels what actually happened, not what was planned.
    - Knee extension: one or two attempts that stop short of straight, and one hold that is let go early.
    - Sit-to-stand: one quick rise, one slow sit-down, and one half rise that does not reach standing.
@@ -39,9 +39,9 @@ One take is one set of one exercise, on one side, at one camera position and in 
 
    Nobody is asked to move in a way that is painful or uncomfortable for them. A volunteer can skip any variation or stop the take at any time, and the take is kept or deleted as they choose (R-S3, C-4). **(provisional)** Without a therapist (SPEC O-4b), each volunteer decides which variations they are comfortable doing, and does them within their own comfortable range.
 5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. Take 2–3 readings per take, each at a held position the volunteer can keep comfortably for about 3 s: for example, at the top of a counted repetition and at a part-way position. The reader, a research team member (SPEC O-3), places the instrument, reads it, and says the value aloud. The researcher writes the value and the video time of the moment it was read in the take sheet. Hands and the instrument may cover the joint briefly. Note it in the take sheet, because a reading with no reliable frame within 100 ms is listed as a tracking failure (`docs/definitions.md`). Readings of `trunkLean` with an inclinometer are optional.
-6. Stop the recording after the last repetition and a few seconds still.
+6. Stop the recording after the last repetition and a few seconds still, with the volunteer still in the calibration pose. Stop it before they get up or walk out of the picture.
 
-Aim for at least 3 takes per volunteer per exercise in each split they are in. Cover both lighting conditions and both camera positions for every exercise in the test split (`validate_dataset.py --complete`, AC 22, 26).
+Aim for at least 3 takes per volunteer per exercise in each split they are in. Cover both camera positions for every exercise in the test split (`validate_dataset.py --complete`, AC 22, 26).
 
 ## 4. Video files
 
@@ -94,7 +94,7 @@ npm run extract -- data/eval/dev/<videoId>/video.webm --fit 1280x720 --out data/
 
 ## 7. Tuning and the freeze (M7)
 
-0. **Replay must match the live app for the exercise first** (owner decision, 2026-12-06). Before tuning any threshold of an exercise, a team-member clip of that exercise must pass `npm run compare-live`. It has to say MATCH: INCONCLUSIVE (live frame rate below `tracking.minFps`) and NO MATCH don't count. Shoulder raise passed in M6 (2026-12-06). Knee extension and sit-to-stand still need their clips: about 10 s still in the calibration pose, then a few repetitions, kept in `data/`. Recording volunteers does not wait for this.
+0. **Replay must match the live app for the exercise first** (owner decision, 2026-12-06). Before tuning any threshold of an exercise, a team-member clip of that exercise must pass `npm run compare-live`. It has to say MATCH: INCONCLUSIVE (live frame rate below `tracking.minFps`) and NO MATCH don't count. Shoulder raise passed in M6, and sit-to-stand on 2026-12-06. Knee extension still needs its clip: about 10 s still in the calibration pose, then a few repetitions each held for a slow count of four (at least one must count), then a few seconds still before stopping, kept in `data/`. Recording volunteers does not wait for this.
 1. Replay and score the development split with the current config: `npm run replay -- --dataset data/eval --split dev`, then `.venv/bin/python eval/score.py data/eval --split dev --out data/eval/tables-dev.md`.
 2. To compare candidate configs without touching the dataset's own logs, use `npm run tune -- --dataset data/eval --config candidate-a.json --config candidate-b.json --out data/tuning/<date>`. It replays and scores the development split only, and it never reads the test split. Keep candidate configs and tuning outputs under `data/`.
 3. Record each change and the development numbers that motivated it in `PLANS.md` (M7 decisions), then edit `public/config/targets.json`. A change to a config field's shape needs a `schemaVersion` bump (AGENTS.md). A change to how a measure is defined needs a matching change to `docs/definitions.md`.

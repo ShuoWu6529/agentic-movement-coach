@@ -39,7 +39,8 @@ ALLOWED_TOP = {"dataset.json", "dev", "test", "live", "README.md"}
 # "Several sets of each of the three exercises" (R-E1, AC 22), read as at least two.
 MIN_SETS_PER_SUBJECT_AND_EXERCISE = 2
 MIN_VOLUNTEERS = 2  # AC 22
-MIN_CONDITIONS = 2  # R-E6, AC 26: lighting conditions and camera positions, per exercise
+# R-E6, AC 26: camera positions per exercise. One lighting condition is enough (SPEC R-E6, amended 2026-12-06).
+MIN_CAMERA_POSITIONS = 2
 
 
 @dataclass
@@ -260,8 +261,7 @@ def _completeness_problems(labeled: list[Video], test_videos: list[Video]) -> li
         if not tv:
             out.append(f"no {ex} test videos (AC 24)")
             continue
-        for key, what in (("lighting", "lighting conditions"), ("cameraPosition", "camera positions")):
-            values = {v.labels[key] for v in tv}  # type: ignore[index]
-            if len(values) < MIN_CONDITIONS:
-                out.append(f"{ex} test videos cover {len(values)} {what} ({', '.join(sorted(values))}); at least {MIN_CONDITIONS} are needed (R-E6, AC 26)")
+        positions = {v.labels["cameraPosition"] for v in tv}  # type: ignore[index]
+        if len(positions) < MIN_CAMERA_POSITIONS:
+            out.append(f"{ex} test videos cover {len(positions)} camera positions ({', '.join(sorted(positions))}); at least {MIN_CAMERA_POSITIONS} are needed (R-E6, AC 26)")
     return out

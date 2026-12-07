@@ -73,7 +73,7 @@ Build order: R-EX1, then R-EX2, then R-EX3. Each must work end to end before the
 - **R-E9 Threshold discipline.** All rule thresholds (tracking confidence, hold tolerance, lean tolerance, tempo bounds, repetition definitions) live in the config, are tuned on development recordings only, and are frozen and versioned before the test set is scored.
 - **R-E4 Count accuracy.** Compare repetition counts with manual counts.
 - **R-E5 Feedback quality.** Compare the app's feedback with a physical therapist's assessment of the same sets; compute precision and recall per attempt. An attempt is one movement cycle, whether or not it counts as a repetition (`docs/definitions.md`). The therapist labels which issues (e.g. insufficient range, trunk lean, too fast) occurred in each attempt; a true positive is an app cue matching a therapist-labeled issue in that attempt.
-- **R-E6 Robustness.** Test at least two lighting conditions and at least two camera positions.
+- **R-E6 Robustness.** Test at least two camera positions, in one lighting condition: the room's normal lighting. Reduced from two lighting conditions by the owner on 2026-12-06; the report lists the single lighting condition as a limitation. The framing check's handling of a dim room is still tested (AC 19).
 - **R-E7 Failure reporting.** Report errors, incorrect feedback, and tracking failures, including those that did not meet the targets.
 - **R-E8 Scoring tool.** An offline script computes angle error, count accuracy, feedback precision and recall, and feedback delay from labeled videos and session logs.
 
@@ -162,7 +162,7 @@ Each criterion is checked by observing the running app, the exported data, or th
 23. For every test video, a labeled file exists with the manual repetition count, reference angle measurements (method stated in the report), and the physical therapist's feedback assessment.
 24. Running the offline scoring script on the test set produces a table of mean angle error, the share of sets with an exact repetition count, feedback precision, and feedback recall, for each exercise.
 25. The report states, for each of the four prototype targets in 4.5, whether it was met on the test set, and gives the numbers whether or not it was met.
-26. The report includes results for at least two lighting conditions and at least two camera positions, and lists every incorrect-feedback case and tracking failure found in the test set.
+26. The report includes results for at least two camera positions and states the lighting condition tested (R-E6), and lists every incorrect-feedback case and tracking failure found in the test set.
 27. The report includes a limitations section stating that the sample is small, that this is a feasibility pilot, and that the results are not clinically valid.
 
 ### Deliverables

@@ -104,7 +104,7 @@ def test_complete_dataset_coverage(dataset, capsys):
     assert "subj-a: 0 set(s) of sitToStand; several (at least 2) are needed (AC 22)" in found
     assert "subj-b: 1 set(s) of kneeExtension; several (at least 2) are needed (AC 22)" in found
     assert "no shoulderRaise test videos (AC 24)" in found
-    assert "kneeExtension test videos cover 1 lighting conditions (bright); at least 2 are needed (R-E6, AC 26)" in found
+    assert not any("lighting" in p for p in found)  # one lighting condition is enough (R-E6, amended 2026-12-06)
     assert "kneeExtension test videos cover 1 camera positions (standard); at least 2 are needed (R-E6, AC 26)" in found
     assert main([str(dataset.root), "--complete"]) == 1
     assert "problem: no sitToStand test videos (AC 24)" in capsys.readouterr().out
@@ -118,8 +118,8 @@ def test_complete_dataset_with_everything_passes(tmp_path):
             for k in range(2):
                 split = "test" if subj == "subj-b" else "dev"
                 readings = [(1, joint, 2)] if joint else []
-                light, cam = ("bright", "standard") if k == 0 else ("dim", "alternate")
-                ds.video(make_labels(f"v{n}", split=split, exercise=ex, side=side, subject=subj, consent=consent, readings=readings, lighting=light, camera=cam))
+                cam = "standard" if k == 0 else "alternate"  # one lighting condition throughout (R-E6)
+                ds.video(make_labels(f"v{n}", split=split, exercise=ex, side=side, subject=subj, consent=consent, readings=readings, lighting="bright", camera=cam))
                 n += 1
     assert problems(ds, complete=True) == []
 
