@@ -38,7 +38,6 @@ VIDEO_EXTENSIONS = {".webm", ".mp4", ".mov", ".mkv", ".m4v", ".avi"}
 ALLOWED_TOP = {"dataset.json", "dev", "test", "live", "README.md"}
 # "Several sets of each of the three exercises" (R-E1, AC 22), read as at least two.
 MIN_SETS_PER_SUBJECT_AND_EXERCISE = 2
-MIN_VOLUNTEERS = 2  # AC 22
 # R-E6, AC 26: camera positions per exercise. One lighting condition is enough (SPEC R-E6, amended 2026-12-06).
 MIN_CAMERA_POSITIONS = 2
 
@@ -246,9 +245,9 @@ def dataset_problems(ds: Dataset, complete: bool = False) -> list[str]:
 
 def _completeness_problems(labeled: list[Video], test_videos: list[Video]) -> list[str]:
     out: list[str] = []
+    # No minimum number of volunteers: R-E1 and AC 22 (amended 2026-12-06) accept fewer than planned, with
+    # the number in the report. Every volunteer still needs several sets of each exercise.
     all_subjects = {v.labels["subjectId"] for v in labeled}  # type: ignore[index]
-    if len(all_subjects) < MIN_VOLUNTEERS:
-        out.append(f"{len(all_subjects)} volunteer(s); at least {MIN_VOLUNTEERS} are needed (AC 22)")
     sets: dict[tuple[str, str], int] = defaultdict(int)
     for v in labeled:
         sets[(v.labels["subjectId"], v.labels["exercise"])] += 1  # type: ignore[index]

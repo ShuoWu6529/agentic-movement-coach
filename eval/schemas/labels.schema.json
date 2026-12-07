@@ -28,7 +28,7 @@
           "tVideo": { "type": "number", "minimum": 0, "description": "ms of video time of the held pose." },
           "joint": { "enum": ["kneeFlexion", "shoulderElevation", "trunkLean"], "description": "The session log angle it is compared with." },
           "deg": { "type": "number", "minimum": 0, "maximum": 180 },
-          "method": { "enum": ["goniometer", "inclinometer"] }
+          "method": { "enum": ["goniometer", "inclinometer", "video-goniometry"], "description": "video-goniometry: joint centres marked by hand on a still video frame (SPEC O-3)." }
         }
       }
     },

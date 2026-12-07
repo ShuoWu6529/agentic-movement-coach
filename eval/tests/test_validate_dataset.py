@@ -152,3 +152,23 @@ def test_the_camera_size_matches_the_app_and_compare_live():
     compare = (ROOT / "scripts/compare-live.mjs").read_text()
     m = re.search(r"CAMERA_FIT = \{ width: (\d+), height: (\d+) \}", compare)
     assert m and (int(m[1]), int(m[2])) == APP_CAMERA_SIZE
+
+
+def test_one_volunteer_in_both_splits_with_video_goniometry_passes(tmp_path):
+    # R-E1, AC 22 and O-3 as amended on 2026-12-06: one volunteer is accepted when dataset.json says why no
+    # one is test-only, and reference angles may come from video goniometry.
+    ds = DatasetBuilder(tmp_path / "ds", consents=(("consent-a", "subj-a"),))
+    n = 0
+    for ex, side, joint in (("kneeExtension", "left", "kneeFlexion"), ("sitToStand", None, None), ("shoulderRaise", "right", "shoulderElevation")):
+        for split in ("dev", "test"):
+            for k in range(2):
+                readings = [(1, joint, 2)] if joint else []
+                labels = make_labels(f"v{n}", split=split, exercise=ex, side=side, readings=readings, camera="standard" if k == 0 else "alternate")
+                for r in labels["referenceAngles"]:
+                    r["method"] = "video-goniometry"
+                ds.video(labels)
+                n += 1
+    assert any("testOnlySubjectReason" in p for p in problems(ds, complete=True))
+    ds.manifest["testOnlySubjectReason"] = "Fewer volunteers than planned (R-E1)."
+    ds.write_manifest()
+    assert problems(ds, complete=True) == []

@@ -11,9 +11,10 @@ only in the test set or a recorded reason (AC 22, R-E1). A reference angle per t
 exercises that measure one (AC 23). No trace.json larger than the app's camera size, 1280x720
 (every take is extracted with --fit 1280x720, M7).
 
---complete adds the checks for the finished dataset (M8): at least two volunteers with several sets of
-each exercise (AC 22), and test videos of every exercise from at least two camera positions (R-E6, AC 26).
-One lighting condition is enough (SPEC R-E6, amended 2026-12-06).
+--complete adds the checks for the finished dataset (M8): several sets of each exercise from every
+volunteer (AC 22), and test videos of every exercise from at least two camera positions (R-E6, AC 26).
+There is no minimum number of volunteers, and one lighting condition is enough (SPEC R-E1, R-E6 and
+AC 22, 26, amended 2026-12-06).
 
 Exit status 0 when there is no problem, 1 otherwise, 2 on bad usage.
 """

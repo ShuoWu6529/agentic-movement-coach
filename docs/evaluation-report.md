@@ -21,7 +21,7 @@ _To be filled in at M8 (AC 22):_
 _To be filled in at M8:_
 
 - **Recordings:** the computer, webcam and browser, and the camera positions and lighting conditions (`docs/recording-protocol.md`).
-- **Reference angles** (AC 23, R-E3): instrument (goniometer or inclinometer), who took the readings (by role), and how the reading's time was matched to the video.
+- **Reference angles** (AC 23, R-E3): the method (goniometer, inclinometer or video goniometry, SPEC O-3), who took the readings (by role), and how the reading's time was matched to the video.
 - **Labels:** manual repetition counts and the physical therapist's per-attempt assessment (O-8), done without seeing the app's output.
 - **Frozen config and code** (R-E9): `configVersion`, config hash, commit and tag from `eval/freeze.lock.json`. Thresholds were tuned on development recordings only; the test split was scored once, against the lock.
 - **Scoring:** `eval/score.py --split test`, with the definitions in `docs/definitions.md`.
@@ -52,6 +52,8 @@ _From live session logs only (`score.py --live-logs`): median and worst delay fr
 - **Feasibility pilot.** This is a feasibility pilot, built to see whether the approach is workable. It is not a clinical study.
 - **Not clinically valid.** The results are not clinically valid and must not be used as clinical evidence, or to judge the app as safe or effective for patients. The prototype targets are project goals, not clinical standards.
 - **One therapist's assessment.** Feedback quality is measured against a single physical therapist's labels.
+- **Fewer volunteers than planned.** _State the number of volunteers (R-E1, AC 22). With fewer than 2–3, the same person may appear in development and test takes, so the test set checks new recordings, not a new body._
+- **Reference angles from the video.** _If video goniometry was used (SPEC O-3), say that the angle error compares the app with joint centres marked by hand on the same image, so it measures pose-model error, not the camera-viewpoint error a goniometer on the body would also show._
 - **One lighting condition.** Every take was recorded in the room's normal lighting (SPEC R-E6, amended 2026-12-06). Dimmer or uneven light, or light behind the person, was not tested beyond the framing check's dim-room refusal (AC 19).
 - **Tested setup.** _List the computers, browsers and webcams tested, and any not tested (O-6, O-12)._
 - _Add any further limitations found at M8._

@@ -7,9 +7,10 @@ How the recordings are scored is in `docs/definitions.md`. The dataset layout an
 ## 1. Before any recording
 
 - **Consent first (C-4, O-5).** Each volunteer has a signed consent record before the camera is switched on. The record gets a `consentId`, and the volunteer gets a pseudonymous `subjectId` (for example `S01`). Names, faces in stills, contact details and the consent forms themselves stay in the access-controlled consent store, never in the dataset, a label file, a file name, a commit or an issue.
-- **Split assignment before the first take (R-E1, R-E2).** Done (owner, 2026-12-06): which volunteers are development-only, test-only and both is written in the consent store. At least one volunteer should appear in the test set only. If that isn't possible, write the reason in `dataset.json` as `testOnlySubjectReason` (AC 22). A take never moves between splits after it is recorded.
+- **Split assignment before the first take (R-E1, R-E2).** Done (owner, 2026-12-06): which volunteers are development-only, test-only and both is written in the consent store. Fewer volunteers than planned took part (SPEC O-4a), so the same volunteer(s) record both development and test takes, and nobody is test-only. Write the reason in `dataset.json` as `testOnlySubjectReason`, for example `Fewer volunteers than planned (SPEC R-E1, O-4a)` (AC 22). A take is assigned to its split before it is recorded and never moves between splits afterwards. Separation then rests on the takes, not the people: a test take is a new recording that nobody has replayed, scored or watched back to judge thresholds.
 - **Test recordings wait for the freeze.** Record and label development takes first. Tune on them, then freeze (section 7). Test takes may be recorded before the freeze. Until the lock is committed, nobody runs `extract`, `replay` or `score.py` on them, opens them in the app, or watches them back to judge thresholds. Being in the room while a test take is recorded is fine. Anyone who has looked at a test take's trace, log or app output must not change thresholds afterwards (R-E9).
-- **Equipment.** Use one of the computers the app is meant for: a laptop or desktop webcam (C-1). Note the computer, browser and webcam in the take sheet (section 5). Use a straight-backed chair without armrests for knee extension and sit-to-stand, and put a goniometer and/or an inclinometer within reach (O-3).
+- **Existing clips as development takes** (owner, 2026-12-06). The clips recorded for the live-versus-replay checks become development takes: `data/m6-clip/clip.mp4` (shoulder raise, left), `data/m7-compare-live/knee-left/clip.mp4` and `knee-left-v2/clip.mp4` (knee extension, left), and `data/m7-compare-live/sit-to-stand/clip.mp4`. Copy each into `data/eval/dev/<videoId>/video.mp4` (section 4) and label it as any other take. They are never test takes. The spike and manual-check traces (`data/spike-takes/`, `data/m2-manual/` and others) are not used: they have no video to label from, and the spike takes are short tracking-fault scenarios, not sets.
+- **Equipment.** Use one of the computers the app is meant for: a laptop or desktop webcam (C-1). Note the computer, browser and webcam in the take sheet (section 5). Use a straight-backed chair without armrests for knee extension and sit-to-stand. No goniometer is needed: reference angles are read from the video afterwards (section 6, SPEC O-3).
 - **Software.** Videos are recorded with the computer's camera app, not with the movement-coach app (section 4). The app (`npm run build`, then `npm run preview`) is only used for the separate live sets that measure feedback delay (section 7).
 
 ## 2. Camera, framing and lighting
@@ -38,7 +39,7 @@ One take is one set of one exercise, on one side, at one camera position and in 
    - Shoulder raise: one or two raises that stop short, and one raise with a sideways lean.
 
    Nobody is asked to move in a way that is painful or uncomfortable for them. A volunteer can skip any variation or stop the take at any time, and the take is kept or deleted as they choose (R-S3, C-4). **(provisional)** Without a therapist (SPEC O-4b), each volunteer decides which variations they are comfortable doing, and does them within their own comfortable range.
-5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. Take 2–3 readings per take, each at a held position the volunteer can keep comfortably for about 3 s: for example, at the top of a counted repetition and at a part-way position. The reader, a research team member (SPEC O-3), places the instrument, reads it, and says the value aloud. The researcher writes the value and the video time of the moment it was read in the take sheet. Hands and the instrument may cover the joint briefly. Note it in the take sheet, because a reading with no reliable frame within 100 ms is listed as a tracking failure (`docs/definitions.md`). Readings of `trunkLean` with an inclinometer are optional.
+5. **Held poses for angle readings** (R-E3, O-3), for knee extension and shoulder raise only. After the set, the volunteer holds 2–3 positions, each still for about 3 s and comfortable for them: for example, the leg or arm as far as a counted repetition goes, and a part-way position. Nobody touches the volunteer or stands in front of the joint. The researcher writes the rough video time of each hold in the take sheet, so the frame is easy to find. The angle is read from the video later, by video goniometry (section 6).
 6. Stop the recording after the last repetition and a few seconds still, with the volunteer still in the calibration pose. Stop it before they get up or walk out of the picture.
 
 Aim for at least 3 takes per volunteer per exercise in each split they are in. Cover both camera positions for every exercise in the test split (`validate_dataset.py --complete`, AC 22, 26).
@@ -53,16 +54,29 @@ Aim for at least 3 takes per volunteer per exercise in each split they are in. C
 
 Fill in one row per take, at the time, in a sheet kept with the consent records (not in git):
 
-`videoId`, `subjectId`, `consentId`, split, exercise, side, camera position, lighting, computer, browser and webcam, the planned variations by attempt number, the angle readings (video time, joint, degrees, instrument), anything that went wrong (camera knocked, someone walked in, a reading covered the joint), and whether the volunteer asked for the take to be kept.
+`videoId`, `subjectId`, `consentId`, split, exercise, side, camera position, lighting, computer, browser and webcam, the planned variations by attempt number, the rough video times of the held poses for angle readings, anything that went wrong (camera knocked, someone walked in, a reading covered the joint), and whether the volunteer asked for the take to be kept.
 
 ## 6. Labels
 
 Write one `labels.json` per take (`eval/schemas/labels.schema.json`), with all times in ms of video time:
 
 - `manualRepCount`: repetitions counted by hand from the video, by the definitions in `docs/definitions.md`. It is counted by someone who has not seen the app's count for that take (R-E4).
-- `referenceAngles`: from the take sheet.
+- `referenceAngles`: 2–3 per take for knee extension and shoulder raise, by video goniometry (below), with `method: "video-goniometry"`. Development takes don't need them. For test takes they are read at M8, after the freeze, with the other test labels.
 - `therapistAttempts`: every attempt (one movement cycle, counted or not), with its start and end times and the issues seen in it, using only the categories in `docs/definitions.md` (O-8) and the labeling guide below. For test takes this must be the physical therapist's assessment (R-E5, AC 23). Don't write test `therapistAttempts` until a therapist is recruited (SPEC O-4b). Until then, a research team member labels the **development** takes provisionally, and writes `Provisional labels by the research team (SPEC O-4b)` in `notes`. The labeler doesn't look at the app's cues or session log for a take before its labels are written.
 - `lighting`, `cameraPosition`, `side`, `split`, `subjectId`, `consentId` as above. `notes` must not hold a name or other identifying detail.
+
+### Video goniometry (reference angles, SPEC O-3)
+
+No goniometer is available (owner, 2026-12-06), so reference angles are measured on the video. They come from a person marking joint centres by hand, never from the app's output, its trace or its log.
+
+1. Open the take's original video (not the 1280×720 trace), step to a frame in the middle of a still held pose, and note its time in ms of video time. That is `tVideo`.
+2. Mark the joint centres by eye, on the skin outline, without looking at the app's skeleton. Use any image tool that gives pixel coordinates.
+   - **Knee** (`kneeFlexion`): the hip (greater trochanter), the knee (centre of the joint, seen from the side) and the ankle (lateral malleolus) of the moving leg.
+   - **Shoulder** (`shoulderElevation`): the moving shoulder and elbow centres, plus both shoulders and both hips, for the trunk midline.
+3. Compute the angle as `docs/definitions.md` defines it, in the image plane. Knee flexion is 180° minus the angle at the knee between hip and ankle, so a straight leg is 0°. Shoulder elevation is the angle at the shoulder between the upper arm and the line from the shoulder midpoint to the hip midpoint.
+4. Write `{ "tVideo": ..., "joint": ..., "deg": ..., "method": "video-goniometry" }`, rounded to 0.5°.
+
+It measures the same image-plane angle as the app, so the angle error shows how well the pose model finds the joints. It does not show the error from the camera's viewpoint that an instrument on the body would. The report says so (`docs/evaluation-report.md`, Method and Limitations). A tool that does steps 2–3 on a video in the browser is open point 8 in PLANS.md (M7 progress).
 
 ### Labeling guide (provisional)
 
