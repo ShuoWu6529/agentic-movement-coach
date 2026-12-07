@@ -200,6 +200,23 @@ def test_delay_must_be_measured_from_frozen_live_logs(scored, dataset, tmp_path)
     assert any(p.startswith("score.py measured no feedback delay") for p in found)
 
 
+def test_delay_needs_measured_cues_not_just_rows(scored, dataset, tmp_path):
+    # PR #26 review: a frozen-build live log with no cue events still gives delay rows (0 cues, "not
+    # measured"); the report must not pass on them (AC 21).
+    _, lock = scored
+    live = tmp_path / "live-no-cues"
+    live.mkdir()
+    log = live_log()
+    log["events"] = [e for e in log["events"] if e["type"] != "cue"]
+    (live / "session-1.json").write_text(json.dumps(log))
+    tables = tmp_path / "no-cues.md"
+    assert score_main([str(dataset.root), "--split", "test", "--lock", str(lock), "--live-logs", str(live), "--out", str(tables)]) == 0
+    text = tables.read_text()
+    assert "| All exercises | 1 | 0 |" in text and "not measured" in text
+    found = report_problems(fill(TEMPLATE, text), text, json.loads(lock.read_text()))
+    assert any(p.startswith("the live logs from the frozen build hold no cue (0 cues, median not measured)") for p in found), found
+
+
 def test_cli_refuses_missing_files(tmp_path, capsys):
     assert main([str(tmp_path / "missing.md")]) == 2
     assert "no such file" in capsys.readouterr().err

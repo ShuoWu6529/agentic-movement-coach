@@ -97,6 +97,20 @@ def _bullets(text: str) -> list[str]:
     return [_norm(ln) for ln in text.splitlines() if ln.startswith("- ") and _norm(ln) != "- None."]
 
 
+def _delay_measured(rows: list[str]) -> list[str]:
+    """AC 21 needs a measured median and worst delay, not just a table: a live log with no cue events still
+    gives rows, with 0 cues and "not measured". Reads the "All exercises" row by its column names."""
+    head = rows[0].split("|")
+    total = next((r.split("|") for r in rows[1:] if r.split("|")[0] == "All exercises"), None)
+    if total is None or "Cues" not in head or "Median at or under 300 ms" not in head:
+        return ["the feedback delay table has no 'All exercises' row with cue counts (AC 21)"]
+    cues = total[head.index("Cues")]
+    verdict = total[head.index("Median at or under 300 ms")]
+    if not cues.isdigit() or int(cues) == 0 or verdict not in ("yes", "no"):
+        return [f"the live logs from the frozen build hold no cue ({cues} cues, median {verdict}): the report cannot state the median and worst feedback delay (AC 21); record live sets in which cues are shown"]
+    return []
+
+
 def report_problems(report: str, tables: str, lock: dict[str, Any] | None) -> list[str]:
     """Everything check_report.py flags. `tables` is score.py's Markdown for the test split; `lock` the committed freeze lock."""
     out: list[str] = []
@@ -144,6 +158,8 @@ def report_problems(report: str, tables: str, lock: dict[str, Any] | None) -> li
         if not rows:
             out.append(f"the tables have no '{tsec}' table")
             continue
+        if tsec == "Feedback delay (AC 21)":
+            out += _delay_measured(rows)
         have = set(_table_rows(rep.get(rsec, "")))
         for r in rows:
             if r not in have:
