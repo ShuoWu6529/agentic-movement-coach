@@ -1,6 +1,6 @@
 # AI Movement Coach pilot: build plan
 
-This is the approved technical plan for v1: architecture, milestone order, the checks for each milestone, and current status. `SPEC.md` holds the requirements and acceptance criteria (AC) and stays the source of truth. Where this plan and `SPEC.md` disagree, `SPEC.md` wins, and this plan is updated.
+This is the technical plan: architecture, milestone order, the checks for each milestone, and current status. Sections 1–12 and milestones M0–M8 are the approved v1 plan, now done. Section 13 is the v2 plan (draft, 2026-12-07), milestones V0–V5, for SPEC §8. `SPEC.md` holds the requirements and acceptance criteria (AC) and stays the source of truth. Where this plan and `SPEC.md` disagree, `SPEC.md` wins, and this plan is updated.
 
 The plan was reviewed against SPEC sections 3–7 before scaffolding, and the changes from that review are included. Values described as config are tuned during the build (O-7), not fixed here. Sections 1–12 were SPEC §8.1–8.12 in SPEC v0.3, and keep the same numbers.
 
@@ -18,6 +18,17 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | M6 Evaluation tooling | **Done** (2026-12-06) | PR #24 merged on 2026-11-30. The last open check, live versus replay on a real clip, passed on 2026-12-06 on the owner's clip (branch `m6-clip-check`): 10 of 10 repetitions both ways, attempt peaks within 1.1°. The check also found and fixed three problems in `extract` and `compare-live` (see **M6 checks**). **Pose trace v2** (owner decision): frames carry the measured brightness (`luma`), written by the live trace export and by `extract`, so a replayed session refuses a dim room at framing as the live app does (M5 open point 2 closed); v1 traces are still read. **`replay`** (`scripts/replay.mjs`, on the app's core in Node through Vite's module runner): one trace, or a dataset split into `log.json` per video; byte-identical logs for the same trace, config and commit; stops on an invalid config. Your M5 trace replays to the same attempts, cues and count as its live log. **`extract`** (`scripts/extract.mjs`): decodes a video in Playwright's Chromium one frame at a time and runs the app's `PoseEngine` and brightness measure on each frame. Trace `t` is media time; it fails if a frame is skipped; CPU delegate by default; optional padded `.y4m` for the fake camera. **`compare-live`** (`scripts/compare-live.mjs`): the clip live on the production build through Chrome's fake camera against `extract` + `replay`. **Python** (`eval/`): `validate_logs.py` (schema, config hash, the app's log invariants with identical messages), `validate_dataset.py` (layout, labels, consent IDs, dev/test separation by ID and content, test-only volunteer; `--complete` for M8 coverage), `score.py` (AC 24–26 tables, delay from live logs, freeze-lock refusal on the test split). Session-log and trace JSON Schemas and the rule list are generated from the zod schemas (`npm run gen:schemas`, drift-tested). Scoring definitions added to `docs/definitions.md` (owner decision). **Dry run** (`npm run eval:dry-run`): a synthetic dataset with known answers through replay, `validate_dataset.py` and `score.py`, producing the AC 24 table for both splits. 276 Vitest tests (28 new), 61 pytest tests, 14 Playwright tests (4 new); pytest joins CI. See **M6 checks** below. The live-versus-replay check is recorded below. |
 | M7 Development recordings, tuning and freeze | **Done** (2026-12-07): config frozen as `1.0.0-frozen` at commit `5c859209da7e`, lock committed. PR #30 merged with a merge commit (`6832585`), so the locked commit is in `main`'s history, and the tag `config-1.0.0-frozen` is pushed and points to it. Still open, not part of the exit: the therapist review (SPEC O-4b, before M8 test labels). | PR #25 merged on 2026-12-04. Updated on 2026-12-06 after M6 closed: every take is extracted with `--fit 1280x720`, and `validate_dataset.py` refuses a larger trace; and an exercise's thresholds are tuned only after a team-member clip of it passes `compare-live` (shoulder raise passed in M6; knee extension and sit-to-stand open). 69 pytest tests (2 new); 288 Vitest tests. Later on 2026-12-06 the owner deferred the therapist and the minimum device spec. SPEC O-4 was split into O-4a (volunteers, recruited and assigned) and O-4b (therapist, still open). The **(confirm)** items became **(provisional)** best guesses, and the research team labels development takes with a provisional labeling guide (`docs/recording-protocol.md` §6). Earlier: O-4 and O-5 resolved by the owner on 2026-12-02 and recorded in SPEC Decided (O-4 corrected on 2026-12-06), which lifts the gate on recording volunteers. Also on 2026-12-06: the owner reduced SPEC R-E6 and AC 26 to one lighting condition (two camera positions still), so there are no lamp takes, and on 2026-12-07 dropped the knee-extension alternate position; and `compare-live` passed for sit-to-stand; knee extension did not MATCH on two clips, and the owner accepted the second on 2026-12-07 (see **M7 progress**). Later the same day the owner amended R-E1, AC 22, R-E3 and O-3: fewer volunteers than planned, the same person in both splits, reference angles by video goniometry (no goniometer), and the owner's check clips reused as development takes. On 2026-12-07 the owner closed the development split at six takes, the thresholds were swept and kept, and the config was frozen as `1.0.0-frozen` (see **M7 progress**). Earlier that day the six development takes were recorded and labeled, the knee engine got a grace period against the model's leg confusion (config v4, `0.5-dev`; see **M7 progress**), and `npm run goniometry` was added for reference angles (open point 8); 302 Vitest tests. Built: **`docs/recording-protocol.md`** (camera positions and alternates, two lighting conditions, the 10 s calibration lead-in, planned variations, held poses for angle readings, naming, take sheet, labels; items for the therapist marked **(confirm)**); **`npm run tune`** (candidate configs replayed and scored on a copy of the development split, `comparison.md`; never opens `test/`, refuses `--split test`); **`npm run freeze`** (CI: `targets.json` must match `eval/freeze.lock.json`, and a frozen `configVersion` needs a lock; `--write` writes the lock once, for a clean commit with a frozen config; `--require-tag` also checks the tag and the config at the locked commit); **`replay --split test`** refused unless the lock names this clean commit and config; **`docs/evaluation-report.md`** template, with its sections and limitations checked by pytest (AC 27). 284 Vitest tests (8 new), 67 pytest tests (6 new). See **M7 progress** below. |
 | M8 Test recordings, labels, scoring and report | **Done** (2026-12-07): test split scored once, report written, `check_report.py` passes, report accepted by the owner | PR #26 (`m8-test-prep`) and PR #32 (`m8-ai-labels`, the AI labeler) merged on 2026-12-07. Six test takes recorded on 2026-12-07, labeled by two independent AI passes, with reference angles by video goniometry marked by the agent at the owner's request; they are in `data/eval/test/` and `validate_dataset.py --complete` passes (see **M8 progress**, "Test takes and labels"). No therapist can be recruited (owner, 2026-12-07): SPEC R-E5, AC 23 and O-4b now accept an AI labeler under the written guide, with a second independent AI pass for agreement (see **M8 progress**). Built: on the test split `score.py` counts only live logs from the locked config and commit toward feedback delay, and lists the rest (owner decision, 2026-12-03; M7 open point 3); `validate_dataset.py` refuses a test label with hand-counted repetitions but no therapist attempts, or with the provisional research-team note (AC 23, O-4b); `score.py` lists the reference-angle methods used and says its scores come from replays at the video's frame rate (M7 open point 4); **`eval/check_report.py`** checks the filled-in report against `score.py`'s test-split tables and the committed lock (owner decision, 2026-12-03); the report template's placeholders are marked **To fill in (M8)**, and it gains a fixed limitation on replayed scores; the M8 order is written in `eval/README.md` ("Test split and report") and `docs/recording-protocol.md` §8. 69 → 109 pytest tests. See **M8 progress** below. |
+
+**v2** (SPEC §8, plan in §13):
+
+| Milestone | State | Evidence |
+|---|---|---|
+| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`). The owner chose spoken cues and a set-up guide as the extra features (SPEC V2-3, was O-14). The owner accepted the proposals for O-13 (head to knees for shoulder raise, head to ankles otherwise), O-15 (video in memory, optional download) and O-16 (no movement-logic fixes) the same day; SPEC Decided. Next: the golden fixtures and `npm run equivalence`. |
+| V1 Design system and shell | Planned | |
+| V2 Hands-free set-up and set-up guide | Planned | |
+| V3 Recording and timestamped review | Planned | |
+| V4 Spoken cues | Planned | |
+| V5 Release | Planned | |
 
 ### M1 manual checks (passed 2026-11-27)
 
@@ -899,3 +910,163 @@ These are not needed for any acceptance criterion before the milestone shown:
 - Contrast measure: dropped; mean brightness only.
 - World-landmark angles: only for exercises where live testing shows image-plane angles fail.
 - One-Euro smoothing filter: an exponential moving average unless development data needs more.
+
+## 13. Version 2 plan (draft, 2026-12-07)
+
+For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1 design point, this section says so.
+
+### 13.1 What changes and what stays
+
+| Area | v2 change | Where |
+|---|---|---|
+| Movement logic (engines, rules, cue gate, per-frame gate, calibration) | **None** (SPEC G-2). | `src/core/exercises`, `rules`, `reliability.ts`, `calibration.ts` untouched |
+| Framing | Whole-body condition added to the pass (R-V3): head (nose), both shoulders, hips, knees and ankles inside `tracking.boundsMargin`, for `framing.stableMs`; for shoulder raise, head to knees without the ankles (SPEC O-13). Positions only; visibility stays on the required joints. Message names the lowest missing part. | `src/core/framing.ts`, new "Whole-body framing" section in `docs/definitions.md` |
+| Start and resume | Live `SetRunner` calls the same `stepWithAutoAdvance` (`src/core/session/replay.ts`) that replay uses, with `{ start: true, resume: true }`. The Start set and Resume buttons go. Live and replay then start and resume on the same frame by construction. | `src/app/session/setRunner.ts`, `SessionScreen.tsx` |
+| Config | **None.** `targets.json` stays `schemaVersion` 4, `1.0.0-frozen`, and `npm run freeze` keeps passing. Recording, voice and similar choices are app preferences, not therapist targets, so they are not in `targets.json`. | |
+| Session log | v3: optional `recording: { startT: number; mimeType: string }` (`startT` on the log clock, ms), and an optional `spokenAt` on `cue` events (log clock, ms) when cues are spoken. v2 logs still validate. No field removed or renamed; frame rows, events, rule IDs and delay timestamps unchanged. | `src/core/log`, `npm run gen:schemas`, `eval/coach_eval` (accept v3) |
+| Pose trace | None. The in-memory trace the app already keeps (`SetRunner.traceFrames`) draws the review overlay. | |
+| Video | New `VideoRecorder` edge around `MediaRecorder` on the camera's `MediaStream`. | `src/pose/videoRecorder.ts` |
+| Speech | New `Speaker` edge around `speechSynthesis`, driven by the shown cue and phase changes the live store already publishes. It reads, never decides: nothing in `src/core/` changes for it. | `src/app/speech/` |
+| Set-up guide | Per-exercise guide component with original SVG illustrations and the checklist; text in one module so the patient-text check reads it. | `src/app/screens/SetupGuide.tsx` |
+| UI | Design tokens, app shell with step indicator, Set-up screen, far-readable set view, Review screen, record and speak choices. | `src/app/` |
+
+### 13.2 Design notes
+
+**Visual design (R-V1, R-V2).** CSS custom properties in `src/app/global.css` for colour, type scale, spacing, radius and focus ring; CSS modules keep using them (no UI kit, C-8). A neutral, calm palette with one accent; status colours (good, adjust, can't see you) are never the only signal and keep text labels. Self-hosted variable font or the system font stack; no CDN. One app shell: header (app name, step indicator), main area, and the disclaimer as a fixed, legible strip, not small print. The set view puts counter, hold timer and cue in a side panel beside the video at 1280×720 (counter ≥ 96 px, cue ≥ 32 px), so nothing covers the body. Original illustrations only (C-8). A content security policy in `index.html` (`default-src 'self'`; `media-src 'self' blob:`; `img-src 'self' blob: data:`; `script-src 'self' 'wasm-unsafe-eval'`; `connect-src 'self'`) backs up C-2 and AC 35; check that MediaPipe's wasm and model loading still work under it.
+
+**Set-up screen (R-V3).** The mirrored live picture with a body outline drawn for the exercise's camera view, and one message at a time in priority order (camera too slow, room too dim, head or feet out of the picture, required joint not visible, wrong side facing, hold still). When framing passes, the screen says "Great — hold still" and calibration starts by itself.
+
+**Hands-free start and resume (R-V4, R-V5).** No new timers: calibration already needs a still hold of `calibration.durationMs`, and the countdown is `countdownSeconds`, so the patient has time to settle. The whole-body check also stops a patient sitting at the laptop from starting by accident, since head to ankles cannot be in the picture from there. End set gets a key (Escape) besides the button.
+
+**Set-up guide (R-V11).** Shown after the exercise and side are chosen, before the camera starts, with a "How to set up" link on the Set-up screen. One illustration per exercise and camera view: a top-down sketch (laptop, chair, patient, distance about 2–3 m, angle) and a side sketch (camera height), matching `docs/recording-protocol.md` §2. The checklist comes from what went wrong in v1: backlit knee takes (M8), loose trousers moving the ankle landmark (M8), shoulder takes framed without the feet, and the head leaving the picture when standing up from the chair. No measurement drives it, so it adds no threshold and cannot block a set.
+
+**Spoken cues (R-V10).** A `Speaker` subscribes to the live store. On a newly shown cue it speaks the registry text; on a repetition, the count; on phase changes, the calibration, countdown, "can't see you well" and set-complete prompts. Each new utterance cancels the one in progress (`speechSynthesis.cancel()`), so speech never lags the screen. When the shown cue is cleared, or the phase becomes `trackingLost`, it cancels at once, and while tracking is unreliable it speaks only status messages (R-S1). Voices: `getVoices()` filtered to `localService: true`, preferring the browser's language; with none, the choice is disabled with an explanation. `spokenAt` is the utterance's `start` event mapped to the log clock. The phase prompts are new patient text, checked by `test/patientText.test.ts`. Speaking happens outside the frame loop, so it adds no per-frame work.
+
+**Recording (R-V6).** `MediaRecorder` on the same `MediaStream` the pose engine reads, started at the countdown and stopped at the set's end (or End set, or leaving). Format: `video/mp4` if `MediaRecorder.isTypeSupported` says so (desktop Chrome supports it), else `video/webm`. `videoBitsPerSecond` 2.5 Mbps, about 19 MB a minute; recording stops with a message at 10 minutes. Chunks are kept in memory and joined into one `Blob` at the end; an object URL serves the review and the download, and is revoked on delete. Leaving the summary or review, starting another set or reloading asks first (`beforeunload` while a video exists) and then drops the blob. Nothing touches IndexedDB, OPFS, Cache Storage or `localStorage`. The download's file name carries the exercise, side and time, like the session log's, and no personal details.
+
+**Alignment (R-V8, AC 34).** The log clock is the session's (`requestVideoFrameCallback` `captureTime`, ms from session start). `recording.startT` is the log-clock time of the recorder's `start` event. An event at log time `t` is at video time `(t − startT) / 1000` s. The error is the encoder's start latency, which the V3 check measures; if it is over 100 ms, correct it with the first chunk's timing or a measured offset, and record which.
+
+**Review (R-V7).** A `<video>` element (mirrored like the live view) with the overlay canvas drawn from the in-memory trace frame nearest the video time. Timeline under the video: repetition ticks from `attempt` events with `counted: true`, cue markers from `cue` events at `shownAt` with the registry text, shaded tracking-loss spans from `tracking_lost` to `tracking_recovered`. Beside it, the same events as a list with times; selecting one seeks to 2 s before it. Positive cues and advice cues are styled differently; status messages are not listed. Everything comes from the session log; the review runs no exercise logic.
+
+### 13.3 Data rules for v2
+
+- **Allowed:** development videos, traces, labels and logs in `data/eval/dev/`; the team's own live traces and logs (`data/live-traces/`, `data/eval/live/`, `data/m2-manual/`, `data/m3-manual/`, `data/m5-manual/`, `data/m6-clip/`, `data/m7-compare-live/`); synthetic traces.
+- **Not allowed:** anything in `data/eval/test/` or `data/test-frames/` for design, tuning, debugging or demos (SPEC G-3). The one look on 2026-12-07 is recorded in SPEC O-13.
+- Nothing new goes into `data/` except v2 check outputs (equivalence reports, fake-camera logs, recorded check videos of team-member clips), and none of it is committed (C-4, `check:data`).
+
+### 13.4 Milestones
+
+Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first so the new Set-up, guide and Review screens are built in it once. If time runs out, cut in this order: the review overlay (keep video, timeline and list), the set-up body outline (keep the messages), then V4; and draw the guide's illustrations as simple diagrams rather than drop the guide. The safety, privacy and equivalence checks are never cut. Every milestone keeps CI green as in §8.
+
+#### V0 — Baseline and guardrails
+
+**Scope:** SPEC v0.4 and this plan reviewed by the owner; O-13 to O-16 decided (2026-12-07). Golden results for the synthetic fixtures (attempts, counts, cues per attempt) generated at the `config-1.0.0-frozen` tag and committed under `fixtures/golden/`, with a Vitest test that the current core matches them (runs in CI). `npm run equivalence` (`scripts/equivalence.mjs`): replays the allowed traces (§13.3) with the tag's core (from a worktree) and the current core, and writes a table of differences (E-V1). v2 baseline logs go to `data/v2-baseline/`.
+
+**Exit:** the golden test and `npm run equivalence` pass on unchanged code (zero differences).
+
+#### V1 — Design system and shell
+
+**Scope:** R-V1, R-V2, R-V9 for existing screens. Tokens, app shell, step indicator, every existing screen restyled, set view laid out for distance, keyboard and focus, CSP.
+
+**Exit:** AC 38 on existing screens; owner approves screenshots.
+
+**Checks:**
+- Playwright with `@axe-core/playwright` (new dev dependency, pinned) on every phase through the fake camera: no contrast or keyboard violations; the disclaimer visible.
+- Playwright screenshots of each phase at 1280×720 and 1920×1080, saved as artifacts for the owner's review (not compared pixel for pixel).
+- Size check of counter and cue text at 1280×720.
+- `test/patientText.test.ts` still passes, and covers any new text.
+- All existing Vitest and Playwright tests pass with updated selectors only; no behaviour change.
+
+#### V2 — Hands-free set-up and set-up guide
+
+Follows SPEC O-13 (whole-body joints) and O-16 (no movement-logic fixes).
+
+**Scope:** R-V3, R-V4, R-V5, R-V11. Whole-body framing and its definition, Set-up screen, set-up guide, auto start and resume in `SetRunner`, buttons removed, Escape ends the set.
+
+**Exit:** AC 30, 31, 32, 37 and 40.
+
+**Checks:**
+- Unit: framing does not pass with the head or the feet (the knees for shoulder raise) out of the picture, and shoulder raise passes with the ankles out, and the required joints visible; passes with the far leg hidden by the near one but inside the frame; names the missing part; the same check before resume.
+- Session and component: a trace reaches the set with no input; no Start or Resume button; leaving before the set returns to set-up; auto resume keeps completed repetitions and discards the attempt (re-run of the AC 16–18 tests and the randomized no-cue test).
+- `npm run equivalence` on all allowed traces: every difference listed with its cause; any difference not caused by the start or resume frame blocks the milestone.
+- Playwright: a development clip through the fake camera (`.y4m` from `extract`) reaches the active phase with no click; a clip cut so the feet leave the picture stays in set-up.
+- Disclose which development takes start later (or not at all) under the whole-body rule, with times.
+- Set-up guide: component test that each exercise and side shows its guide before the camera starts, that it opens again from set-up, and that a set starts with the guide never opened (AC 40); the guide's text passes the patient-text check; the owner checks the illustrations against `docs/recording-protocol.md` §2.
+
+#### V3 — Recording and timestamped review
+
+Follows SPEC O-15 (memory only, optional download).
+
+**Scope:** R-V6, R-V7, R-V8. Record choice, `VideoRecorder`, recording indicator, log v3 and its consumers, Review screen, download and delete, leave warnings.
+
+**Exit:** AC 33–36; E-V3 within limits.
+
+**Checks:**
+- Unit: video-time mapping; log v3 schema, generated JSON Schema, invariants unchanged; v2 logs still validate. pytest: `validate_logs.py` and `score.py` accept v3 logs.
+- Component: recording off by default; with it off, no `MediaRecorder` is constructed (spy); timeline built from a fixture log places every cue, repetition and tracking-loss span, and none of the advice markers falls in a tracking-loss span.
+- Playwright on the build, fake camera, development clip:
+  - recording on: indicator visible from countdown to end; Review plays; markers equal the log's events;
+  - alignment: a clip with a frame number coded in a corner block; at each cue marker, the review's frame and the frame the app processed at `shownAt` differ by 3 frames or fewer (100 ms at 30 fps);
+  - network: from the first frame to the end of the review, no request at all; before that, only same-origin static files;
+  - reload or delete: the object URL no longer loads;
+  - download: the file plays in Chromium, and its duration matches the set's within 1 s.
+- E-V3: median cue delay (onset to shown) on the same clip with recording on and off; recording on adds no more than 30 ms to the median and the framing frame-rate check still passes. Reported in the V3 status, not as an AC 21 result.
+
+#### V4 — Spoken cues
+
+Chosen by the owner (SPEC V2-3).
+
+**Scope:** R-V10. Speak choice on the exercise list, `Speaker`, on-device voice selection, `spokenAt` in the log (v3, with V3's schema change; if V3 is cut, V4 makes the v3 change itself).
+
+**Exit:** AC 39.
+
+**Checks:**
+- Unit and component, with a fake `speechSynthesis`: off by default; each shown cue, repetition and phase prompt speaks once with the registry text; a newer message cancels the older one; on `trackingLost` or a cleared cue the speech is cancelled in the same frame; the randomized no-cue-on-unreliable-frame test extended to assert that no advice or positive cue is spoken on an unreliable frame (R-S1); with only network voices, the choice is disabled and says why; `spokenAt` is logged and the log validates.
+- `test/patientText.test.ts` covers the new spoken prompts.
+- Playwright, fake camera with a stubbed `speechSynthesis` (headless Chromium has no voices): the spoken sequence for a development clip matches the log's shown cues and repetitions in order.
+- Real voices and audible delay are not checked automatically. The optional V5 owner run checks them; if it is skipped, the README says spoken cues were checked only with a stubbed voice.
+
+#### V5 — Release
+
+**Scope:** README for v2 (hands-free set-up, recording and review, privacy note on video), v2 note in `docs/evaluation-report.md` (E-V4; `check_report.py` still passes), AGENTS.md and this plan updated, `npm run equivalence` final run, clean-clone check as in M5.
+
+**Exit:** CI green; owner sign-off. **Optional, if time allows:** the owner runs one set per exercise on the laptop webcam to see hands-free start, spoken cues and review live, keeping nothing for evaluation. If skipped, the README and the report's v2 note say the v2 features were checked only through the fake camera.
+
+### 13.5 Acceptance-criteria verification (v2)
+
+| AC | How it is checked |
+|---|---|
+| 30 | U: session reaches active with no input. C: no Start button. E: fake-camera clip reaches active with no click. |
+| 31 | U: framing with head or feet (knees for shoulder raise) out and required joints in; shoulder raise passes with the ankles out. E: clip with the feet cut. |
+| 32 | U: auto resume keeps repetitions, discards the attempt. C: no Resume button. E: replayed dropout resumes with no click. |
+| 33 | C: off by default; no `MediaRecorder` when off. |
+| 34 | C: timeline from a fixture log. E: markers and frame-coded alignment. |
+| 35 | E: request log during set and review; reload and delete. D: code review against the CSP and C-2. |
+| 36 | E: download plays and matches duration. U/S: log v3 validates (`validate_logs.py`). |
+| 37 | U: golden synthetic results in CI. S: `npm run equivalence` on the allowed traces. |
+| 38 | E: axe on every phase; text size check. C: disclaimer in every phase, including Set up and Review. |
+| 39 | U/C: fake `speechSynthesis`: off by default, speaks shown cues and counts, cancels on tracking loss, nothing advice spoken on unreliable frames, no on-device voice disables the choice. E: stubbed voice sequence matches the log. M (optional): real voice in the V5 owner run. |
+| 40 | C: guide per exercise before the camera, reopened from set-up, never blocks. D: illustrations against the recording protocol. |
+
+### 13.6 Candidate extra features (SPEC V2-3, was O-14)
+
+The owner chose 1 and 2 on 2026-12-07 (V4 and V2). 3–5 are not in v2. None needs new recordings. In order of value for a patient alone at a laptop, given the time:
+
+| # | Feature | Why it helps | Cost | Notes |
+|---|---|---|---|---|
+| 1 | **Spoken cues and counts** (optional) — chosen | The patient is 2–3 m away and looking at their own body, not the screen. | S–M | Changes SPEC C-6. Web Speech API with on-device voices only (`localService: true`); some Chrome voices are network voices and would send cue text off the device. Same rule IDs and gate: nothing is spoken while tracking is unreliable. Spoken delay is logged but not an AC 21 result. |
+| 2 | **Set-up guide per exercise** — chosen | Most v1 failures were set-up: backlit knee takes, shoulder takes framed without feet, head leaving the picture on sit-to-stand. | S | An illustration of camera height, distance and angle, and a short checklist ("no bright window behind you"). Advice only: it never blocks a set, so it adds no threshold. |
+| 3 | **Remember my choices** | Fewer clicks each time. | S | Exercise, side, record and voice choices in `localStorage`; no results or personal data, so C-7 still holds. |
+| 4 | **Session plan** | One start for a whole routine, e.g. left knee then right knee, with a rest timer and hands-free moves between sets. | M | One session log per set as now; a combined summary at the end. |
+| 5 | **Printable summary** | Something to show the therapist. | S | Print stylesheet ("Save as PDF"); same wording rules and disclaimer. |
+
+Not recommended for v2: gesture controls (new detection logic with no data to check false triggers), history across sessions (C-7, privacy), and fixes to the movement logic (SPEC G-2, O-16).
+
+### 13.7 Decisions that are expensive to change (v2)
+
+| Decision | What depends on it | Settle by |
+|---|---|---|
+| Whole-body joint list per exercise (O-13) | AC 31, the equivalence differences | Decided 2026-12-07 |
+| Session log v3 `recording` block | Review, `validate_logs.py` | Before V3 |
+| Video kept in memory only (O-15) | Privacy statement, README | Decided 2026-12-07 |
+| Movement logic frozen (G-2, O-16) | Whether v1's report describes v2 | Decided 2026-12-07 |
