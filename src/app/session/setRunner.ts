@@ -5,6 +5,12 @@
 // v2 (SPEC R-V4, R-V5): the set starts and resumes by itself, through the same `stepWithAutoAdvance`
 // that replay uses, so the camera and a replay of its trace start and resume on the same frame by
 // construction. There is no Start set or Resume action; End set (button or Escape) remains.
+//
+// v2 (SPEC R-V6): when the patient chose to record, the camera's video is recorded from the countdown
+// that leads into the set until the set ends. If the countdown returns to set-up before the set has
+// started (tracking lost), that recording is dropped and the next countdown starts a new one (owner,
+// 2026-12-08). At the end the recorder is stopped before the camera, so its last data is kept. The
+// recorder only watches the phases; it changes nothing in the set.
 
 import type { TargetsConfig } from '../../core/config/schema';
 import type { PoseFrame } from '../../core/pose';
@@ -14,18 +20,37 @@ import { SetSession, type SetResult, type SetSnapshot } from '../../core/session
 import { TRACE_SCHEMA_VERSION, type PoseTrace, type TraceFrame } from '../../core/trace/schema';
 import { startWatchdog, stallMsFor, type Watchdog } from '../../pose/watchdog';
 import type { FrameSource } from '../../pose/types';
+import type { RecordedVideo } from '../../pose/videoRecorder';
 import { drawPose, type Ctx2d } from '../components/overlay';
-import { LiveStore, type LiveView } from './liveStore';
+import { LiveStore, type LiveView, type RecordingState } from './liveStore';
 import type { Selection } from './phase';
 
 export interface RunnerCallbacks {
   onPhase(phase: Exclude<SetPhase, 'summary'>): void;
   /** Calibration was interrupted by unreliable tracking (true), or restarted once tracking was back (false). */
   onCalibrationInterrupted?(interrupted: boolean): void;
-  onFinish(result: SetResult, trace: PoseTrace | null): void;
+  /** `video` is the recorded video when the patient chose to record and it worked, else null. */
+  onFinish(result: SetResult, trace: PoseTrace | null, video: RecordedVideo | null): void;
   /** A replay ran out of frames before the set started. */
   onSourceEnded?(): void;
 }
+
+/** The part of `VideoRecorder` the runner uses (a fake in tests). */
+export interface RecorderLike {
+  start(): void;
+  stop(): Promise<RecordedVideo | null>;
+  discard(): void;
+  readonly active: boolean;
+}
+
+/** Turns recording on for this set: `create` makes a recorder on the camera's stream (R-V6). */
+export interface RecordingOption {
+  create(events: { onLimit(): void; onError(message: string): void }): RecorderLike;
+}
+
+const revoke = (video: RecordedVideo | null) => {
+  if (video && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(video.url);
+};
 
 const nextFrame: (cb: () => void) => void =
   typeof requestAnimationFrame === 'function' ? (cb) => requestAnimationFrame(() => cb()) : (cb) => setTimeout(cb, 16);
@@ -42,6 +67,10 @@ export class SetRunner {
   private interrupted = false;
   private finished = false;
   private stopped = false;
+  private setStarted = false;
+  private recorder: RecorderLike | null = null;
+  private recordingState: RecordingState = 'off';
+  private recordingProblem: string | null = null;
 
   constructor(
     private readonly config: TargetsConfig,
@@ -49,6 +78,7 @@ export class SetRunner {
     private readonly source: FrameSource,
     private readonly cb: RunnerCallbacks,
     private readonly auto: AutoAdvance = { start: true, resume: true },
+    private readonly recording: RecordingOption | null = null,
   ) {
     this.session = new SetSession({ config, exercise: selection.exercise, side: selection.side, video: source.info.size });
     this.joints = this.session.joints;
@@ -88,6 +118,9 @@ export class SetRunner {
   stop(): void {
     this.stopped = true;
     this.watchdog?.stop();
+    // Leaving mid-set (Back, unmount) drops any recording in progress (R-V6).
+    this.recorder?.discard();
+    this.recorder = null;
     this.source.stop();
   }
 
@@ -119,14 +152,36 @@ export class SetRunner {
     if (phase === 'summary') {
       if (this.finished) return;
       this.finished = true;
-      this.stop();
       const result = this.session.result();
-      if (result) this.cb.onFinish(result, this.trace());
+      const recorder = this.recorder;
+      this.recorder = null;
+      if (!recorder) {
+        this.stop();
+        if (result) this.cb.onFinish(result, this.trace(), null);
+        return;
+      }
+      // Stop the recorder first and the camera after it, so the video keeps its last chunk. Frames
+      // that arrive meanwhile are ignored (finished).
+      this.watchdog?.stop();
+      void recorder.stop().then(
+        (video) => {
+          if (this.stopped) return revoke(video);
+          this.stop();
+          if (result) this.cb.onFinish(result, this.trace(), video);
+          else revoke(video);
+        },
+        () => {
+          if (this.stopped) return;
+          this.stop();
+          if (result) this.cb.onFinish(result, this.trace(), null);
+        },
+      );
       return;
     }
     if (phase !== this.lastPhase) {
       this.lastPhase = phase;
       this.interrupted = false;
+      this.onRecordingPhase(phase);
       this.cb.onPhase(phase);
     }
     const interrupted = phase === 'calibration' && snap?.phase === 'calibration' && snap.calibrationText !== null;
@@ -137,10 +192,59 @@ export class SetRunner {
     if (snap) this.store.publish(this.view(snap, phase));
   }
 
+  /**
+   * What to tell the patient about a recording they chose that did not give a full video: it failed,
+   * or stopped at the 10-minute limit. Null when recording was not chosen or worked as expected.
+   */
+  recordingNote(video: RecordedVideo | null): string | null {
+    if (!this.recording) return null;
+    if (this.recordingState === 'failed') return `${this.recordingProblem ?? 'The video could not be recorded.'} This set has no video.`;
+    if (this.recordingState === 'limit') return 'Recording stopped after 10 minutes, so the video shows the first 10 minutes of the set.';
+    if (this.setStarted && !video) return 'The video could not be saved. This set has no video.';
+    return null;
+  }
+
+  /** Starts, keeps or drops the recording as the set's phase changes (R-V6; owner, 2026-12-08). */
+  private onRecordingPhase(phase: SetPhase): void {
+    if (phase === 'active') this.setStarted = true;
+    if (!this.recording || this.setStarted) return;
+    if (phase === 'countdown' && !this.recorder && this.recordingState !== 'failed') {
+      const recorder = this.recording.create({
+        onLimit: () => this.setRecordingState('limit'),
+        onError: (message) => {
+          this.recordingProblem = message;
+          this.setRecordingState('failed');
+        },
+      });
+      this.recorder = recorder;
+      this.recordingState = 'on';
+      recorder.start(); // a recorder that cannot start reports it through onError, which sets 'failed'
+    } else if (phase === 'framing' && this.recorder) {
+      // Back to set-up before the set started: this recording is dropped; the next countdown starts anew.
+      this.recorder.discard();
+      this.recorder = null;
+      this.recordingState = 'off';
+    }
+  }
+
+  private setRecordingState(state: RecordingState): void {
+    this.recordingState = state;
+    if (state === 'failed' || state === 'limit') {
+      if (state === 'failed') {
+        this.recorder?.discard();
+        this.recorder = null;
+      }
+      const snap = this.session.snapshot;
+      if (snap && !this.finished) this.store.publish(this.view(snap, this.session.phase));
+    }
+  }
+
   private view(s: SetSnapshot, phase: SetPhase): LiveView {
     const same = s.phase === phase;
     return {
       phase,
+      recording: this.recordingState,
+      recordingProblem: this.recordingProblem,
       resuming: this.session.isResuming,
       trackingOk: s.gate.ok,
       framingText: same ? s.framingText : null,

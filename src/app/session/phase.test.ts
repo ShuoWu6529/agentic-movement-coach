@@ -84,7 +84,7 @@ describe('phase reducer', () => {
 
   it('reaches the summary only from a started set', () => {
     const framing = walk(toFraming);
-    const finished = { result: {} as never, meta: {} as never, trace: null };
+    const finished = { result: {} as never, meta: {} as never, trace: null, video: null, recordingNote: null };
     expect(phaseReducer(walk([...toFraming, { type: 'setPhase', phase: 'calibration' }]), { type: 'finished', finished }).phase).toBe('calibration');
     expect(phaseReducer(walk([...toFraming, { type: 'setPhase', phase: 'calibration' }, { type: 'setPhase', phase: 'countdown' },
       { type: 'setPhase', phase: 'active' }]), { type: 'finished', finished }).phase).toBe('summary');

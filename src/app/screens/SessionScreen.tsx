@@ -15,7 +15,8 @@ import type { FrameSource } from '../../pose/types';
 import type { AppDeps } from '../deps';
 import type { PhaseAction, PhaseState } from '../session/phase';
 import { useLiveView, type LiveView } from '../session/liveStore';
-import { SetRunner } from '../session/setRunner';
+import { SetRunner, type RecordingOption } from '../session/setRunner';
+import { VideoRecorder } from '../../pose/videoRecorder';
 import { BodyOutline } from '../components/BodyOutline';
 import { SetupGuideDialog } from './SetupGuide';
 import ui from '../components/ui.module.css';
@@ -41,25 +42,34 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
           source.stop();
           return;
         }
-        runner = new SetRunner(
+        // Recording only when the patient chose it, and only from the camera's own stream (R-V6).
+        const stream = source.stream;
+        const now = source.now;
+        const recording: RecordingOption | null =
+          selection.record && stream && now
+            ? { create: (events) => new VideoRecorder(stream, { now, onLimit: events.onLimit, onError: events.onError }) }
+            : null;
+        const r = (runner = new SetRunner(
           config,
           selection,
           source,
           {
             onPhase: (phase) => dispatch({ type: 'setPhase', phase }),
             onCalibrationInterrupted: (interrupted) => dispatch({ type: 'calibrationInterrupted', interrupted }),
-            onFinish: (result, trace) => {
+            onFinish: (result, trace, video) => {
               const meta: SessionMeta = {
                 app: { version: __APP_VERSION__, gitSha: __GIT_SHA__ },
                 config: { hash: configHash, value: config },
                 device: { userAgent: navigator.userAgent, camera: source.info.camera, clock: source.info.clock() },
                 model: source.info.model,
               };
-              dispatch({ type: 'finished', finished: { result, meta, trace } });
+              dispatch({ type: 'finished', finished: { result, meta, trace, video, recordingNote: r.recordingNote(video) } });
             },
             onSourceEnded: () => setReplayEnded(true),
           },
-        );
+          undefined,
+          recording,
+        ));
         dispatch({ type: 'sourceReady' });
         setRunning({ runner, source });
       },
@@ -154,6 +164,7 @@ function LiveSet({
             aria-label="Skeleton overlay"
             data-required-joints={runner.joints.join(',')}
           />
+          <RecordingBadge view={view} />
           {settingUp && (
             <BodyOutline
               exercise={exercise}
@@ -367,6 +378,23 @@ function Hud({
     case 'permission':
       return null;
   }
+}
+
+/**
+ * The recording indicator (R-V6, AC 34): in the picture's top corner, away from the body, for as long
+ * as the video is recorded; it also says when recording stopped at the limit or failed.
+ */
+function RecordingBadge({ view }: { view: LiveView | null }) {
+  const state = view?.recording ?? 'off';
+  if (state === 'off') return null;
+  const text =
+    state === 'on' ? 'Recording' : state === 'limit' ? 'Recording stopped after 10 minutes' : 'Not recording: the video could not be recorded';
+  return (
+    <p role="status" aria-label="Video recording" className={styles.recording} data-state={state}>
+      {state === 'on' && <span className={styles.recDot} aria-hidden="true" />}
+      {text}
+    </p>
+  );
 }
 
 /** The far-reading panel beside the video (R-V2): large type, high contrast, never over the body. */

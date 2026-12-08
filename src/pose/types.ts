@@ -20,6 +20,8 @@ export interface FrameSource {
   info: SourceInfo;
   /** The live preview, when there is one. */
   video: HTMLVideoElement | null;
+  /** The camera's MediaStream, for the optional video recording (R-V6); absent for a trace. */
+  stream?: MediaStream;
   /** Mirror the preview (and overlay with it) for a user-facing camera. Data stays unmirrored. */
   mirrored: boolean;
   /** Current time on the frame clock (ms from session start), or null for a source without a live clock. */

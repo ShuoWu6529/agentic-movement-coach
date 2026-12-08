@@ -6,8 +6,17 @@ import type { CalibrationStage } from '../../core/exercises/exercise';
 import type { SetPhase } from '../../core/session/phases';
 import type { RuleId } from '../../core/rules/registry';
 
+/**
+ * The optional video recording (R-V6): off (not chosen, or not started yet), on, stopped at the
+ * 10-minute limit, or failed (the set goes on without a video).
+ */
+export type RecordingState = 'off' | 'on' | 'limit' | 'failed';
+
 export interface LiveView {
   phase: SetPhase;
+  recording: RecordingState;
+  /** Why recording failed, when it did. */
+  recordingProblem: string | null;
   resuming: boolean;
   trackingOk: boolean;
   framingText: string | null;
@@ -41,7 +50,7 @@ function sameDiscrete(a: LiveView, b: LiveView): boolean {
     a.shown === b.shown && (a.holdRemainingS === null) === (b.holdRemainingS === null) &&
     (a.angle === null) === (b.angle === null) && a.calibrationStage === b.calibrationStage &&
     a.calibrationText === b.calibrationText && a.lastRiseS === b.lastRiseS && a.lastLowerS === b.lastLowerS &&
-    a.finishing === b.finishing && a.lostText === b.lostText
+    a.finishing === b.finishing && a.lostText === b.lostText && a.recording === b.recording
   );
 }
 

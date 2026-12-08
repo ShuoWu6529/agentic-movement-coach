@@ -13,12 +13,15 @@ import type { SetResult } from '../../core/session/setSession';
 import type { PoseTrace } from '../../core/trace/schema';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import type { CameraErrorKind } from '../../pose/cameraErrors';
+import type { RecordedVideo } from '../../pose/videoRecorder';
 
 export interface Selection {
   exercise: BuiltExerciseId;
   /** Anatomical side: the leg for knee extension, the arm for shoulder raise; null for sit-to-stand. */
   side: Side | null;
   source: { kind: 'camera' } | { kind: 'trace'; name: string; trace: PoseTrace };
+  /** "Record video for review" (R-V6): off unless the patient turned it on for this set; camera only. */
+  record?: boolean;
 }
 
 export interface FinishedSet {
@@ -26,6 +29,10 @@ export interface FinishedSet {
   meta: SessionMeta;
   /** Pose trace recorded from the camera, for research export; null for a replay. */
   trace: PoseTrace | null;
+  /** The recorded video (R-V6), kept in memory only; null when not recorded, failed or deleted. */
+  video: RecordedVideo | null;
+  /** Why there is no video although recording was chosen (failed), or that it stopped at the limit. */
+  recordingNote: string | null;
 }
 
 type LiveSetPhase = Exclude<SetPhase, 'summary'>;

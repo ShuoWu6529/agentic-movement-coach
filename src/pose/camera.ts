@@ -93,6 +93,7 @@ export async function openCamera(createEngine: () => Promise<PoseEngine> = creat
       clock: () => clock,
     },
     video,
+    stream,
     mirrored: true,
     now: () => performance.now() - origin,
     start(onFrame) {
