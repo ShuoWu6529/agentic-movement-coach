@@ -1,6 +1,7 @@
-// App phase machine (PLANS.md §6): loading → select → permission → framing → calibration → countdown →
-// active ⇄ trackingLost → summary, plus the blocking config-error and camera-error states, and the
-// settings form (M4), reached from select and back.
+// App phase machine (PLANS.md §6): loading → select → guide → permission → framing → calibration →
+// countdown → active ⇄ trackingLost → summary, plus the blocking config-error and camera-error states,
+// and the settings form (M4), reached from select and back. The set-up guide (v2, SPEC R-V11) comes
+// before the camera starts; a trace replay (research) has no camera and skips it.
 // Set phases come from the core session; this reducer accepts only legal transitions (AC 4) and
 // ignores anything else, so a set can never start before calibration completes.
 
@@ -28,7 +29,7 @@ export interface FinishedSet {
 }
 
 type LiveSetPhase = Exclude<SetPhase, 'summary'>;
-export type AppPhase = 'loading' | 'configError' | 'select' | 'settings' | 'permission' | 'cameraError' | SetPhase;
+export type AppPhase = 'loading' | 'configError' | 'select' | 'settings' | 'guide' | 'permission' | 'cameraError' | SetPhase;
 
 interface Ready {
   /** The config sets use: the file's, or one applied from the settings form (valid either way). */
@@ -43,6 +44,11 @@ interface InSession extends Ready {
   attempt: number;
   /** True once the set has been active; only a started set can finish (a summary needs a set). */
   started: boolean;
+  /**
+   * Calibration before the set started was interrupted by unreliable tracking: the screen and the step
+   * indicator show set-up again, with what to fix, until calibration restarts by itself (AC 30).
+   */
+  interrupted: boolean;
 }
 
 export type PhaseState =
@@ -50,6 +56,7 @@ export type PhaseState =
   | { phase: 'configError'; problems: string[] }
   | ({ phase: 'select' } & Ready)
   | ({ phase: 'settings' } & Ready)
+  | ({ phase: 'guide'; selection: Selection } & Ready)
   | ({ phase: 'permission' } & InSession)
   | ({ phase: 'cameraError'; error: CameraErrorKind } & InSession)
   | ({ phase: LiveSetPhase } & InSession)
@@ -61,18 +68,22 @@ export type PhaseAction =
   | { type: 'openSettings' }
   | { type: 'applySettings'; config: TargetsConfig; configHash: string }
   | { type: 'choose'; selection: Selection }
+  /** Leave the set-up guide for the camera. */
+  | { type: 'guideDone' }
   | { type: 'sourceReady' }
   | { type: 'sourceFailed'; error: CameraErrorKind }
   | { type: 'retry' }
   | { type: 'setPhase'; phase: LiveSetPhase }
+  | { type: 'calibrationInterrupted'; interrupted: boolean }
   | { type: 'finished'; finished: FinishedSet }
   | { type: 'back' };
 
 const APP_TRANSITIONS: Readonly<Record<AppPhase, readonly AppPhase[]>> = {
   loading: ['select', 'configError'],
   configError: [],
-  select: ['permission', 'settings'],
+  select: ['guide', 'permission', 'settings'],
   settings: ['select'],
+  guide: ['permission', 'select'],
   permission: ['framing', 'cameraError', 'select'],
   cameraError: ['permission', 'select'],
   framing: [...SET_TRANSITIONS.framing, 'select'],
@@ -110,26 +121,33 @@ export function phaseReducer(state: PhaseState, action: PhaseAction): PhaseState
       return { phase: 'select', config: action.config, configHash: action.configHash, file: state.file };
     case 'choose':
       if (state.phase !== 'select') return state;
-      return { phase: 'permission', ...ready(state), selection: action.selection, attempt: 1, started: false };
+      if (action.selection.source.kind === 'camera') return { phase: 'guide', ...ready(state), selection: action.selection };
+      return { phase: 'permission', ...ready(state), selection: action.selection, attempt: 1, started: false, interrupted: false };
+    case 'guideDone':
+      if (state.phase !== 'guide') return state;
+      return { phase: 'permission', ...ready(state), selection: state.selection, attempt: 1, started: false, interrupted: false };
     case 'sourceReady':
       return state.phase === 'permission' ? { ...state, phase: 'framing' } : state;
     case 'sourceFailed':
       return state.phase === 'permission' ? { ...state, phase: 'cameraError', error: action.error } : state;
     case 'retry':
       if (state.phase !== 'cameraError') return state;
-      return { phase: 'permission', ...ready(state), selection: state.selection, attempt: state.attempt + 1, started: false };
+      return { phase: 'permission', ...ready(state), selection: state.selection, attempt: state.attempt + 1, started: false, interrupted: false };
     case 'setPhase':
-      if (!('selection' in state) || state.phase === 'summary' || !can(action.phase)) return state;
+      if (!('attempt' in state) || state.phase === 'summary' || !can(action.phase)) return state;
       if (state.phase === 'permission' || state.phase === 'cameraError') return state;
       return {
         phase: action.phase, ...ready(state), selection: state.selection,
-        attempt: state.attempt, started: state.started || action.phase === 'active',
+        attempt: state.attempt, started: state.started || action.phase === 'active', interrupted: false,
       };
+    case 'calibrationInterrupted':
+      if (state.phase !== 'calibration' || state.interrupted === action.interrupted) return state;
+      return { ...state, interrupted: action.interrupted };
     case 'finished':
-      if (!('selection' in state) || !state.started || !can('summary')) return state;
+      if (!('attempt' in state) || !state.started || !can('summary')) return state;
       return {
         phase: 'summary', ...ready(state), selection: state.selection,
-        attempt: state.attempt, started: true, finished: action.finished,
+        attempt: state.attempt, started: true, interrupted: false, finished: action.finished,
       };
     case 'back':
       if (!('config' in state) || !can('select')) return state;

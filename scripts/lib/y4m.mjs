@@ -61,3 +61,40 @@ export function parseY4m(buf) {
   }
   return { header, width, height, fps: num / den, frames };
 }
+
+/** Frame size in bytes of a 4:2:0 frame. */
+export const y4mFrameBytes = (width, height) => width * height + 2 * Math.ceil(width / 2) * Math.ceil(height / 2);
+
+/**
+ * One 4:2:0 frame zoomed so its bottom `fraction` leaves the picture: the top (1 − fraction) of the
+ * height, and the same share of the width around the centre, scaled back to the full size (nearest
+ * neighbour). Used to cut a person's feet out of a clip (v2 AC 31) without moving the head out.
+ */
+export function cropBottomFrame(frame, width, height, fraction) {
+  const keep = 1 - fraction;
+  const out = Buffer.alloc(frame.length);
+  const plane = (src, dst, w, h, srcOff, dstOff) => {
+    const x0 = (w * fraction) / 2;
+    const xs = new Int32Array(w);
+    for (let x = 0; x < w; x++) xs[x] = Math.min(w - 1, Math.floor(x0 + x * keep));
+    for (let y = 0; y < h; y++) {
+      const sy = Math.min(h - 1, Math.floor(y * keep));
+      const s = srcOff + sy * w;
+      const d = dstOff + y * w;
+      for (let x = 0; x < w; x++) dst[d + x] = src[s + xs[x]];
+    }
+  };
+  const cw = Math.ceil(width / 2);
+  const ch = Math.ceil(height / 2);
+  plane(frame, out, width, height, 0, 0);
+  plane(frame, out, cw, ch, width * height, width * height);
+  plane(frame, out, cw, ch, width * height + cw * ch, width * height + cw * ch);
+  return out;
+}
+
+/** A black 4:2:0 frame (a covered camera). */
+export function blackFrame(width, height) {
+  const f = Buffer.alloc(y4mFrameBytes(width, height), 128);
+  f.fill(16, 0, width * height);
+  return f;
+}

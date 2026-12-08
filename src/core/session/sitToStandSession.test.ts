@@ -204,14 +204,26 @@ describe('sit-to-stand set on synthetic traces', () => {
 
   it('recalibrates after Resume, so full stands still count when the camera moved during the pause', () => {
     // As in the owner's manual set: covering the camera tilted the laptop lid, and afterwards the
-    // whole body sat 45 px lower in the picture at the same distance.
-    const tilted = (segs: StsSegment[]) => segs.map((s) => ('noPose' in s ? s : { ...s, shiftY: 45 }));
+    // whole body sat lower in the picture at the same distance (45 px there). 25 px here: at 45 px the
+    // synthetic feet leave this 480 px picture, and since v2 a set resumes only with the whole body in
+    // it (SPEC R-V3; the next test). 25 px still puts a full stand below standFrac without recalibration.
+    const tilted = (segs: StsSegment[]) => segs.map((s) => ('noPose' in s ? s : { ...s, shiftY: 25 }));
     const { log, summary, result } = run(trace([...STS_SETTLE, ...cycle(), { ms: 1000, noPose: true },
       ...tilted([...STS_RESUME, ...cycle(), ...cycle()])]));
     expect(summary.reps).toBe(3);
     expect(attempts(log).map((a) => a.counted)).toEqual([true, true, true]);
     // The log keeps the calibration the set started with.
     expect(result!.calibration.t).toBeLessThan(log.events.find((e) => e.type === 'tracking_lost')!.t);
+  });
+
+  it('does not resume while the feet are out of the picture, and says so (SPEC R-V3)', () => {
+    // The same tilt of 45 px puts the ankles below the picture: required joints (trunk) are fine, but
+    // the whole-body check holds the set in framing until the camera is set right again.
+    const tilted = (segs: StsSegment[]) => segs.map((s) => ('noPose' in s ? s : { ...s, shiftY: 45 }));
+    const { log, summary } = run(trace([...STS_SETTLE, ...cycle(), { ms: 1000, noPose: true },
+      ...tilted([...STS_RESUME, ...cycle(), ...cycle()])]));
+    expect(summary.reps).toBe(1);
+    expect(phases(log).slice(-3)).toEqual(['trackingLost', 'framing', 'summary']);
   });
 
   it('recalibrates at the chair when Resume is pressed while standing at the laptop', () => {

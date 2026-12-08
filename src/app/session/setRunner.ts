@@ -1,6 +1,10 @@
 // SetRunner: the per-frame loop outside React (PLANS.md §6). FrameSource (+ watchdog) → SetSession →
 // overlay drawing, cue display timing and the live store. React sees only phase changes, the finished
 // set and the throttled live view.
+//
+// v2 (SPEC R-V4, R-V5): the set starts and resumes by itself, through the same `stepWithAutoAdvance`
+// that replay uses, so the camera and a replay of its trace start and resume on the same frame by
+// construction. There is no Start set or Resume action; End set (button or Escape) remains.
 
 import type { TargetsConfig } from '../../core/config/schema';
 import type { PoseFrame } from '../../core/pose';
@@ -16,6 +20,8 @@ import type { Selection } from './phase';
 
 export interface RunnerCallbacks {
   onPhase(phase: Exclude<SetPhase, 'summary'>): void;
+  /** Calibration was interrupted by unreliable tracking (true), or restarted once tracking was back (false). */
+  onCalibrationInterrupted?(interrupted: boolean): void;
   onFinish(result: SetResult, trace: PoseTrace | null): void;
   /** A replay ran out of frames before the set started. */
   onSourceEnded?(): void;
@@ -33,6 +39,7 @@ export class SetRunner {
   private watchdog: Watchdog | null = null;
   private traceFrames: TraceFrame[] = [];
   private lastPhase: SetPhase = 'framing';
+  private interrupted = false;
   private finished = false;
   private stopped = false;
 
@@ -41,7 +48,7 @@ export class SetRunner {
     selection: Pick<Selection, 'exercise' | 'side'>,
     private readonly source: FrameSource,
     private readonly cb: RunnerCallbacks,
-    private readonly auto: AutoAdvance = { start: false, resume: false },
+    private readonly auto: AutoAdvance = { start: true, resume: true },
   ) {
     this.session = new SetSession({ config, exercise: selection.exercise, side: selection.side, video: source.info.size });
     this.joints = this.session.joints;
@@ -84,14 +91,6 @@ export class SetRunner {
     this.source.stop();
   }
 
-  startSet(): void {
-    if (this.session.startSet()) this.afterChange();
-  }
-
-  resume(): void {
-    if (this.session.resume()) this.afterChange();
-  }
-
   endSet(): void {
     if (this.session.endSet()) this.afterChange();
   }
@@ -127,7 +126,13 @@ export class SetRunner {
     }
     if (phase !== this.lastPhase) {
       this.lastPhase = phase;
+      this.interrupted = false;
       this.cb.onPhase(phase);
+    }
+    const interrupted = phase === 'calibration' && snap?.phase === 'calibration' && snap.calibrationText !== null;
+    if (phase === 'calibration' && snap?.phase === 'calibration' && interrupted !== this.interrupted) {
+      this.interrupted = interrupted;
+      this.cb.onCalibrationInterrupted?.(interrupted);
     }
     if (snap) this.store.publish(this.view(snap, phase));
   }
@@ -139,7 +144,6 @@ export class SetRunner {
       resuming: this.session.isResuming,
       trackingOk: s.gate.ok,
       framingText: same ? s.framingText : null,
-      canStart: same && s.canStart,
       calibrationProgress: same ? s.calibrationProgress : 0,
       calibrationStage: same ? s.calibrationStage : null,
       calibrationText: same ? s.calibrationText : null,
@@ -153,7 +157,6 @@ export class SetRunner {
       lastLowerS: same && s.lastLowerMs !== null ? Math.round(s.lastLowerMs / 100) / 10 : null,
       finishing: same && s.finishing,
       shown: same ? s.shown : null,
-      readyToResume: same && s.readyToResume,
     };
   }
 

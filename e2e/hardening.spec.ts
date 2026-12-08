@@ -55,7 +55,7 @@ test.describe('a config the loader refuses (AC 15)', () => {
 });
 
 test('pauses on tracking loss, shows no movement cue while paused, and keeps only completed repetitions (AC 16–18)', async ({ page }, info) => {
-  // One counted hold; a second hold covered 1.5 s in (discarded); recovery, Resume and countdown; another counted hold.
+  // One counted hold; a second hold covered 1.5 s in (discarded); recovery, the automatic resume and countdown; another counted hold.
   const trace = kneeTrace({
     side: 'left',
     segments: [
@@ -89,7 +89,7 @@ test('pauses on tracking loss, shows no movement cue while paused, and keeps onl
   expect(attempts.map((a) => a.counted)).toEqual([true, true]);
   // No repetition is counted on an unreliable frame, or between the loss and the restart of the set.
   const restart = log.events.find((e): e is Extract<typeof e, { type: 'phase' }> => e.type === 'phase' && e.phase === 'active' && e.t > losses[0]!.t);
-  if (!restart) throw new Error('the set did not restart after Resume');
+  if (!restart) throw new Error('the set did not restart after the automatic resume');
   const between = log.frames.filter((f) => f.t >= losses[0]!.firstBadT && f.t <= restart.t);
   expect(new Set(between.map((f) => f.rep))).toEqual(new Set([1]));
   expect(log.frames.filter((f) => !f.trackingOk).every((f) => f.cue === null || f.cue.startsWith('ST-'))).toBe(true);

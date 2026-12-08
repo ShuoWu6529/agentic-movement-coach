@@ -143,6 +143,7 @@ describe('settings form', () => {
     const user = userEvent.setup();
     const first = render(<App deps={replay} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
     expect(await screen.findByLabelText('Repetitions completed')).toHaveTextContent(`0 / ${fileConfig.exercises.kneeExtension.reps}`);
     first.unmount();
 
@@ -156,6 +157,7 @@ describe('settings form', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/using settings changed on the settings page/i));
 
     await user.click(screen.getByRole('button', { name: /seated knee extension, left leg/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
     expect(await screen.findByLabelText('Repetitions completed')).toHaveTextContent('2 / 2');
 
     // The session log records the config the set actually used, with its own hash.

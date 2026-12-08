@@ -1,0 +1,82 @@
+/* Set-up diagrams (R-V11). Colours come from the tokens, so they follow the light and dark schemes. */
+
+.figure {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--fg);
+  font-family: var(--font);
+}
+.view {
+  fill: var(--accent-soft);
+  stroke: none;
+}
+.chair {
+  fill: var(--surface-2);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.body,
+.head {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.limb,
+.person {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.person {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.headSide {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.thin {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.floor {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.device {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.screen {
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.camera {
+  fill: var(--accent);
+}
+.guide {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+}
+.measure {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.label {
+  fill: currentColor;
+  font-size: 12px;
+  font-weight: 700;
+}
+.small {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}

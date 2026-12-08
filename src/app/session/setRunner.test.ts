@@ -105,3 +105,46 @@ describe('SetRunner trace export', () => {
     expect(calibrationAt(blind)).toBeLessThan(dimUntil);
   });
 });
+
+describe('SetRunner hands-free (SPEC R-V4, R-V5, AC 30, 32)', () => {
+  it('starts and resumes a camera set by itself, on the same frames as a replay of its trace', () => {
+    const src = manualSource();
+    const phases: string[] = [];
+    let finished: { result: SetResult; trace: PoseTrace | null } | null = null;
+    // No auto argument: the live default is hands-free.
+    const runner = new SetRunner(config, { exercise: 'kneeExtension', side: 'left' }, src, {
+      onPhase: (p) => phases.push(p),
+      onFinish: (result, trace) => (finished = { result, trace }),
+    });
+    runner.start();
+    // One repetition, the camera covered mid-attempt, then back for a second repetition.
+    const t = kneeTrace({
+      side: 'left',
+      segments: [...SETTLE, ...extension(5, 3500), { ms: 1200, from: 90, to: 5 }, { ms: 800, noPose: true, flexion: 5 },
+        { ms: 1200, from: 5, to: 90 }, { ms: 5500, flexion: 90 }, ...extension(5, 3500)],
+    });
+    for (const f of t.frames) src.push(f);
+    runner.endSet();
+
+    expect(phases).toEqual(['calibration', 'countdown', 'active', 'trackingLost', 'framing', 'countdown', 'active']);
+    const live = finished!;
+    expect(live.result.summary.reps).toBe(2); // the attempt in progress when tracking was lost is discarded
+    expect(live.result.events.filter((e) => e.type === 'attempt').map((e) => e.type === 'attempt' && e.counted)).toEqual([true, true]);
+    const replayed = replayTrace(live.trace!, { config, exercise: 'kneeExtension', side: 'left' }).session.result()!;
+    expect(replayed.events).toEqual(live.result.events);
+  });
+
+  it('reports an interrupted calibration and its restart, for the set-up screen (AC 30)', () => {
+    const src = manualSource();
+    const interrupted: boolean[] = [];
+    const runner = new SetRunner(config, { exercise: 'kneeExtension', side: 'left' }, src, {
+      onPhase: () => {},
+      onCalibrationInterrupted: (b) => interrupted.push(b),
+      onFinish: () => {},
+    });
+    runner.start();
+    const t = kneeTrace({ side: 'left', segments: [{ ms: 1500, flexion: 90 }, { ms: 300, noPose: true }, { ms: 3000, flexion: 90 }] });
+    for (const f of t.frames) src.push(f);
+    expect(interrupted).toEqual([true, false]);
+  });
+});

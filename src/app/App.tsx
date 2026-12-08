@@ -6,6 +6,7 @@ import { CameraError } from './screens/CameraError';
 import { ConfigError } from './screens/ConfigError';
 import { ExerciseSelect } from './screens/ExerciseSelect';
 import { SessionScreen } from './screens/SessionScreen';
+import { SetupGuide } from './screens/SetupGuide';
 import { Settings } from './screens/Settings';
 import { Summary } from './screens/Summary';
 import { initialPhase, isEdited, phaseReducer, type AppPhase } from './session/phase';
@@ -61,6 +62,14 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
             fileConfig={state.file.config}
             onApply={(config) => void configHash(config).then((hash) => dispatch({ type: 'applySettings', config, configHash: hash }))}
             onCancel={() => dispatch({ type: 'back' })}
+          />
+        )}
+        {state.phase === 'guide' && (
+          <SetupGuide
+            exercise={state.selection.exercise}
+            side={state.selection.side}
+            onContinue={() => dispatch({ type: 'guideDone' })}
+            onBack={() => dispatch({ type: 'back' })}
           />
         )}
         {state.phase === 'cameraError' && (

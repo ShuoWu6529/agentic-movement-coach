@@ -26,6 +26,7 @@
     "extract": "node scripts/extract.mjs",
     "goniometry": "node scripts/goniometry.mjs",
     "compare-live": "node scripts/compare-live.mjs",
+    "hands-free": "node scripts/hands-free.mjs",
     "eval:dry-run": "node scripts/eval-dry-run.mjs",
     "tune": "node scripts/tune.mjs",
     "freeze": "node scripts/freeze.mjs",

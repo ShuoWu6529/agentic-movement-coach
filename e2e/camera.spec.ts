@@ -24,11 +24,15 @@ test.describe('with a fake camera', () => {
     await page.goto('./');
     await expect(page.getByRole('note', { name: 'Disclaimer' })).toContainText('not clinically validated');
     await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
+    // The set-up guide first (AC 40), then the camera.
+    await expect(page.getByRole('heading', { name: /How to set up/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Start the camera' }).click();
 
-    // The model loads from this server, then the framing check runs on live frames.
-    await expect(page.getByRole('heading', { name: 'Check your position' })).toBeVisible({ timeout: 60_000 });
+    // The model loads from this server, then the framing check runs on live frames. There is no Start
+    // button (AC 30), and with no person the set never goes on to calibration.
+    await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('status').first()).toContainText(/can't see you|dim/i, { timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Start set' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Start set' })).toHaveCount(0);
 
     // The preview is live: a frame drawn from the video element is not blank.
     const spread = await page.evaluate(async () => {
@@ -51,6 +55,7 @@ test.describe('with a fake camera', () => {
     });
     expect(spread).toBeGreaterThan(20);
     await expect(page.getByLabel('Skeleton overlay')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible();
     expect(external).toEqual([]); // C-2: no third-party requests
   });
 });

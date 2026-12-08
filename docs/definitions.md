@@ -95,6 +95,18 @@ The config loader rejects values that would make these definitions impossible:
 - On an unreliable frame during the set, the cue display clears, the attempt in progress is discarded, and the log row has `trackingOk: false`, no angle and no movement cue. After `tracking.unreliableAfterMs` of unreliable frames the set pauses ("can't see you well").
 - **Stalled camera:** if no frame is delivered for more than two frame intervals at `tracking.minFps` (2 × 1000 / `minFps` ms of wall time), the app injects "no pose" frames, so a frozen camera counts as unreliable tracking. With `minFps: 12` that is about 167 ms.
 
+## Whole-body framing (v2)
+
+Added in v2 (SPEC R-V3, O-13). It changes only when a set may start or resume, not how a set counts or cues (SPEC G-2).
+
+- Before calibration, and again before an automatic resume, the framing check passes only when, on every frame for `framing.stableMs`, the whole body is **in the picture** as well as v1's conditions (reliable frames, the side check, `tracking.minFps`, `framing.minLuma`).
+- **In the picture** means the landmark's image position lies at least `tracking.boundsMargin` from every edge, the same margin the per-frame gate uses. Positions only: visibility is not checked for these landmarks, because in a side view the far leg is hidden behind the near one and scores low while it is plainly inside the picture. Visibility stays on the exercise's required joints (Tracking reliability above).
+- **Whole body**, by landmark: head (the nose), both shoulders, both hips, both knees and both ankles, for seated knee extension and sit-to-stand. For shoulder raise, head to knees: the ankles are not required (O-13), because a front view framed for a raised arm often leaves the feet out.
+- Once the set has started, the whole-body check plays no part: the per-frame gate alone decides whether a frame is reliable, as in v1. Calibration also uses the gate alone; losing tracking there restarts calibration in place, as in v1.
+- **Message:** the framing message names the parts that are out, head to feet ("Move back from the camera so your feet are in the picture"). A required joint at the edge of the picture is still named on its own, as in v1, and the room-too-dim message comes first.
+
+Worked example: `boundsMargin: 0.02` in a 1280 × 720 picture. The far ankle at y = 708 px (0.983) is out of the picture (below 0.98 of the height is inside), so knee extension does not pass framing, even though the chosen leg's ankle, at 690 px, is reliable.
+
 ## Cue conditions (seated knee extension)
 
 Every cue passes through one cue gate (PLANS.md §2). A condition must hold for its `cues.dwellMs` before the cue is shown. Each episode of a condition shows its cue at most once, the same rule is not shown again within `cues.cooldownMs`, and a cue stays up for `cues.displayMs` or until replaced. When a new attempt starts, an advice cue about an earlier attempt is cleared at once, so advice is never on screen during an attempt it does not describe (for example "straighten more" while the next attempt is already at the target, AC 9). Positive feedback is not cleared this way. Advice wins over positive feedback on the same frame.

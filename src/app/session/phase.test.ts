@@ -1,4 +1,6 @@
 // AC 4: the phase reducer rejects illegal transitions, so a set never starts before calibration.
+// v2: the set-up guide comes between choosing and the camera (AC 40), and an interrupted calibration
+// before the set is shown as set-up (AC 30).
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +16,7 @@ function walk(actions: PhaseAction[], from: PhaseState = initialPhase): PhaseSta
 const toFraming: PhaseAction[] = [
   { type: 'configLoaded', config, configHash: 'h' },
   { type: 'choose', selection },
+  { type: 'guideDone' },
   { type: 'sourceReady' },
 ];
 
@@ -32,7 +35,7 @@ describe('phase reducer', () => {
     const states: Record<string, PhaseAction[]> = {
       framing: toFraming,
       calibration: [...toFraming, { type: 'setPhase', phase: 'calibration' }],
-      permission: toFraming.slice(0, 2),
+      permission: toFraming.slice(0, 3),
     };
     const s = walk([...states[from]!, { type: 'setPhase', phase: to }]);
     if (from === 'framing' && to === 'countdown') {
@@ -57,6 +60,28 @@ describe('phase reducer', () => {
     expect(phaseReducer(err, { type: 'configLoaded', config, configHash: 'h' })).toBe(err);
   });
 
+  it('shows the set-up guide before the camera for a camera set, and skips it for a trace replay (AC 40)', () => {
+    const guide = walk(toFraming.slice(0, 2));
+    expect(guide).toMatchObject({ phase: 'guide', selection });
+    expect(phaseReducer(guide, { type: 'sourceReady' })).toBe(guide); // no camera before the guide is left
+    expect(phaseReducer(guide, { type: 'setPhase', phase: 'framing' })).toBe(guide);
+    expect(phaseReducer(guide, { type: 'guideDone' })).toMatchObject({ phase: 'permission', attempt: 1, started: false });
+    expect(phaseReducer(guide, { type: 'back' }).phase).toBe('select');
+    const trace = { kind: 'trace', name: 't.json', trace: {} as never } as const;
+    expect(walk([toFraming[0]!, { type: 'choose', selection: { ...selection, source: trace } }]).phase).toBe('permission');
+  });
+
+  it('marks an interrupted calibration, and clears the mark on the next phase (AC 30)', () => {
+    const cal = walk([...toFraming, { type: 'setPhase', phase: 'calibration' }]);
+    expect(cal).toMatchObject({ phase: 'calibration', interrupted: false });
+    const hit = phaseReducer(cal, { type: 'calibrationInterrupted', interrupted: true });
+    expect(hit).toMatchObject({ phase: 'calibration', interrupted: true });
+    expect(phaseReducer(hit, { type: 'calibrationInterrupted', interrupted: false })).toMatchObject({ interrupted: false });
+    expect(phaseReducer(hit, { type: 'setPhase', phase: 'countdown' })).toMatchObject({ phase: 'countdown', interrupted: false });
+    const framing = walk(toFraming);
+    expect(phaseReducer(framing, { type: 'calibrationInterrupted', interrupted: true })).toBe(framing);
+  });
+
   it('reaches the summary only from a started set', () => {
     const framing = walk(toFraming);
     const finished = { result: {} as never, meta: {} as never, trace: null };
@@ -67,7 +92,7 @@ describe('phase reducer', () => {
   });
 
   it('retries the camera with a fresh attempt after an error', () => {
-    const failed = walk([...toFraming.slice(0, 2), { type: 'sourceFailed', error: 'denied' }]);
+    const failed = walk([...toFraming.slice(0, 3), { type: 'sourceFailed', error: 'denied' }]);
     expect(failed.phase).toBe('cameraError');
     expect(phaseReducer(failed, { type: 'setPhase', phase: 'framing' })).toBe(failed);
     const retry = phaseReducer(failed, { type: 'retry' });
@@ -96,7 +121,7 @@ describe('phase reducer', () => {
       expect(isEdited(s as never)).toBe(true);
       expect(isEdited(loaded as never)).toBe(false);
       // The applied config goes into the set and survives a return from the summary.
-      const set = walk([{ type: 'choose', selection }, { type: 'sourceReady' }, { type: 'setPhase', phase: 'framing' }, { type: 'back' }], s);
+      const set = walk([{ type: 'choose', selection }, { type: 'guideDone' }, { type: 'sourceReady' }, { type: 'setPhase', phase: 'framing' }, { type: 'back' }], s);
       expect(set).toMatchObject({ phase: 'select', config: edited, configHash: 'e' });
     });
 

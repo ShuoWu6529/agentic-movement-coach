@@ -8,8 +8,8 @@ export type Step = (typeof STEPS)[number];
 
 /**
  * The step the patient is on, or null outside the set flow (loading, the config error, therapist
- * settings). Once the set has started, a pause and its recovery (framing, a sit-to-stand
- * recalibration, the countdown) stay on Exercise.
+ * settings). The set-up guide is part of Set up. Once the set has started, a pause and its recovery
+ * (framing, a sit-to-stand recalibration, the countdown) stay on Exercise.
  */
 export function stepOf(state: PhaseState): Step | null {
   switch (state.phase) {
@@ -26,7 +26,10 @@ export function stepOf(state: PhaseState): Step | null {
     case 'trackingLost':
       return 'Exercise';
     case 'calibration':
-      return state.started ? 'Exercise' : 'Calibrate';
+      // An interrupted calibration before the set started shows as set-up again (AC 30).
+      return state.started ? 'Exercise' : state.interrupted ? 'Set up' : 'Calibrate';
+    case 'guide':
+      return 'Set up';
     case 'permission':
     case 'cameraError':
     case 'framing':

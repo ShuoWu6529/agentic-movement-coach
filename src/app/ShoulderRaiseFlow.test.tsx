@@ -58,9 +58,9 @@ describe('shoulder raise set in the app', () => {
     render(<App deps={deps(async () => src)} />);
 
     await user.click(await screen.findByRole('button', { name: /shoulder raise, right arm/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
     const feed = feeder(src, 'right');
-    feed([{ ms: 1200, elevation: 5 }]);
-    await user.click(screen.getByRole('button', { name: /start set/i }));
+    feed([{ ms: 1200, elevation: 5 }]); // framing passes and calibration starts by itself (AC 30)
 
     expect(screen.getByRole('heading', { name: /hold still/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/both arms relaxed at your sides/i);
@@ -113,6 +113,7 @@ describe('shoulder raise set in the app', () => {
     const trace = shoulderRaiseTrace({ side: 'left', segments: [...SR_SETTLE, ...raise(100), ...raise(60), ...raise(95)] });
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /shoulder raise, left arm/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
 
     expect(await screen.findByRole('heading', { name: /set summary/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Repetitions completed')).toHaveTextContent('2 /');
