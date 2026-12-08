@@ -1,6 +1,6 @@
 # AI Movement Coach pilot: build plan
 
-This is the technical plan: architecture, milestone order, the checks for each milestone, and current status. Sections 1–12 and milestones M0–M8 are the approved v1 plan, now done. Section 13 is the v2 plan (2026-12-07), milestones V0–V5, for SPEC §8, all done (V5 on 2026-12-08). `SPEC.md` holds the requirements and acceptance criteria (AC) and stays the source of truth. Where this plan and `SPEC.md` disagree, `SPEC.md` wins, and this plan is updated.
+This is the technical plan: architecture, milestone order, the checks for each milestone, and current status. Sections 1–12 and milestones M0–M8 are the approved v1 plan, now done. Section 13 is the v2 plan (2026-12-07), milestones V0–V5, for SPEC §8, all done (V5 on 2026-12-08). Section 14 is the v3 plan (2026-12-08), milestones W0–W6, for SPEC §9; W0 is done. `SPEC.md` holds the requirements and acceptance criteria (AC) and stays the source of truth. Where this plan and `SPEC.md` disagree, `SPEC.md` wins, and this plan is updated.
 
 The plan was reviewed against SPEC sections 3–7 before scaffolding, and the changes from that review are included. Values described as config are tuned during the build (O-7), not fixed here. Sections 1–12 were SPEC §8.1–8.12 in SPEC v0.3, and keep the same numbers.
 
@@ -29,6 +29,18 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 | V3 Recording and timestamped review | **Done** (2026-12-08): marked done by the owner. AC 33, 35, 36 and E-V3 met on development clips; AC 34's video alignment is within 3 frames in 2 of 3 runs and 4 frames off in one, and is checked on the laptop webcam in the V5 owner run (owner, **V3 progress**). PR #42 | Branch `v3-recording`. Record choice (off by default), `VideoRecorder` (H.264 MP4 first; memory only), recording indicator, session log v3 (`recording`, `spokenAt`), Review screen with overlay, timeline and event list from the log, download, delete and leave warnings, Review step. Checks: `check:data`, `freeze`, typecheck, lint, 386 Vitest tests, 117 pytest, build, 27 Playwright tests, `gen:golden --check` up to date, `npm run equivalence` the same 5 differences the owner accepted in V2 and no other; local `hands-free --record` runs on three development clips. See **V3 progress**. |
 | V4 Spoken cues | **Done, real voices to check in V5** (2026-12-08): AC 39 met with a fake `speechSynthesis` (CI) and a stub on-device voice on three development clips (local) | Branch `v4-spoken-cues`, from `main` after V3 (PR #42). "Speak cues aloud" (off by default, chosen before each set, unavailable with a reason when the browser has no on-device English voice), `CueSpeaker` and `WebSpeech` in `src/app/speech/`, fed by `SetRunner` with each frame's view and cue commit, `spokenAt` on cue events (log v3, merged in when the log is downloaded), the set's step prompts shared with the screen (`src/app/session/prompts.ts`), `hands-free --speak`, "Spoken cues (v2)" in `docs/definitions.md`. No change in `src/core/`, the config, the log schema or rule IDs. Checks: `check:data`, `freeze`, typecheck, lint, 419 Vitest tests (26 new), 117 pytest, build, 28 Playwright tests, `gen:golden --check` up to date, `gen:schemas` no drift, `npm run equivalence` the same 5 differences the owner accepted in V2 and no other. See **V4 progress**. |
 | V5 Release | **Done** (2026-12-08): the owner ran the webcam check, reported "everything works" and marked V5 done | PR #45 (branch `v5-release`, from `main` after V4, PR #44), CI green; status in branch `v5-status`. Done: README for v2 (hands-free set-up, guide, recording and review with the privacy note on video, spoken cues, what has been checked); a "Version 2 note" in `docs/evaluation-report.md` (E-V4), v1 results unchanged, `check_report.py` passes; AGENTS.md and this plan updated; `npm run equivalence` final run, the same 5 differences the owner accepted in V2 and no other; clean-clone check (see **V5 progress**). Owner run: reported passed by the owner (see **V5 progress**, "Owner run result"); no log or screen recording was kept, so the agent compared nothing and `RECORDING_START_OFFSET_MS` stays 80 ms. The README and the report's v2 note now say so. Still open, not part of the exit: the SPEC status line (proposed below, waiting for the owner) and SPEC O-12. |
+
+**v3** (SPEC §9, plan in §14; no milestone needs a person in front of a camera, SPEC G-4):
+
+| Milestone | State | Evidence |
+|---|---|---|
+| W0 Baseline and decisions | **Done** (2026-12-08) | Branch `v3-spec`. SPEC v0.5 §9 and §14 written; the owner accepted O-17 to O-23 (now in SPEC Decided). Baseline on `main` as merged (`4169b07`, no code change since): golden test passes (12 tests), `gen:golden --check` up to date, `npm run equivalence -- --out data/v3-baseline`: 29 replays, the same 5 differences the owner accepted in V2 and no other (live sit-to-stand `20-34-50` never resumes; `m2-manual` sit-to-stand, `m3-manual` and `m5-manual` shoulder raise and the M7 compare-live sit-to-stand never start); report in `data/v3-baseline/report.md` (not committed). `docs/definitions.md` "Custom exercises (v3, draft)": measures, direction and zones, attempt and repetition, CU cue conditions, generator, a worked push-up example; it adds `graceMs` to the definition and `derive.graceMs` to `custom.json` (§14.3). |
+| W1 Shell, navigation and Home | Not started | |
+| W2 Routines | Not started | |
+| W3 Custom-exercise core | Not started | |
+| W4 Create from video, and custom exercises in the app | Not started | |
+| W5 Development-clip checks and hardening (local) | Not started | |
+| W6 Release | Not started | |
 
 ### V5 progress (2026-12-08)
 
@@ -1206,3 +1218,220 @@ Not recommended for v2: gesture controls (new detection logic with no data to ch
 | Session log v3 `recording` block | Review, `validate_logs.py` | Before V3 |
 | Video kept in memory only (O-15) | Privacy statement, README | Decided 2026-12-07 |
 | Movement logic frozen (G-2, O-16) | Whether v1's report describes v2 | Decided 2026-12-07 |
+
+## 14. Version 3 plan (2026-12-08)
+
+For SPEC §9. Nothing here changes sections 1–13; where v3 changes a v1 or v2 design point, this section says so. The owner accepted SPEC O-17 to O-23 on 2026-12-08 (W0).
+
+### 14.1 What changes and what stays
+
+| Area | v3 change | Where |
+|---|---|---|
+| Built-in movement logic (engines, rules, cue text, cue gate, per-frame gate, calibration, framing) | **None** (SPEC G-5). The golden test and `npm run equivalence` guard it, with the five accepted V2 differences only. | `src/core/exercises/{kneeExtension,sitToStand,shoulderRaise}.ts`, `rules`, `reliability.ts`, `calibration.ts`, `framing.ts` untouched apart from widening types |
+| Exercise types | `Exercise.id` widens from `BuiltExerciseId` to `BuiltExerciseId \| 'custom'`; `SetSession` runs a custom exercise as it runs any `Exercise`. Framing takes the whole-body parts from the exercise instead of a per-exercise table (the built-ins return their O-13 parts, unchanged). | `src/core/types.ts`, `src/core/exercises/exercise.ts`, `src/core/framing.ts` (signature only) |
+| Custom exercises | New: measures, generator (trace → definition), generic engine, definition schema. Pure, in `src/core/` like the built-ins. | `src/core/custom/` (`measures.ts`, `generator.ts`, `definition.ts`, `config.ts`), `src/core/exercises/custom.ts` |
+| Rule registry | New rule IDs `CU-RANGE-LOW` (`insufficient_range`), `CU-HOLD-BREAK` (`hold_break`), `CU-TOO-FAST` (`too_fast`), `CU-TOO-SLOW` (`too_slow`), all `advice`, and `CU-RANGE-GOOD` (`positive`), with `exercise: 'custom'`. No ID renamed or removed; no new issue category. | `src/core/rules/registry.ts`, `npm run gen:schemas` (`rules.json`) |
+| Config | `targets.json` **unchanged** (schema 4, `1.0.0-frozen`; `npm run freeze` keeps passing). New `public/config/custom.json` (schema 1, `0.1-dev`) for the generator and custom cue dwell times, fetched with `cache: 'no-store'` like `targets.json` (O-19). | `public/config/custom.json`, `src/core/custom/config.ts` |
+| Session log | v4: optional `routine: { name, index, count }`; `exercise` may be `'custom'`, and then `custom: { definition, hash, configHash }` is required. v2 and v3 still validate. No field removed or renamed. | `src/core/log`, `eval/coach_eval`, `npm run gen:schemas` |
+| Pose trace | None. A clip's trace is the same format, built in memory. | |
+| Video files | New `VideoFileSource`: the frame-stepping and gap checks from `scripts/extract/page.ts`, moved into `src/pose/videoFile.ts` and used by both `extract` and the Create page, so the app and the evaluation read video the same way. | `src/pose/videoFile.ts`, `scripts/extract/page.ts` |
+| Storage | New `src/app/storage/`: versioned `localStorage` keys `amc.routines.v1` and `amc.customExercises.v1`, each a zod-checked list; nothing else stored (O-18, R-W9). | `src/app/storage/` |
+| Navigation | New hash router, no dependency (§14.3). The phase machine stays, and runs inside the run pages. | `src/app/router.ts`, `src/app/App.tsx` |
+| UI | Application shell with a sidebar, Home, routine and exercise pages, routine builder, Create from video, result page, Saved on this computer, Not found. Set flow screens reused as they are. | `src/app/pages/`, `src/app/components/` |
+
+### 14.2 Pages and ready-made routines
+
+**Routes** (hash, so any static host and subpath works, O-12):
+
+| Route | Page |
+|---|---|
+| `#/` | Home (R-W2) |
+| `#/routines`, `#/routines/:id`, `#/routines/new`, `#/routines/:id/edit` | All routines, a routine's details, the builder |
+| `#/exercises`, `#/exercises/:id`, `#/exercises/:id/edit` | All exercises, an exercise's details (built-in ids, or `custom-<uuid>`), custom exercise edit |
+| `#/create` | Create from video, then its result in the same page (the clip is never in the URL) |
+| `#/run/exercise/:id?side=…`, `#/run/routine/:id` | The set flow (navigation hidden). A reload here goes to the details page (AC 41), after the v2 warning when a video exists. |
+| `#/settings`, `#/saved`, `#/research` | Therapist settings (as M4), Saved on this computer, trace replay (as v1, extended to custom exercises and to creating from a trace) |
+| anything else | Not found, with a link to Home |
+
+**Ready-made routines** (in code, `src/app/library/readyMade.ts`, so the patient-text check reads them; reps from `targets.json`):
+
+| Name | Sets | Rest |
+|---|---|---|
+| Seated knees | knee extension left, knee extension right | 30 s |
+| Knees and standing | knee extension left, knee extension right, sit-to-stand | 60 s |
+| Shoulders | shoulder raise left, shoulder raise right | 30 s |
+| All three exercises | knee extension left and right, sit-to-stand, shoulder raise left and right | 60 s |
+
+No routine repeats an exercise, so none suggests doing more than a single set of each (R-S2). Duration on cards is a display estimate (reps × a nominal seconds-per-repetition per exercise in the same module, plus rests and about 30 s of set-up per set), labelled "about".
+
+### 14.3 Design notes
+
+**Shell (R-W1).** A left sidebar (about 232 px) with the app name and the navigation, the disclaimer strip across the top of the main area, and the page below. Cards in a responsive grid (3 across at 1280 px). The step indicator shows only on run pages, where the sidebar hides. Tokens from `global.css`; any new colour, size or radius becomes a token first. Focus moves to the page heading on every route change, and the document title follows the page, so screen readers announce the change. `e2e/design.spec.ts` extends to every route in both schemes.
+
+**Router.** `src/app/router.ts`: parses `location.hash` into a typed route, listens to `hashchange`, and offers `navigate(route)` and `<Link>`. About 100 lines, unit-tested; no `react-router` (one fewer dependency, and nothing a static host has to rewrite).
+
+**Routine runner (R-W4).** A routine reducer above the existing phase machine: `details → set(i) → rest(i) → set(i+1) … → routineSummary`, with `skip` and `end`. Each set is the v2 flow, started with the routine's record and speak choices. The camera stream and the pose engine stay open between sets, so there is no second permission prompt or model load; during the rest no frames are processed. "Same set-up" means the same exercise camera view and, for a side view, the same side towards the camera; shoulder raise left then right is the same set-up. When it differs, the rest ends on the next set's guide (R-V11) with a Continue button. Rest uses the browser clock (it is outside the core and logs nothing). Recording: each set's video stays in memory until the patient leaves the routine summary, which offers Review for each set; a routine stops recording (with a message) once its videos total 30 minutes, an app limit like v2's 10 minutes per set, not a movement threshold. Spoken prompts for rest and the next set ("Rest. Next: sit-to-stand.") go through `CueSpeaker` and the patient-text check.
+
+**Storage (R-W9).** `src/app/storage/` reads each key once at start, checks it with its zod schema item by item, and keeps bad items as errors to show (never dropped or repaired). Writes are whole-list replacements. A test asserts that nothing else in `src/` touches `localStorage`, `sessionStorage`, IndexedDB, OPFS or Cache Storage (extends the v2 video rule).
+
+**Measures (R-W7, O-20).** Image-plane angles in degrees, from image landmarks with the picture's aspect ratio applied, as the built-ins compute theirs (`src/core/geometry.ts`):
+
+| Measure | Landmarks (per side) | 0° means |
+|---|---|---|
+| `elbowFlexion` | shoulder, elbow, wrist | arm straight |
+| `kneeFlexion` | hip, knee, ankle | leg straight |
+| `hipFlexion` | shoulder, hip, knee | trunk and thigh in line |
+| `armElevation` | the trunk midline and the shoulder–elbow line | arm at the side (as `shoulderElevation`) |
+
+A measure is null on a frame where any of its landmarks fails the gate's visibility or margin, using `targets.json`'s tracking settings. Smoothing is `targets.json`'s EMA.
+
+**Generator (R-W6).** Pure: `generate(trace, customConfig, trackingConfig) → { ok: definition, evidence } | { refused: reason }`.
+
+1. Refuse at once if the clip is longer than `clip.maxSeconds`, or if a pose is found on fewer than `clip.minReliableShare` of frames ("We couldn't see a person in most of the video").
+2. For each of the eight candidates (four measures × two sides), build the smoothed series. Skip a candidate reliable on less than `clip.minReliableShare` of frames, or whose range (5th to 95th percentile) is under `clip.minRangeDeg`.
+3. Rest is the level the series holds at the clip's start (the median of the first still stretch, or of the series' lower or upper 10%, whichever the start is nearer); the far level is the other end. Normalize to 0 at rest and 1 at the far level, and cut repetitions with hysteresis: a repetition starts above `segment.startFrac` and ends back below `segment.returnFrac`, and lasts between `segment.minRepMs` and `segment.maxRepMs`.
+4. Score each candidate by repetitions found × range × regularity (1 − the coefficient of variation of repetition length); on a near tie (within `segment.tieFrac`), prefer the side with higher mean visibility, which is the side nearer the camera in a side view. Refuse if the best has fewer than `clip.minReps` repetitions ("We found fewer than 3 repetitions of one movement").
+5. Derive: `restDeg`; `targetDeg` = the median repetition peak; `toleranceDeg` = max(`derive.minToleranceDeg`, `derive.toleranceFrac` × range); `startDeg` and `returnDeg` from the same fractions as step 3; `holdSeconds` = the median time each peak stays within tolerance, rounded down to 0.5 s, if at least `derive.holdMinMs`, else 0; `tempoMs` = the median repetition length × (1 ∓ `derive.tempoMargin`); `graceMs` from `derive.graceMs` (as knee extension's, against brief landmark glitches); `reps` = `derive.defaultReps`; `dwellMs` from `cues.dwellMs`.
+6. View: front when shoulder width ÷ trunk length ≥ `view.frontRatio`, side when ≤ `view.sideRatio`, else angled; side views get the framing side check. Framing parts: head, shoulders, hips, knees and ankles, each kept if inside the picture margin on at least `framing.minShare` of frames in repetitions; the measure's own joints always.
+7. `evidence` (series, repetitions, peaks) feeds the result page's chart and timeline and is never stored.
+
+The self-check on the result page runs the custom engine alone over the clip's frames, from the first reliable frame at rest, with the per-frame gate but no framing, calibration or countdown (a clip need not start with a still hold), and shows "counted N of the M found". A difference is shown, not hidden.
+
+**Custom engine (R-W7).** `src/core/exercises/custom.ts` implements `Exercise` from a definition. Direction comes from the sign of `targetDeg − restDeg`, so push-ups (straight to bent) and knee extensions (bent to straight) use the same code. Attempt: starts past `startDeg`, ends back past `returnDeg`; counted on reaching `targetDeg` within `toleranceDeg` (and, with a hold, holding it for `holdSeconds`, the hold timer as in knee extension); one count per attempt. Issues: `insufficient_range` when an attempt ends without reaching the target zone; `hold_break` when a hold is left early; `too_fast` or `too_slow` when a repetition's length is outside `tempoMs`. Calibration: one stage, a still hold at the start position (`calibration.durationMs` and `maxMotion` from `targets.json`), the baseline logged as `restDeg`. `recalibrateOnResume` false; `finalAttemptOpen` true until the angle returns, as shoulder raise, so the last peak is recorded. Required joints: the measure's three landmarks plus both shoulders and hips. Defined in `docs/definitions.md` ("Custom exercises (v3, draft)", written at W0), settled before W3's code.
+
+**Definition schema (R-W8).** `{ schemaVersion: 1, id, name, createdAt, source: { generatorVersion, configHash, clipSeconds, repsFound, repsCounted }, measure, side, view, framingParts, restDeg, targetDeg, toleranceDeg, startDeg, returnDeg, holdSeconds, tempoMs: [min, max], graceMs, reps, dwellMs }`, with ranges and cross-field rules (start between rest and target, return between rest and start, tolerance under half the range, tempo min < max) in zod; the edit form is generated from it as M4's form is from the config schema. Its hash is the canonical-JSON hash used for configs.
+
+**`custom.json`** (schema 1): `clip { maxSeconds, fit, minReliableShare, minReps, minRangeDeg }`, `segment { startFrac, returnFrac, minRepMs, maxRepMs, tieFrac }`, `derive { toleranceFrac, minToleranceDeg, holdMinMs, tempoMargin, graceMs, defaultReps }`, `view { frontRatio, sideRatio }`, `framing { minShare }`, `cues { dwellMs }` for the five CU rules. Starting values are set from the synthetic fixtures in W3 and checked on the development takes in W5 (development split only).
+
+**Create page (R-W6, R-W12).** A file input (and drop zone) reads the file into an object URL; the duration is checked from metadata before any processing. `VideoFileSource` decodes it frame by frame at `clip.fit`, running `createPoseEngine` (GPU, falling back to CPU), and yields trace frames; progress shows the share of media time done, and Cancel stops it and drops everything. Processing yields to the page between frames, so the page stays responsive. The result page plays the clip from the same object URL with the overlay drawn from the in-memory trace, as Review does. Save writes only the definition; Save, Discard, leaving the route or reloading revokes the URL and drops the trace.
+
+**Synthetic fixtures (E-W2).** `fixtures/synthetic/customTrace.ts`: a 2D stick figure posed from joint angles over time (side, front or angled views, either side nearer), producing 33 image and world landmarks with visibility, so any movement can be scripted: push-ups and squats from the side, a biceps curl from the side, a front arm raise, a standing leg raise, plus holds, partial repetitions, irregular pace, dropouts, low visibility, and clips with no repeated movement or two movements at once. Noise from the existing generators' model. No person is involved.
+
+**Synthetic videos (E-W4).** `scripts/lib/test-video.mjs` already writes person-free grey videos; W4 adds an over-long one and a short one in each container. A video with a person exists only in `data/` (E-W3).
+
+### 14.4 Milestones
+
+Order: **W0 → W1 → W2 → W3 → W4 → W5 → W6.** W3 (the core) can start in parallel with W2, since it touches no page. No milestone needs a person in front of a camera (SPEC G-4). If time runs out, cut in this order: the chart and overlay on the result page (keep the words and the list of repetitions), routine export and import, copy for the other side, spoken rest prompts, card duration estimates. The safety, privacy, labelling, refusal and equivalence checks are never cut. Every milestone keeps CI green as in §8.
+
+#### W0 — Baseline and decisions (done)
+
+**Scope:** the owner reviews SPEC v0.5 §9 and this section and confirms or changes O-17 to O-23. The golden test and `npm run equivalence` run on `main` as it is (the five accepted differences, none other) and the report is kept in `data/v3-baseline/`. `docs/definitions.md` gets a "Custom exercises (v3)" section draft for the owner with the generator and engine definitions above.
+
+**Exit:** owner confirmation; baseline recorded.
+
+#### W1 — Shell, navigation and Home
+
+**Scope:** R-W1, R-W2 (built-in exercises and the ready-made routines' cards; a routine's Start works from W2), router, sidebar, pages for exercises, settings, research and Not found; the v2 set flow on the run route. No change in `src/core/`.
+
+**Exit:** AC 41 and 42 for built-in exercises; owner approves screenshots.
+
+**Checks:**
+- Unit: router parse and build for every route, unknown routes, encoded ids; title per route.
+- Component: Home order (AC 42); every page shows the disclaimer; focus moves to the heading on navigation; a run started from a details page returns there.
+- Playwright on the build: navigation by sidebar and by typed hash; Back and Forward; reload on each page; the subpath build; axe on every route in light and dark; keyboard-only from Home to a set's set-up and back; screenshots of every page at 1280×720 and 1920×1080; the existing 28 tests pass with selector changes only.
+- `npm run equivalence` and `gen:golden --check` unchanged.
+
+#### W2 — Routines
+
+**Scope:** R-W3, R-W4, R-W5, R-W9 for routines, log v4's `routine` block (schema, `gen:schemas`, invariants and the Python mirror), Saved on this computer (routines), spoken rest prompts.
+
+**Exit:** AC 43, 44, 45; AC 50 and 52 for routines.
+
+**Checks:**
+- Unit: routine schema (1–12 sets, rest values, missing custom exercise); runner reducer (sets in order, rest, skip, end, same or changed set-up); storage with valid, corrupt and wrong-version data; log v4 with and without `routine`, v2 and v3 still valid; pytest on v4 logs.
+- Component (camera-like source playing synthetic traces, fake timers, fake `MediaRecorder` and `speechSynthesis`): a whole "Knees and standing" run with rests skipped and timed, the guide shown before sit-to-stand and before the right knee, no guide between left and right shoulder; three valid logs with routine blocks; targets changed in Therapist settings change the routine's counts (AC 43); recording per set and Review from the routine summary; rest prompts spoken, none during a set's tracking loss.
+- Playwright: builder create, reorder, duplicate a ready-made routine, reload persists, export then import identical, an invalid file named and nothing changed; axe on builder and details; `localStorage` holds only the routines key.
+- `test/patientText.test.ts` reads the ready-made routines, the builder, rest and summary text.
+
+#### W3 — Custom-exercise core
+
+**Scope:** R-W7, R-W8 (schemas and engine), R-W10 `custom` block, `custom.json`, measures, generator, engine, CU rules, the synthetic stick-figure generator, `docs/definitions.md` "Custom exercises (v3)". No page yet.
+
+**Exit:** AC 48, 52 and 53 by unit tests; E-W2 passes.
+
+**Checks:**
+- Generator on synthetic traces: picks the scripted measure and side for each movement and view (push-up side view: `elbowFlexion` on the near side; squat: `kneeFlexion`; curl: `elbowFlexion`; front raise: `armElevation`; leg raise: `hipFlexion`); finds the repetitions exactly; target within `toleranceDeg` of the scripted peak; detects a scripted hold and no hold where there is none; refuses each refusal case with its reason (AC 47).
+- Engine: counts scripted repetitions exactly in both directions; a partial movement and a hold broken early do not count; each CU cue fires on its condition and not otherwise; tracking loss keeps counts and discards the attempt; the randomized no-cue-on-unreliable-frame test over custom traces; the final attempt closes when the angle returns.
+- Round trip: generate, then replay the same synthetic clip through `SetSession` with framing and calibration: the count equals the repetitions found.
+- Definition and `custom.json` schemas: ranges, cross-field rules, unknown versions refused, hash stable; a missing or invalid `custom.json` blocks custom exercises only.
+- Log v4 `custom` block; TypeScript and Python invariants agree on custom logs; `gen:schemas` no drift.
+- Golden test unchanged and `npm run equivalence` the same five differences only (G-5).
+
+#### W4 — Create from video, and custom exercises in the app
+
+**Scope:** R-W6, R-W8 (edit, copy for the other side, delete), R-W9 (custom), R-W11, R-W12. `VideoFileSource` shared with `extract`; Create page with progress, Cancel and refusals; result page with clip, overlay, timeline, chart, words and self-check; Save; custom exercises on Home, their details, the builder, the research replay and the run route; generic set-up guide; the "Made from your video" label everywhere it is required.
+
+**Exit:** AC 46, 47, 49, 51 and 54.
+
+**Checks:**
+- `extract`'s existing Playwright tests pass unchanged on the shared `VideoFileSource` (frame accuracy, gaps, both containers), and a trace re-extracted from the grey test video is byte-identical to before.
+- Component (fake pose engine yielding a synthetic push-up per decoded frame): progress, Cancel, result in words, chart and timeline from the evidence, self-check count, Save adds to Home and the builder, edit within ranges and an out-of-range value refused at its field, copy for the other side, delete with a routine that uses it showing the missing set; a custom set run hands-free with recording and Review and spoken cues (AC 49) with the label on every screen (AC 54).
+- Playwright on the build: the grey video gives "no person" with the real model; the over-long video is refused before processing; Cancel mid-way leaves nothing; Research "create from a pose trace" with a synthetic push-up trace → result → Save → run by replaying the same trace → summary; no request other than same-origin static files during processing and result, and none after (extends `e2e/offsite.spec.ts`); the clip's object URL fails to load after Save, Discard and reload (AC 51); axe on Create, result and a custom exercise's pages; `localStorage` holds only the two keys and no landmark arrays.
+- `test/patientText.test.ts` reads the CU cue text, generator messages, result and edit pages and the generic guide.
+
+#### W5 — Development-clip checks and hardening (local)
+
+**Scope:** E-W3 and performance, without new data. `npm run create-check -- <clip>` (new, local only, like `hands-free`): loads a clip through the Create page of the production build in Playwright's Chromium and writes the definition, the evidence summary and the self-check count to `data/v3-checks/` (not committed).
+
+**Exit:** E-W3 results recorded in the W5 progress note; each take where the generator chose an unexpected measure or count explained, and `custom.json` changes (development split only) recorded with their reason.
+
+**Checks:**
+- The six development takes: knee extension expected `kneeFlexion` on the chosen side; sit-to-stand `kneeFlexion` or `hipFlexion`; shoulder raise `armElevation` on the chosen side; repetitions found and counted against the labeled count. Not an accuracy result (SPEC E-W3).
+- Processing speed (seconds per minute of clip, GPU and CPU) on the build machine, and that the page stays responsive (no task over 200 ms) while processing.
+- Replay a custom exercise's set and a built-in set: per-frame time in `SetRunner` within 1 ms of each other, so the frame loop's delay target is not affected.
+- `npm run equivalence` again after any shared-code change in W4.
+
+#### W6 — Release
+
+**Scope:** README for v3 (pages, routines, creating an exercise from a video with the privacy note, the "not checked by a therapist" and G-6 statements, what was not checked on camera, §14.7); AGENTS.md (v3 pointers, `custom.json`, storage keys, the new script); a "Version 3 note" in `docs/evaluation-report.md` (E-W5; `check_report.py` still passes); this plan's status; `npm run equivalence` final run; clean-clone check as in V5.
+
+**Exit:** CI green; AC 55; owner sign-off on documents and screenshots. No webcam run (SPEC C-10).
+
+### 14.5 Data rules for v3
+
+- **Allowed:** everything §13.3 allows. Development takes may be loaded into the Create page locally (W5).
+- **Not allowed:** anything in `data/eval/test/` or `data/test-frames/` (SPEC G-3), including as a clip for the Create page.
+- Check outputs go to `data/v3-baseline/` and `data/v3-checks/`, never committed (C-4, `check:data`).
+
+### 14.6 Acceptance-criteria verification (v3)
+
+**U** unit, **C** component, **E** Playwright on the build, **S** script, **D** document review. No **M**: nothing needs a manual run (SPEC G-4).
+
+| AC | How it is checked |
+|---|---|
+| 41 | U: routes. E: sidebar and typed hash, Back and Forward, reload, subpath; axe on every route in both schemes; keyboard walk. C: disclaimer on every page. |
+| 42 | C: Home order and Start on each card. E: screenshot set. |
+| 43 | C: routine counts follow changed targets. U/C: patient-text check on routine text. |
+| 44 | U: runner reducer. C: full routine run with rests, guides, skip, end, logs with `routine`. |
+| 45 | E: builder, reload, export and import round trip, invalid file. U: routine schema. |
+| 46 | C: fake-engine clip to result and Save. E: pose-trace path to result, Save and a replayed set. S: E-W3 (local). |
+| 47 | U: each refusal on synthetic traces. E: grey video (no person), over-long video. |
+| 48 | U: engine tests and randomized no-cue test on synthetic custom traces. |
+| 49 | C: custom set hands-free with recording, Review and spoken cues (fakes as in V3 and V4). |
+| 50 | U: storage schemas and corrupt data. E: `localStorage` contents; Delete all. U: no other storage API in `src/`. |
+| 51 | E: request log during processing and result; object URL after Save, Discard and reload. D: CSP and C-2 review. |
+| 52 | U: log v4 schema and invariants. S: `validate_logs.py` on v2, v3 and v4 logs (pytest). |
+| 53 | U: golden test (CI). S: `npm run equivalence`. |
+| 54 | C: label on card, details, set screen, summary and Review of a custom exercise. |
+| 55 | D: this table and the README's "What has been checked". |
+
+### 14.7 Not checked in v3
+
+Stated in the README at W6:
+
+- A custom exercise run live by a person in front of a camera; push-ups and other floor exercises with the real pose model on any clip (G-4, O-22).
+- How well custom exercises count or cue: no labeled data, no scoring (G-6). The development-take checks reuse the clip that made the exercise.
+- Clips from other cameras or phones (for example HEVC `.mov`, which Chromium may not decode), people in loose clothing, poor light or partly out of the picture, beyond the refusal rules.
+- New spoken prompts with a real voice; long recorded routines on a lower-end computer.
+
+### 14.8 Decisions that are expensive to change (v3)
+
+| Decision | What depends on it | Settle by |
+|---|---|---|
+| Hash routes and their shapes | Bookmarks, links, tests | W1 |
+| Storage keys and routine and definition schemas (v1) | Everything patients have saved; export files | Before W2 and W3 end; later changes need a version and a migration or a clear refusal |
+| Measure list and angle conventions for custom exercises (O-20) | Definitions, engine, generator, `docs/definitions.md` | W0 |
+| CU rule IDs and categories | Logs, speech, Review | W3 |
+| Session log v4 `routine` and `custom` blocks (O-23) | Python tools, replay of custom sets | W2 (`routine`), W3 (`custom`) |
+| `custom.json` shape | Generator, definitions' `configHash` | W3 |
+| Built-in movement logic frozen (G-5) | Whether v1's report still describes the built-in exercises | Decided 2026-12-08 |

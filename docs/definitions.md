@@ -214,3 +214,67 @@ Added in v2 (SPEC R-V10). Speech reads what the set screen shows; it changes not
 - **Replacing:** each new message replaces the one being spoken. The countdown's later numbers are the exception: one is spoken only when nothing else is being spoken, and skipped otherwise.
 - **Stopping (R-S1):** speech of a cue stops on the first frame whose tracking is unreliable, or on the frame the cue is no longer shown (its display time ended, an attempt it does not describe started, or the set paused). While the set is paused only the status message is spoken.
 - **`spokenAt`** (cue events, session log v3): the frame-clock time (ms) at which the browser reported that the cue's utterance started to be heard (`SpeechSynthesisUtterance` `start` event). A cue whose utterance was replaced or stopped before it started has no `spokenAt`. **Spoken delay** is `spokenAt − shownAt`; it is logged for information, not an AC 21 result.
+
+## Custom exercises (v3, draft)
+
+Added in v3 (SPEC R-W6–R-W8, O-19, O-20), drafted at W0 for the owner and settled before W3's code. Custom exercises are not evaluated (SPEC G-6): nothing here was checked against labeled data, and none of it changes the three built-in exercises (SPEC G-5). Fields in `code` belong to the exercise's **definition** (stored on the computer, R-W8) unless they are named as `custom.json` fields (the generator's settings) or `targets.json` fields (shared tracking, framing, smoothing, calibration and cue settings, unchanged).
+
+### Measures
+
+Image-plane angles in degrees, unsigned, 0–180°, from image landmarks in the camera's real (unmirrored) orientation with the picture's aspect ratio applied, as the built-in angles are. Sides are anatomical.
+
+| Measure | Angle at | Between | 0° means | Larger means |
+|---|---|---|---|---|
+| Elbow bend (`elbowFlexion`) | the elbow | the upper arm (elbow to shoulder) and the forearm (elbow to wrist), as 180° minus the inner angle | arm straight | more bent |
+| Knee bend (`kneeFlexion`) | the knee | thigh (knee to hip) and shin (knee to ankle), as for knee extension | leg straight | more bent |
+| Hip bend (`hipFlexion`) | the hip | trunk (hip to shoulder) and thigh (hip to knee), as 180° minus the inner angle | trunk and thigh in line | more bent |
+| Arm elevation (`armElevation`) | the shoulder | upper arm (shoulder to elbow) and the trunk midline pointing down, as `shoulderElevation` | arm at the side | arm raised further |
+
+A measure is computed only on a frame where its three landmarks pass the per-frame gate (`tracking.minVisibility`, `tracking.boundsMargin`), and is smoothed with `targets.json`'s `smoothing`.
+
+**Required joints:** the measure's three landmarks on its side, plus both shoulders and both hips (the trunk; for `armElevation` the trunk midline needs them anyway).
+
+### Direction and zones
+
+The definition holds absolute angles: `restDeg` (where each repetition starts and ends), `targetDeg`, `toleranceDeg`, `startDeg` and `returnDeg`. The movement's **direction** is the sign of `targetDeg − restDeg`: towards larger angles for a push-up (straight arms to bent), towards smaller for a knee extension (bent to straight). **Progress** of an angle `a` is `(a − restDeg) × direction`, so progress grows towards the target either way.
+
+- **Target zone:** progress at least `|targetDeg − restDeg| − toleranceDeg`. Going beyond the target is inside the zone.
+- **Start line:** `startDeg`, between rest and target. **Return line:** `returnDeg`, between rest and the start line, so an angle wobbling at the start line cannot start and end attempts on alternate frames.
+
+### Attempt and repetition
+
+- An attempt starts on the first frame whose progress passes the start line. It ends once progress has fallen back below the return line for `graceMs`; the attempt's logged end is the frame that happens.
+- **Without a hold** (`holdSeconds` 0): it counts as a repetition on the first frame inside the target zone, while the movement is still going (as shoulder raise counts). It counts at most once: hovering at the target, or dipping without falling below the return line, stays in the same attempt.
+- **With a hold:** it counts when progress stays inside the target zone continuously for `holdSeconds` (as knee extension counts). A hold starts once progress has been in the zone for `graceMs`, and its time counts from the first frame of that run. A hold breaks once progress has been outside the zone for `graceMs`; the hold timer resets, and if the attempt ends without a completed hold it is not counted and has a `hold_break` issue.
+- An attempt that ends without reaching the target zone has an `insufficient_range` issue.
+- **Repetition length** is the attempt's `tEnd − tStart`. A counted attempt whose length is below / above `tempoMs` has a `too_fast` / `too_slow` issue.
+- **Peak** is the angle with the greatest progress during the attempt (the smallest for a knee extension, the largest for a push-up).
+- **The last repetition:** the set stays open after the last count until that attempt ends, so its peak and length are known and its tempo cue can be shown, as for shoulder raise and sit-to-stand.
+- **Tracking loss:** as for the built-in exercises, the attempt in progress is discarded and completed repetitions are kept. After a loss, or when the set starts, a new attempt can start only once progress has been below the return line.
+- **Calibration:** one still hold of `calibration.durationMs` in the starting position (`targets.json`). The baseline records the measured angle at rest, logged only; it does not move `restDeg` or any other threshold. Resume does not recalibrate.
+
+### Cue conditions (custom)
+
+The same cue gate rules apply as for the knee, with dwell times from the definition's `dwellMs`.
+
+| Rule ID | Kind | Condition holds | `attemptIndex` |
+|---|---|---|---|
+| `CU-RANGE-LOW` | advice | From the frame an attempt ends without reaching the target zone, until the next attempt starts. Onset `graceMs` before the end, where the return began | The attempt that fell short |
+| `CU-HOLD-BREAK` | advice | Definitions with a hold only: from the frame a running hold breaks, until progress re-enters the zone, the hold completes or the next attempt starts. Onset `graceMs` before the break | The attempt whose hold broke |
+| `CU-TOO-FAST` / `CU-TOO-SLOW` | advice | From the frame a counted attempt ends with a length below / above `tempoMs`, until the next attempt starts | The counted attempt |
+| `CU-RANGE-GOOD` | positive | The frame a repetition counts (an event, no dwell) | The counted attempt |
+
+### Generator
+
+How a definition is made from a clip's pose trace (PLANS §14.3). Every number named is a `custom.json` field.
+
+1. The clip is refused if it is longer than `clip.maxSeconds`, or if fewer than `clip.minReliableShare` of its frames have a pose.
+2. Each of the eight candidates (four measures, two sides) is skipped if it is computed on fewer than `clip.minReliableShare` of frames, or if its **range** (5th to 95th percentile) is under `clip.minRangeDeg`.
+3. **Rest** is the level the series holds at the clip's start: the median of its first still stretch (motion under `calibration.maxMotion` for `calibration.durationMs`), or, if there is none, whichever of the series' lowest or highest 10% the first reliable frame is nearer, by median. The far end of the range is the other one.
+4. **Repetitions:** with rest at 0 and the far level at 1, a repetition starts above `segment.startFrac` and ends back below `segment.returnFrac`, and must last between `segment.minRepMs` and `segment.maxRepMs`.
+5. **Choice:** each candidate scores repetitions × range × (1 − the coefficient of variation of repetition length, floored at 0). The best score wins; within `segment.tieFrac` of it, the side with the higher mean visibility of its three landmarks wins. Fewer than `clip.minReps` repetitions for the winner refuses the clip.
+6. **Derived values:** `targetDeg` is the median repetition peak; `toleranceDeg` is the larger of `derive.minToleranceDeg` and `derive.toleranceFrac` × range; `startDeg` and `returnDeg` sit at `segment.startFrac` and `segment.returnFrac` of the way from rest to the target; `holdSeconds` is the median time the peaks stay within the tolerance, rounded down to 0.5 s, if that is at least `derive.holdMinMs`, else 0; `tempoMs` is the median repetition length × (1 − `derive.tempoMargin`) to × (1 + `derive.tempoMargin`); `graceMs` and `dwellMs` are copied from `derive.graceMs` and `cues.dwellMs`; `reps` starts at `derive.defaultReps`.
+7. **View:** shoulder width ÷ trunk length (shoulder midpoint to hip midpoint), median over the repetitions: at least `view.frontRatio` is a front view, at most `view.sideRatio` a side view, otherwise angled. A side view gets the framing side check for the chosen side.
+8. **Whole-body parts** for framing: head (nose), shoulders, hips, knees and ankles, each pair kept when both are inside the picture margin on at least `framing.minShare` of the repetitions' frames; the measure's own joints are always kept.
+
+Worked example: a side-view clip of eight push-ups, left side nearer the camera. Left `elbowFlexion` holds about 8° at the start, with peaks at 85–95° (range about 84°); `kneeFlexion` and `hipFlexion` barely move. With `startFrac` 0.3, `returnFrac` 0.15, `toleranceFrac` 0.1 and `minToleranceDeg` 5: rest 8°, target 90° (median peak), tolerance 8.4°, start line 32.6°, return line 20.3°. A push-up whose elbow reaches 82° counts (progress 74 ≥ 82 − 8.4 = 73.6); one that reaches 75° ends with `CU-RANGE-LOW`. Right `elbowFlexion` scores almost the same but is less visible, so the exercise is "Elbow bend, left side, camera to the side".
