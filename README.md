@@ -50,7 +50,7 @@ With **Speak cues aloud** ticked, the app says each tip as it is shown, the repe
 
 ## What has been checked
 
-v1 was tested on one laptop webcam, in a desktop Chromium-based browser (Microsoft Edge for the reviewed session logs). v2's movement logic is v1's, unchanged apart from the whole-body position check (checked by replaying every allowed recording with both versions). v2's new features (hands-free start and resume, recording and review, spoken cues) have so far been checked only through Chromium's fake camera on development clips, with a stand-in voice for speech; a run on a real laptop webcam with a real voice is pending (see `PLANS.md`, V5). Other browsers and slower computers are not tested, and the minimum computer is not yet recorded.
+v1 was tested on one laptop webcam, in a desktop Chromium-based browser (Microsoft Edge for the reviewed session logs). v2's movement logic is v1's, unchanged apart from the whole-body position check (checked by replaying every allowed recording with both versions). v2's new features (hands-free start and resume, recording and review, spoken cues) were checked through Chromium's fake camera on development clips, with a stand-in voice for speech, and then in one run on the laptop webcam, which the owner reported as working, including the review video lining up with the feedback; no log from that run was kept (see `PLANS.md`, V5). Other browsers and slower computers are not tested, and the minimum computer is not yet recorded.
 
 ## Therapist targets
 
