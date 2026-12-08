@@ -1,7 +1,8 @@
 // The v2 equivalence check (SPEC §8.4 E-V1, AC 37; PLANS.md §13.4 V0): the same pose trace replayed with
 // v1's frozen core and with the current core must give the same attempts, repetition count and cues per
 // attempt. This module holds the parts that need no git or Vite: which traces may be replayed, the
-// movement summary both sides are reduced to, the comparison, and the report. The golden synthetic
+// movement summary both sides are reduced to, the comparison, the report, and which dependency changes
+// stop the frozen core from running. The golden synthetic
 // results (fixtures/golden/) are the same summary.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -99,6 +100,33 @@ export function findTraces(dataDir) {
     }
   }
   return { items, skipped };
+}
+
+/**
+ * The packages that decide what the frozen core computes: zod, the core's one runtime dependency, and
+ * the Vite module runner that loads it with its TypeScript transform (rolldown). src/core/ imports
+ * nothing else from node_modules; add a package here if it ever does.
+ */
+export const CORE_LOCK_PACKAGES = ['zod', 'vite', 'rolldown'];
+
+/**
+ * The CORE_LOCK_PACKAGES whose locked version or integrity differs between two parsed
+ * package-lock.json files, as sentences; empty when the frozen core would run on the same packages.
+ */
+export function lockDifferences(frozenLock, currentLock, names = CORE_LOCK_PACKAGES) {
+  const entry = (lock, name) => {
+    const e = lock?.packages?.[`node_modules/${name}`];
+    return e ? { version: e.version, integrity: e.integrity } : null;
+  };
+  const out = [];
+  for (const name of names) {
+    const a = entry(frozenLock, name);
+    const b = entry(currentLock, name);
+    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    const v = (e) => (e ? e.version : 'not locked');
+    out.push(a && b && a.version === b.version ? `${name} ${a.version}: integrity differs` : `${name}: ${v(a)} at the tag, ${v(b)} now`);
+  }
+  return out;
 }
 
 /** A file or folder name for a trace id ('m6-clip/trace:shoulderRaise-left' → 'm6-clip__trace__shoulderRaise-left'). */
