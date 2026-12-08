@@ -9,6 +9,7 @@ import golden from '../fixtures/golden/synthetic.json';
 import { movementSummary } from '../scripts/lib/equivalence.mjs';
 import { configHash } from '../src/core/config/hash';
 import { parseConfig } from '../src/core/config/load';
+import { RULES } from '../src/core/rules/registry';
 import { replayToLog } from '../src/core/session/replayLog';
 
 const parsed = parseConfig(JSON.parse(readFileSync('public/config/targets.json', 'utf8')));
@@ -35,6 +36,12 @@ describe('golden synthetic results (E-V1)', async () => {
     expect(attempts.some((a) => !a.counted)).toBe(true);
     // A discarded attempt leaves a gap in the logged indices.
     expect(golden.cases.some((c) => c.attempts.some((a, i) => a.index !== i))).toBe(true);
+  });
+
+  it('cover every advice and positive rule in the registry', () => {
+    const shown = new Set(golden.cases.flatMap((c) => [...c.attempts.flatMap((a) => a.cues), ...(c.otherCues as { ruleId: string }[]).map((o) => o.ruleId)]));
+    const movementRules = RULES.filter((r) => r.kind !== 'status').map((r) => r.ruleId);
+    expect(movementRules.filter((id) => !shown.has(id))).toEqual([]);
   });
 
   for (const c of GOLDEN_CASES) {
