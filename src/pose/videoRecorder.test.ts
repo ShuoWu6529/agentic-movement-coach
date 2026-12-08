@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeMediaRecorder, fakeStream } from '../../test/fakes';
-import { canRecordVideo, pickVideoType, RECORDING_LIMIT_MS, VIDEO_BITS_PER_SECOND, VideoRecorder } from './videoRecorder';
+import { canRecordVideo, pickVideoType, RECORDING_LIMIT_MS, RECORDING_START_OFFSET_MS, VIDEO_BITS_PER_SECOND, VideoRecorder } from './videoRecorder';
 
 const Impl = FakeMediaRecorder as unknown as typeof MediaRecorder;
 
@@ -46,14 +46,15 @@ describe('VideoRecorder (R-V6, R-V8)', () => {
     expect(r.active).toBe(false);
   });
 
-  it('anchors the start on the newest camera frame when the source gives one', async () => {
+  it('anchors the start on the newest camera frame plus the measured start offset, when the source gives one', async () => {
     let t = 1000;
     const r = recorder(() => t, { frameT: () => 870.5 });
     r.start();
     t = 1100;
     await flush();
     t = 3000;
-    expect((await r.stop())?.startT).toBe(870.5);
+    expect(RECORDING_START_OFFSET_MS).toBe(80);
+    expect((await r.stop())?.startT).toBe(870.5 + RECORDING_START_OFFSET_MS);
     const fallback = recorder(() => 500, { frameT: () => null });
     fallback.start();
     await flush();

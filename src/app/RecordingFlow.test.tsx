@@ -289,6 +289,10 @@ describe('recording on (AC 34–36)', () => {
     await start(user, src, true);
     feed([{ ms: 300, noPose: true }, { ms: 1200, flexion: 90 }, { ms: 2300, flexion: 90 }]);
     expect(badge()).toHaveTextContent('Recording');
+    // Closing the page while recording asks first.
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
     await user.click(screen.getByRole('button', { name: /back to exercises/i }));
     expect(await screen.findByRole('heading', { name: /choose an exercise/i })).toBeInTheDocument();
     expect(FakeMediaRecorder.instances[0]!.state).toBe('inactive');

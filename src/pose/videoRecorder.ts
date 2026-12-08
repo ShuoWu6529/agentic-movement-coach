@@ -6,10 +6,11 @@
 //
 // `startT` is when recording started, on the log clock (ms from session start, like frame `t`), so an
 // event at log time `t` is at `(t − startT) / 1000` s of the video (R-V8). It is the capture time of
-// the newest camera frame when recording starts (`frameT`): the recorder begins with the frames then in
-// the camera's pipeline, which were captured before its start event. Anchoring on the start event put
-// the video about 4 frames (130 ms) early at every event in the V3 alignment check; where no frame time
-// is available, the start event is used.
+// the newest camera frame when recording starts (`frameT`), plus a measured start offset: the recorder's
+// first frame came a median 2.5 frames (≈ 83 ms) after that frame in the V3 alignment check (two
+// development clips, 16 events, headless Chromium, fake camera at 30 fps; PLANS.md V3 progress).
+// Anchoring on the recorder's start event instead put the video about 4 frames early. Where no frame
+// time is available, the start event is used.
 
 /**
  * Formats tried in order. H.264 in MP4 first: it has a duration, so the review seeks exactly, and it
@@ -22,6 +23,8 @@ export const VIDEO_TYPES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;co
 export const VIDEO_BITS_PER_SECOND = 2_500_000;
 /** Recording stops by itself after 10 minutes; the set goes on (PLANS.md §13.2). */
 export const RECORDING_LIMIT_MS = 10 * 60 * 1000;
+/** Measured lag from the newest camera frame at start to the recording's first frame (see above). */
+export const RECORDING_START_OFFSET_MS = 80;
 /** How long `stop()` waits for the recorder's last data before giving up. */
 const STOP_TIMEOUT_MS = 5000;
 
@@ -113,7 +116,7 @@ export class VideoRecorder {
     };
     rec.onstart = (e) => {
       if (anchor !== null) {
-        this.startT = anchor;
+        this.startT = anchor + RECORDING_START_OFFSET_MS;
         return;
       }
       // No frame time: the event's own time stamp is on the page clock, as the log clock's origin is;

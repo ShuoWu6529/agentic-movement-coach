@@ -140,6 +140,18 @@ function LiveSet({
     return () => v.remove();
   }, [source]);
 
+  // While a video is being recorded, closing or reloading the page asks first (R-V6).
+  const recordingNow = view?.recording === 'on';
+  useEffect(() => {
+    if (!recordingNow) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [recordingNow]);
+
   // Escape ends a started set, as End set does (R-V4). The core refuses it before the set starts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

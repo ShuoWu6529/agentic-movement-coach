@@ -25,7 +25,7 @@ npm run tune -- ...    # compare candidate configs on the dev split only (script
 npm run freeze         # targets.json agrees with eval/freeze.lock.json (CI); --write writes the lock at the freeze
 npm run equivalence    # v2 E-V1: replay allowed traces with the config-1.0.0-frozen tag's core and the current core -> data/v2-baseline/
 npm run gen:golden     # regenerate fixtures/golden/synthetic.json from the frozen tag (--check: is it up to date)
-npm run hands-free -- ... # v2: a development clip through the fake camera with no clicks (--crop-bottom, --blackout); build first, local only
+npm run hands-free -- ... # v2: a development clip through the fake camera with no clicks (--crop-bottom, --blackout; --record [--after delete|leave|reload] [--frame-code] for recording and review); build first, local only
 .venv/bin/python -m pytest eval   # Python eval tools (python3 -m venv .venv; .venv/bin/pip install -r eval/requirements.txt)
 ```
 
@@ -42,13 +42,13 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `freeze`, `typeche
 - Asset URLs must go through `import.meta.env.BASE_URL` (`base: './'`), so the build works from any subpath.
 - The build carries a content security policy (`vite.config.ts`, build only; no third-party requests, no `eval`). `src/zodSetup.ts` must stay the first import in `src/main.tsx`: it turns off zod's `eval` probe, which the policy would report. `e2e/design.spec.ts` fails on any violation.
 - Design tokens (colour, type, spacing, focus) live in `src/app/global.css`; shared controls in `src/app/components/ui.module.css`. Use them rather than literal colours or sizes. `e2e/design.spec.ts` runs axe on every phase in light and dark and writes screenshots to `test-results/screenshots/`.
-- `eval/schemas/session-log.schema.json`, `pose-trace.schema.json` and `rules.json` are generated: change the zod schema or registry, then run `npm run gen:schemas`. `eval/coach_eval/invariants.py` mirrors `src/core/log/invariants.ts` message for message; a pytest test runs both on the same logs.
+- The app writes session log v3 (an optional `recording` block and `spokenAt`); v2 logs still validate. `eval/schemas/session-log.schema.json`, `pose-trace.schema.json` and `rules.json` are generated: change the zod schema or registry, then run `npm run gen:schemas`. `eval/coach_eval/invariants.py` mirrors `src/core/log/invariants.ts` message for message; a pytest test runs both on the same logs.
 
 ## Layout
 
 - `src/core/`: pure logic (config; gate, framing, calibration; exercise engines; cue gate; `SetSession`; summary; log and trace schemas).
-- `src/pose/`: browser edges (MediaPipe `PoseEngine`, camera and trace frame sources, watchdog).
-- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form and the set-up guide, components including the header, step indicator, set-up diagrams and body outline). The set starts and resumes by itself (v2): there is no Start set or Resume button. The set-up guide's text is in `src/app/setupGuide.ts`.
+- `src/pose/`: browser edges (MediaPipe `PoseEngine`, camera and trace frame sources, watchdog, `VideoRecorder` for the optional recording: memory only, never uploaded or stored, C-2).
+- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form and the set-up guide, components including the header, step indicator, set-up diagrams and body outline). The set starts and resumes by itself (v2): there is no Start set or Resume button. The set-up guide's text is in `src/app/setupGuide.ts`. Review (v2, recorded sets only) is `screens/Review.tsx`, with its timeline built from the session log alone in `src/app/review/timeline.ts`: it shows what the app showed live and computes no new advice.
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
 - `fixtures/golden/`: v2 golden results (`cases.ts`, `synthetic.json`) from v1's frozen core; `test/golden.test.ts` checks the current core against them (SPEC G-2, E-V1). Never edit `synthetic.json` by hand.
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
