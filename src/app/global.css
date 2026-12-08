@@ -18,6 +18,8 @@
   --accent-hover: #0f4a4e;
   --accent-fg: #ffffff;
   --accent-soft: #dcecec;
+  /* Accent text on --accent-soft (the current page in the navigation). */
+  --accent-strong: #0f4a4e;
   --focus: #0b5cad;
   --stage: #0d0f0e;
 
@@ -66,6 +68,9 @@
   --focus-ring: 3px solid var(--focus);
   --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 2px 8px rgb(0 0 0 / 5%);
 
+  /* Width of the navigation column on library pages (SPEC R-W1). */
+  --sidebar-w: 15rem;
+
   /* Height of the sticky header and disclaimer, so focused elements scroll clear of it (WCAG 2.4.11). */
   --topbar-h: 6.25rem;
 
@@ -88,6 +93,7 @@
     --accent-hover: #9ad8d5;
     --accent-fg: #0b2423;
     --accent-soft: #1d3433;
+    --accent-strong: #9ad8d5;
     --focus: #8cc4ff;
     --stage: #000000;
 

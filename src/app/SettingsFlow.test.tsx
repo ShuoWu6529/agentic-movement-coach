@@ -11,6 +11,7 @@ import { configHash } from '../core/config/hash';
 import { parseConfigText } from '../core/config/load';
 import { SessionLogSchema } from '../core/log/schema';
 import { openTrace } from '../pose/traceSource';
+import { at } from '../../test/fakes';
 import { App } from './App';
 import type { AppDeps } from './deps';
 
@@ -36,7 +37,7 @@ function captureDownloads() {
 }
 
 async function openSettings(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: /therapist settings/i }));
+  await user.click(await screen.findByRole('link', { name: /therapist settings/i }));
   expect(screen.getByRole('heading', { name: /therapist settings/i })).toBeInTheDocument();
 }
 
@@ -78,7 +79,9 @@ describe('settings form', () => {
 
     // Cancel discards the edit: the set uses the file's values, and nothing says otherwise.
     await user.click(screen.getByRole('button', { name: /cancel/i }));
-    for (const name of EXERCISE_BUTTONS) expect(screen.getByRole('button', { name })).toBeEnabled();
+    // Back on the page that opened the settings (Home), which offers every exercise again.
+    expect(screen.getByRole('heading', { level: 1, name: /start a session/i })).toBeInTheDocument();
+    for (const name of [/open seated knee extension/i, /open sit-to-stand/i, /open shoulder raise/i]) expect(screen.getByRole('link', { name })).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await openSettings(user);
     expect(screen.getByLabelText('Minimum joint visibility')).toHaveValue('0.5');
@@ -141,6 +144,7 @@ describe('settings form', () => {
 
     serveConfig();
     const user = userEvent.setup();
+    at('#/exercises/kneeExtension');
     const first = render(<App deps={replay} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -148,6 +152,7 @@ describe('settings form', () => {
     first.unmount();
 
     serveConfig();
+    at('#/exercises/kneeExtension');
     render(<App deps={replay} />);
     await openSettings(user);
     const knee = section('Seated knee extension');
@@ -217,7 +222,7 @@ describe('settings form', () => {
     expect(screen.getByLabelText('Target arm elevation')).toHaveValue('100');
     await user.click(screen.getByRole('button', { name: /reset to file/i }));
     await user.click(screen.getByRole('button', { name: /use these settings/i }));
-    expect(await screen.findByRole('button', { name: /sit-to-stand/i })).toBeEnabled();
+    expect(await screen.findByRole('link', { name: /open sit-to-stand/i })).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 

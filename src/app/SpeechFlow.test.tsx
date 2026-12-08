@@ -8,7 +8,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extension, kneeTrace, type Segment } from '../../fixtures/synthetic/kneeTrace';
-import { FakeSpeechSynthesis, FakeUtterance, fakeVoice, manualSource, type ManualSource } from '../../test/fakes';
+import { FakeSpeechSynthesis, FakeUtterance, fakeVoice, manualSource, type ManualSource, at } from '../../test/fakes';
 import { logInvariantProblems } from '../core/log/invariants';
 import { SessionLogSchema, type SessionLog } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
@@ -67,6 +67,7 @@ const deps = (src: ManualSource): AppDeps => ({ openCamera: async () => src, ope
 const speakBox = () => screen.findByRole('checkbox', { name: /speak cues aloud/i });
 
 async function start(user: ReturnType<typeof userEvent.setup>, src: ManualSource, speak: boolean) {
+  at('#/exercises/kneeExtension');
   render(<App deps={deps(src)} />);
   const box = await speakBox();
   expect(box).not.toBeChecked(); // off by default (AC 39)
@@ -110,6 +111,7 @@ describe('spoken cues off (AC 39)', () => {
 
   it('starts unticked again for the next set (chosen before each set)', async () => {
     const user = userEvent.setup();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     await user.click(await speakBox());
     await user.click(screen.getByRole('button', { name: /seated knee extension, left leg/i }));
@@ -171,6 +173,7 @@ describe('spoken cues on (AC 39)', () => {
 describe('spoken cues unavailable (AC 39, C-2)', () => {
   it('cannot be turned on with only network voices, and says why', async () => {
     synth.voices = [fakeVoice('en-US', false), fakeVoice('en-GB', false)];
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     const box = await speakBox();
     expect(box).toBeDisabled();
@@ -180,6 +183,7 @@ describe('spoken cues unavailable (AC 39, C-2)', () => {
 
   it('cannot be turned on with only on-device voices in another language', async () => {
     synth.voices = [fakeVoice('fr-FR', true)];
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     expect(await speakBox()).toBeDisabled();
     expect(screen.getByText(NO_LOCAL_VOICE)).toBeInTheDocument();
@@ -187,6 +191,7 @@ describe('spoken cues unavailable (AC 39, C-2)', () => {
 
   it('cannot be turned on where the browser cannot speak, and says why', async () => {
     vi.stubGlobal('speechSynthesis', undefined);
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     expect(await speakBox()).toBeDisabled();
     expect(screen.getByText(NO_SPEECH)).toBeInTheDocument();
@@ -194,6 +199,7 @@ describe('spoken cues unavailable (AC 39, C-2)', () => {
 
   it('becomes available when the browser loads an on-device voice after the page', async () => {
     synth.voices = [];
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     expect(await speakBox()).toBeDisabled();
     act(() => synth.setVoices([fakeVoice('en-GB', true)]));

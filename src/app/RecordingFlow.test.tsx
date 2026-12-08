@@ -7,7 +7,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extension, kneeTrace, type Segment } from '../../fixtures/synthetic/kneeTrace';
-import { FakeMediaRecorder, fakeStream, manualSource, type ManualSource } from '../../test/fakes';
+import { at, FakeMediaRecorder, fakeStream, manualSource, type ManualSource } from '../../test/fakes';
 import { logInvariantProblems } from '../core/log/invariants';
 import { SessionLogSchema, type SessionLog } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
@@ -75,6 +75,7 @@ const steps = () => within(screen.getByRole('navigation', { name: 'Steps' })).ge
 const badge = () => screen.queryByRole('status', { name: 'Video recording' });
 
 async function start(user: ReturnType<typeof userEvent.setup>, src: ManualSource, record: boolean) {
+  at('#/exercises/kneeExtension');
   render(<App deps={deps(src)} />);
   const box = await screen.findByRole('checkbox', { name: /record video for review/i });
   expect(box).not.toBeChecked(); // off by default (AC 33)
@@ -137,6 +138,7 @@ describe('recording off (AC 33)', () => {
 
   it('cannot be turned on where the browser cannot record, and says why', async () => {
     vi.stubGlobal('MediaRecorder', undefined);
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     const box = await screen.findByRole('checkbox', { name: /record video for review/i });
     expect(box).toBeDisabled();
@@ -145,6 +147,7 @@ describe('recording off (AC 33)', () => {
 
   it('starts unticked again for the next set (chosen before each set)', async () => {
     const user = userEvent.setup();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(camera().src)} />);
     await user.click(await screen.findByRole('checkbox', { name: /record video for review/i }));
     await user.click(screen.getByRole('button', { name: /seated knee extension, left leg/i }));
@@ -279,7 +282,7 @@ describe('recording on (AC 34–36)', () => {
 
     await user.click(screen.getByRole('button', { name: /back to exercises/i }));
     await user.click(screen.getByRole('button', { name: /delete video and leave/i }));
-    expect(await screen.findByRole('heading', { name: /choose an exercise/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^seated knee extension$/i })).toBeInTheDocument();
     expect(revoked).toEqual([VIDEO_URL]);
     expect(unload()).toBe(false);
   });
@@ -331,7 +334,7 @@ describe('recording on (AC 34–36)', () => {
     window.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
     await user.click(screen.getByRole('button', { name: /back to exercises/i }));
-    expect(await screen.findByRole('heading', { name: /choose an exercise/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^seated knee extension$/i })).toBeInTheDocument();
     expect(FakeMediaRecorder.instances[0]!.state).toBe('inactive');
     expect(created.filter((b) => b.type.startsWith('video/'))).toHaveLength(0);
   });

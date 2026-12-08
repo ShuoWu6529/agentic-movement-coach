@@ -1,10 +1,11 @@
 // M0 exit behavior (PLANS.md §8): opening the app loads the therapist config and shows the
-// exercise list with the disclaimer. Also the load step of PLANS.md §6: a missing or invalid config
+// library (v3: Home, SPEC R-W2) with the disclaimer. Also the load step of PLANS.md §6: a missing or invalid config
 // names the problem and offers no way to start (AC 15), with the disclaimer still visible (AC 7).
 
 import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { at } from '../../test/fakes';
 import { App } from './App';
 
 const defaultConfig = JSON.parse(readFileSync('public/config/targets.json', 'utf8'));
@@ -27,18 +28,28 @@ function expectDisclaimer() {
 }
 
 describe('App start-up', () => {
-  it('loads the therapist config and shows the three exercises with the disclaimer', async () => {
+  it('loads the therapist config and shows Home: ready-made routines first, then the three exercises, with the disclaimer (AC 1, 42)', async () => {
     const fetchMock = serveConfig(defaultConfig);
     render(<App />);
 
     expectDisclaimer(); // already visible while the config loads
 
-    for (const name of BUTTONS) {
-      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /start a session/i })).toBeInTheDocument();
+    const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(sections).toEqual(['Ready-made routines', 'Exercises']);
+    for (const name of [/open seated knees/i, /open knees and standing/i, /open shoulders/i, /open all three exercises/i]) {
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     for (const name of EXERCISES) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    // All three exercises are built (SPEC 4.1 build order: M1, M2, M3).
-    for (const name of BUTTONS) expect(screen.getByRole('button', { name })).toBeEnabled();
+    for (const [name, hash] of [
+      [/open seated knee extension/i, '#/exercises/kneeExtension'],
+      [/open sit-to-stand/i, '#/exercises/sitToStand'],
+      [/open shoulder raise/i, '#/exercises/shoulderRaise'],
+    ] as const) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', hash);
+    }
+    // The routines' text recommends nothing to the patient (R-W3).
+    expect(screen.getByText(/do only the exercises in your care plan/i)).toBeInTheDocument();
     expectDisclaimer();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -47,12 +58,25 @@ describe('App start-up', () => {
     expect(init).toMatchObject({ cache: 'no-store' });
   });
 
+  it.each([
+    ['#/exercises/kneeExtension', /seated knee extension, left leg/i, /seated knee extension, right leg/i],
+    ['#/exercises/sitToStand', /sit-to-stand/i],
+    ['#/exercises/shoulderRaise', /shoulder raise, left arm/i, /shoulder raise, right arm/i],
+  ])("shows %s with a start for each side, all built (SPEC 4.1)", async (hash, ...buttons) => {
+    serveConfig(defaultConfig);
+    at(hash);
+    render(<App />);
+    for (const name of buttons) expect(await screen.findByRole('button', { name })).toBeEnabled();
+    expectDisclaimer();
+  });
+
   it('names the field at fault and offers no exercise when a value is out of range', async () => {
     const bad = structuredClone(defaultConfig);
     bad.exercises.kneeExtension.holdSeconds = -1;
     serveConfig(bad);
+    // Even on an exercise's own page, nothing can start (AC 15).
+    at('#/exercises/kneeExtension');
     render(<App />);
-
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('exercises.kneeExtension.holdSeconds');
     for (const name of BUTTONS) {

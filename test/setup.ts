@@ -6,6 +6,8 @@ import { installCanvasStub } from './fakes';
 // jsdom has no canvas: give every canvas a context that records drawing calls.
 beforeEach(() => {
   if (typeof HTMLCanvasElement !== 'undefined') installCanvasStub();
+  // Every test starts on Home (SPEC R-W1): the address is the app's route.
+  if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
 });
 
 afterEach(() => {

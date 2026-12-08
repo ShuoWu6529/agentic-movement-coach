@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { manualSource, type ManualSource } from '../../test/fakes';
+import { manualSource, type ManualSource, at } from '../../test/fakes';
 import { cycle, sitToStandTrace, STS_SETTLE, type StsSegment } from '../../fixtures/synthetic/sitToStandTrace';
 import { SessionLogSchema } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
@@ -43,6 +43,7 @@ describe('sit-to-stand set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/sitToStand');
     render(<App deps={deps(async () => src)} />);
 
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
@@ -103,6 +104,7 @@ describe('sit-to-stand set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/sitToStand');
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -130,6 +132,7 @@ describe('sit-to-stand set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = sitToStandTrace({ segments: [...STS_SETTLE, ...cycle(), ...cycle({ up: 1000 }), ...cycle({ peak: 0.6 })] });
+    at('#/exercises/sitToStand');
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -163,6 +166,7 @@ describe('sit-to-stand set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = sitToStandTrace({ segments: [...STS_SETTLE, ...cycle()] });
+    at('#/research');
     render(<App deps={deps(async () => Promise.reject(new Error('camera not used')))} />);
     await user.click(await screen.findByText(/replay a recorded pose trace/i));
     await user.upload(screen.getByLabelText(/pose trace file/i), new File([JSON.stringify(trace)], 'sts.json', { type: 'application/json' }));
