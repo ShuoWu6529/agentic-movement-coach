@@ -23,10 +23,10 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 
 | Milestone | State | Evidence |
 |---|---|---|
-| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`). The owner chose spoken cues and a set-up guide as the extra features (SPEC V2-3, was O-14). Owner review pending, with O-13, O-15 and O-16 open. |
+| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`). The owner chose spoken cues and a set-up guide as the extra features (SPEC V2-3, was O-14). The owner accepted the proposals for O-13 (head to knees for shoulder raise, head to ankles otherwise), O-15 (video in memory, optional download) and O-16 (no movement-logic fixes) the same day; SPEC Decided. Next: the golden fixtures and `npm run equivalence`. |
 | V1 Design system and shell | Planned | |
-| V2 Hands-free set-up and set-up guide | Planned | Gated on O-13 and O-16. |
-| V3 Recording and timestamped review | Planned | Gated on O-15. |
+| V2 Hands-free set-up and set-up guide | Planned | |
+| V3 Recording and timestamped review | Planned | |
 | V4 Spoken cues | Planned | |
 | V5 Release | Planned | |
 
@@ -920,7 +920,7 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 | Area | v2 change | Where |
 |---|---|---|
 | Movement logic (engines, rules, cue gate, per-frame gate, calibration) | **None** (SPEC G-2). | `src/core/exercises`, `rules`, `reliability.ts`, `calibration.ts` untouched |
-| Framing | Whole-body condition added to the pass (R-V3): head (nose), both shoulders, hips, knees and ankles inside `tracking.boundsMargin`, for `framing.stableMs`; shoulder raise per O-13. Positions only; visibility stays on the required joints. Message names the lowest missing part. | `src/core/framing.ts`, new "Whole-body framing" section in `docs/definitions.md` |
+| Framing | Whole-body condition added to the pass (R-V3): head (nose), both shoulders, hips, knees and ankles inside `tracking.boundsMargin`, for `framing.stableMs`; for shoulder raise, head to knees without the ankles (SPEC O-13). Positions only; visibility stays on the required joints. Message names the lowest missing part. | `src/core/framing.ts`, new "Whole-body framing" section in `docs/definitions.md` |
 | Start and resume | Live `SetRunner` calls the same `stepWithAutoAdvance` (`src/core/session/replay.ts`) that replay uses, with `{ start: true, resume: true }`. The Start set and Resume buttons go. Live and replay then start and resume on the same frame by construction. | `src/app/session/setRunner.ts`, `SessionScreen.tsx` |
 | Config | **None.** `targets.json` stays `schemaVersion` 4, `1.0.0-frozen`, and `npm run freeze` keeps passing. Recording, voice and similar choices are app preferences, not therapist targets, so they are not in `targets.json`. | |
 | Session log | v3: optional `recording: { startT: number; mimeType: string }` (`startT` on the log clock, ms), and an optional `spokenAt` on `cue` events (log clock, ms) when cues are spoken. v2 logs still validate. No field removed or renamed; frame rows, events, rule IDs and delay timestamps unchanged. | `src/core/log`, `npm run gen:schemas`, `eval/coach_eval` (accept v3) |
@@ -960,7 +960,7 @@ Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first 
 
 #### V0 — Baseline and guardrails
 
-**Scope:** SPEC v0.4 and this plan reviewed by the owner, O-13 to O-16 decided. Golden results for the synthetic fixtures (attempts, counts, cues per attempt) generated at the `config-1.0.0-frozen` tag and committed under `fixtures/golden/`, with a Vitest test that the current core matches them (runs in CI). `npm run equivalence` (`scripts/equivalence.mjs`): replays the allowed traces (§13.3) with the tag's core (from a worktree) and the current core, and writes a table of differences (E-V1). v2 baseline logs go to `data/v2-baseline/`.
+**Scope:** SPEC v0.4 and this plan reviewed by the owner; O-13 to O-16 decided (2026-12-07). Golden results for the synthetic fixtures (attempts, counts, cues per attempt) generated at the `config-1.0.0-frozen` tag and committed under `fixtures/golden/`, with a Vitest test that the current core matches them (runs in CI). `npm run equivalence` (`scripts/equivalence.mjs`): replays the allowed traces (§13.3) with the tag's core (from a worktree) and the current core, and writes a table of differences (E-V1). v2 baseline logs go to `data/v2-baseline/`.
 
 **Exit:** the golden test and `npm run equivalence` pass on unchanged code (zero differences).
 
@@ -979,14 +979,14 @@ Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first 
 
 #### V2 — Hands-free set-up and set-up guide
 
-Gated on O-13 and O-16.
+Follows SPEC O-13 (whole-body joints) and O-16 (no movement-logic fixes).
 
 **Scope:** R-V3, R-V4, R-V5, R-V11. Whole-body framing and its definition, Set-up screen, set-up guide, auto start and resume in `SetRunner`, buttons removed, Escape ends the set.
 
 **Exit:** AC 30, 31, 32, 37 and 40.
 
 **Checks:**
-- Unit: framing does not pass with the head, feet (or the O-13 part) out of the picture and the required joints visible; passes with the far leg hidden by the near one but inside the frame; names the missing part; the same check before resume.
+- Unit: framing does not pass with the head or the feet (the knees for shoulder raise) out of the picture, and shoulder raise passes with the ankles out, and the required joints visible; passes with the far leg hidden by the near one but inside the frame; names the missing part; the same check before resume.
 - Session and component: a trace reaches the set with no input; no Start or Resume button; leaving before the set returns to set-up; auto resume keeps completed repetitions and discards the attempt (re-run of the AC 16–18 tests and the randomized no-cue test).
 - `npm run equivalence` on all allowed traces: every difference listed with its cause; any difference not caused by the start or resume frame blocks the milestone.
 - Playwright: a development clip through the fake camera (`.y4m` from `extract`) reaches the active phase with no click; a clip cut so the feet leave the picture stays in set-up.
@@ -995,7 +995,7 @@ Gated on O-13 and O-16.
 
 #### V3 — Recording and timestamped review
 
-Gated on O-15.
+Follows SPEC O-15 (memory only, optional download).
 
 **Scope:** R-V6, R-V7, R-V8. Record choice, `VideoRecorder`, recording indicator, log v3 and its consumers, Review screen, download and delete, leave warnings.
 
@@ -1037,7 +1037,7 @@ Chosen by the owner (SPEC V2-3).
 | AC | How it is checked |
 |---|---|
 | 30 | U: session reaches active with no input. C: no Start button. E: fake-camera clip reaches active with no click. |
-| 31 | U: framing with head or feet (O-13 part) out and required joints in. E: clip with the feet cut. |
+| 31 | U: framing with head or feet (knees for shoulder raise) out and required joints in; shoulder raise passes with the ankles out. E: clip with the feet cut. |
 | 32 | U: auto resume keeps repetitions, discards the attempt. C: no Resume button. E: replayed dropout resumes with no click. |
 | 33 | C: off by default; no `MediaRecorder` when off. |
 | 34 | C: timeline from a fixture log. E: markers and frame-coded alignment. |
@@ -1066,7 +1066,7 @@ Not recommended for v2: gesture controls (new detection logic with no data to ch
 
 | Decision | What depends on it | Settle by |
 |---|---|---|
-| Whole-body joint list per exercise (O-13) | AC 31, the equivalence differences | Before V2 |
+| Whole-body joint list per exercise (O-13) | AC 31, the equivalence differences | Decided 2026-12-07 |
 | Session log v3 `recording` block | Review, `validate_logs.py` | Before V3 |
-| Video kept in memory only (O-15) | Privacy statement, README | Before V3 |
-| Movement logic frozen (G-2, O-16) | Whether v1's report describes v2 | Before V2 |
+| Video kept in memory only (O-15) | Privacy statement, README | Decided 2026-12-07 |
+| Movement logic frozen (G-2, O-16) | Whether v1's report describes v2 | Decided 2026-12-07 |
