@@ -1,0 +1,318 @@
+{
+  "about": "Golden results of the synthetic sets in fixtures/golden/cases.ts, from v1's frozen core (npm run gen:golden; PLANS.md §13.4 V0, SPEC E-V1). Checked by test/golden.test.ts. Do not edit by hand.",
+  "ref": "config-1.0.0-frozen",
+  "commit": "5c859209da7e8eaaa74e97b2af4b3948969a6586",
+  "config": {
+    "version": "1.0.0-frozen",
+    "hash": "9563abeb9fbb71c1fb62a2b8f229c9fc05cf292d4f7c8cc4218c687cd37e292d"
+  },
+  "cases": [
+    {
+      "id": "knee-left-mixed",
+      "exercise": "kneeExtension",
+      "side": "left",
+      "started": true,
+      "reps": 2,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        },
+        {
+          "index": 1,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "KE-RANGE-LOW"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": false,
+          "issues": [
+            "hold_break"
+          ],
+          "cues": [
+            "KE-HOLD-BREAK"
+          ]
+        },
+        {
+          "index": 3,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "KE-RANGE-LOW"
+          ]
+        },
+        {
+          "index": 4,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "knee-right-good",
+      "exercise": "kneeExtension",
+      "side": "right",
+      "started": true,
+      "reps": 3,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        },
+        {
+          "index": 1,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "knee-left-dropout",
+      "exercise": "kneeExtension",
+      "side": "left",
+      "started": true,
+      "reps": 2,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "KE-HOLD-DONE"
+          ]
+        },
+        {
+          "index": 3,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "KE-RANGE-LOW"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "knee-left-never-framed",
+      "exercise": "kneeExtension",
+      "side": "left",
+      "started": false,
+      "reps": 0,
+      "attempts": [],
+      "otherCues": []
+    },
+    {
+      "id": "sts-mixed",
+      "exercise": "sitToStand",
+      "side": null,
+      "started": true,
+      "reps": 4,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "STS-TEMPO-GOOD"
+          ]
+        },
+        {
+          "index": 1,
+          "counted": true,
+          "issues": [
+            "too_fast"
+          ],
+          "cues": [
+            "STS-RISE-FAST"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": false,
+          "issues": [],
+          "cues": []
+        },
+        {
+          "index": 3,
+          "counted": true,
+          "issues": [
+            "too_fast"
+          ],
+          "cues": [
+            "STS-LOWER-FAST"
+          ]
+        },
+        {
+          "index": 4,
+          "counted": true,
+          "issues": [
+            "too_slow"
+          ],
+          "cues": [
+            "STS-RISE-SLOW"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "sts-dropout",
+      "exercise": "sitToStand",
+      "side": null,
+      "started": true,
+      "reps": 2,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "STS-TEMPO-GOOD"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "STS-TEMPO-GOOD"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "sr-right-mixed",
+      "exercise": "shoulderRaise",
+      "side": "right",
+      "started": true,
+      "reps": 3,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "SR-RANGE-GOOD"
+          ]
+        },
+        {
+          "index": 1,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "SR-RANGE-LOW"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": true,
+          "issues": [
+            "trunk_lean"
+          ],
+          "cues": [
+            "SR-LEAN"
+          ]
+        },
+        {
+          "index": 3,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "SR-RANGE-GOOD"
+          ]
+        },
+        {
+          "index": 4,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "SR-RANGE-LOW"
+          ]
+        }
+      ],
+      "otherCues": []
+    },
+    {
+      "id": "sr-left-dropout",
+      "exercise": "shoulderRaise",
+      "side": "left",
+      "started": true,
+      "reps": 3,
+      "attempts": [
+        {
+          "index": 0,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "SR-RANGE-GOOD"
+          ]
+        },
+        {
+          "index": 2,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "SR-RANGE-GOOD"
+          ]
+        },
+        {
+          "index": 3,
+          "counted": true,
+          "issues": [
+            "trunk_lean"
+          ],
+          "cues": [
+            "SR-LEAN"
+          ]
+        }
+      ],
+      "otherCues": []
+    }
+  ]
+}
