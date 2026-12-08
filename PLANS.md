@@ -23,11 +23,11 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 
 | Milestone | State | Evidence |
 |---|---|---|
-| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`); owner review pending, with O-13–O-16 open. |
+| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`). The owner chose spoken cues and a set-up guide as the extra features (SPEC V2-3, was O-14). Owner review pending, with O-13, O-15 and O-16 open. |
 | V1 Design system and shell | Planned | |
-| V2 Hands-free set-up | Planned | Gated on O-13 and O-16. |
+| V2 Hands-free set-up and set-up guide | Planned | Gated on O-13 and O-16. |
 | V3 Recording and timestamped review | Planned | Gated on O-15. |
-| V4 Extra features (owner's choice) | Planned | Gated on O-14. |
+| V4 Spoken cues | Planned | |
 | V5 Release | Planned | |
 
 ### M1 manual checks (passed 2026-11-27)
@@ -923,10 +923,12 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 | Framing | Whole-body condition added to the pass (R-V3): head (nose), both shoulders, hips, knees and ankles inside `tracking.boundsMargin`, for `framing.stableMs`; shoulder raise per O-13. Positions only; visibility stays on the required joints. Message names the lowest missing part. | `src/core/framing.ts`, new "Whole-body framing" section in `docs/definitions.md` |
 | Start and resume | Live `SetRunner` calls the same `stepWithAutoAdvance` (`src/core/session/replay.ts`) that replay uses, with `{ start: true, resume: true }`. The Start set and Resume buttons go. Live and replay then start and resume on the same frame by construction. | `src/app/session/setRunner.ts`, `SessionScreen.tsx` |
 | Config | **None.** `targets.json` stays `schemaVersion` 4, `1.0.0-frozen`, and `npm run freeze` keeps passing. Recording, voice and similar choices are app preferences, not therapist targets, so they are not in `targets.json`. | |
-| Session log | v3: optional `recording: { startT: number; mimeType: string }` (`startT` on the log clock, ms). v2 logs still validate. No field removed or renamed; frame rows, events, rule IDs and delay timestamps unchanged. | `src/core/log`, `npm run gen:schemas`, `eval/coach_eval` (accept v3) |
+| Session log | v3: optional `recording: { startT: number; mimeType: string }` (`startT` on the log clock, ms), and an optional `spokenAt` on `cue` events (log clock, ms) when cues are spoken. v2 logs still validate. No field removed or renamed; frame rows, events, rule IDs and delay timestamps unchanged. | `src/core/log`, `npm run gen:schemas`, `eval/coach_eval` (accept v3) |
 | Pose trace | None. The in-memory trace the app already keeps (`SetRunner.traceFrames`) draws the review overlay. | |
 | Video | New `VideoRecorder` edge around `MediaRecorder` on the camera's `MediaStream`. | `src/pose/videoRecorder.ts` |
-| UI | Design tokens, app shell with step indicator, Set-up screen, far-readable set view, Review screen, record choice. | `src/app/` |
+| Speech | New `Speaker` edge around `speechSynthesis`, driven by the shown cue and phase changes the live store already publishes. It reads, never decides: nothing in `src/core/` changes for it. | `src/app/speech/` |
+| Set-up guide | Per-exercise guide component with original SVG illustrations and the checklist; text in one module so the patient-text check reads it. | `src/app/screens/SetupGuide.tsx` |
+| UI | Design tokens, app shell with step indicator, Set-up screen, far-readable set view, Review screen, record and speak choices. | `src/app/` |
 
 ### 13.2 Design notes
 
@@ -935,6 +937,10 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 **Set-up screen (R-V3).** The mirrored live picture with a body outline drawn for the exercise's camera view, and one message at a time in priority order (camera too slow, room too dim, head or feet out of the picture, required joint not visible, wrong side facing, hold still). When framing passes, the screen says "Great — hold still" and calibration starts by itself.
 
 **Hands-free start and resume (R-V4, R-V5).** No new timers: calibration already needs a still hold of `calibration.durationMs`, and the countdown is `countdownSeconds`, so the patient has time to settle. The whole-body check also stops a patient sitting at the laptop from starting by accident, since head to ankles cannot be in the picture from there. End set gets a key (Escape) besides the button.
+
+**Set-up guide (R-V11).** Shown after the exercise and side are chosen, before the camera starts, with a "How to set up" link on the Set-up screen. One illustration per exercise and camera view: a top-down sketch (laptop, chair, patient, distance about 2–3 m, angle) and a side sketch (camera height), matching `docs/recording-protocol.md` §2. The checklist comes from what went wrong in v1: backlit knee takes (M8), loose trousers moving the ankle landmark (M8), shoulder takes framed without the feet, and the head leaving the picture when standing up from the chair. No measurement drives it, so it adds no threshold and cannot block a set.
+
+**Spoken cues (R-V10).** A `Speaker` subscribes to the live store. On a newly shown cue it speaks the registry text; on a repetition, the count; on phase changes, the calibration, countdown, "can't see you well" and set-complete prompts. Each new utterance cancels the one in progress (`speechSynthesis.cancel()`), so speech never lags the screen. When the shown cue is cleared, or the phase becomes `trackingLost`, it cancels at once, and while tracking is unreliable it speaks only status messages (R-S1). Voices: `getVoices()` filtered to `localService: true`, preferring the browser's language; with none, the choice is disabled with an explanation. `spokenAt` is the utterance's `start` event mapped to the log clock. The phase prompts are new patient text, checked by `test/patientText.test.ts`. Speaking happens outside the frame loop, so it adds no per-frame work.
 
 **Recording (R-V6).** `MediaRecorder` on the same `MediaStream` the pose engine reads, started at the countdown and stopped at the set's end (or End set, or leaving). Format: `video/mp4` if `MediaRecorder.isTypeSupported` says so (desktop Chrome supports it), else `video/webm`. `videoBitsPerSecond` 2.5 Mbps, about 19 MB a minute; recording stops with a message at 10 minutes. Chunks are kept in memory and joined into one `Blob` at the end; an object URL serves the review and the download, and is revoked on delete. Leaving the summary or review, starting another set or reloading asks first (`beforeunload` while a video exists) and then drops the blob. Nothing touches IndexedDB, OPFS, Cache Storage or `localStorage`. The download's file name carries the exercise, side and time, like the session log's, and no personal details.
 
@@ -950,7 +956,7 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 
 ### 13.4 Milestones
 
-Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first so the new Set-up and Review screens are built in it once. If time runs out, cut in this order: V4, then the review overlay (keep video, timeline and list), then the set-up body outline (keep the messages). The safety, privacy and equivalence checks are never cut. Every milestone keeps CI green as in §8.
+Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first so the new Set-up, guide and Review screens are built in it once. If time runs out, cut in this order: the review overlay (keep video, timeline and list), the set-up body outline (keep the messages), then V4; and draw the guide's illustrations as simple diagrams rather than drop the guide. The safety, privacy and equivalence checks are never cut. Every milestone keeps CI green as in §8.
 
 #### V0 — Baseline and guardrails
 
@@ -971,13 +977,13 @@ Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first 
 - `test/patientText.test.ts` still passes, and covers any new text.
 - All existing Vitest and Playwright tests pass with updated selectors only; no behaviour change.
 
-#### V2 — Hands-free set-up
+#### V2 — Hands-free set-up and set-up guide
 
 Gated on O-13 and O-16.
 
-**Scope:** R-V3, R-V4, R-V5. Whole-body framing and its definition, Set-up screen, auto start and resume in `SetRunner`, buttons removed, Escape ends the set.
+**Scope:** R-V3, R-V4, R-V5, R-V11. Whole-body framing and its definition, Set-up screen, set-up guide, auto start and resume in `SetRunner`, buttons removed, Escape ends the set.
 
-**Exit:** AC 30, 31, 32 and 37.
+**Exit:** AC 30, 31, 32, 37 and 40.
 
 **Checks:**
 - Unit: framing does not pass with the head, feet (or the O-13 part) out of the picture and the required joints visible; passes with the far leg hidden by the near one but inside the frame; names the missing part; the same check before resume.
@@ -985,6 +991,7 @@ Gated on O-13 and O-16.
 - `npm run equivalence` on all allowed traces: every difference listed with its cause; any difference not caused by the start or resume frame blocks the milestone.
 - Playwright: a development clip through the fake camera (`.y4m` from `extract`) reaches the active phase with no click; a clip cut so the feet leave the picture stays in set-up.
 - Disclose which development takes start later (or not at all) under the whole-body rule, with times.
+- Set-up guide: component test that each exercise and side shows its guide before the camera starts, that it opens again from set-up, and that a set starts with the guide never opened (AC 40); the guide's text passes the patient-text check; the owner checks the illustrations against `docs/recording-protocol.md` §2.
 
 #### V3 — Recording and timestamped review
 
@@ -1005,15 +1012,25 @@ Gated on O-15.
   - download: the file plays in Chromium, and its duration matches the set's within 1 s.
 - E-V3: median cue delay (onset to shown) on the same clip with recording on and off; recording on adds no more than 30 ms to the median and the framing frame-rate check still passes. Reported in the V3 status, not as an AC 21 result.
 
-#### V4 — Extra features (owner's choice)
+#### V4 — Spoken cues
 
-Gated on O-14. Scope and checks per chosen feature (§13.6). Each one: off by default where it changes what the patient sees or hears, its text under the patient-text check, and no change to movement logic.
+Chosen by the owner (SPEC V2-3).
+
+**Scope:** R-V10. Speak choice on the exercise list, `Speaker`, on-device voice selection, `spokenAt` in the log (v3, with V3's schema change; if V3 is cut, V4 makes the v3 change itself).
+
+**Exit:** AC 39.
+
+**Checks:**
+- Unit and component, with a fake `speechSynthesis`: off by default; each shown cue, repetition and phase prompt speaks once with the registry text; a newer message cancels the older one; on `trackingLost` or a cleared cue the speech is cancelled in the same frame; the randomized no-cue-on-unreliable-frame test extended to assert that no advice or positive cue is spoken on an unreliable frame (R-S1); with only network voices, the choice is disabled and says why; `spokenAt` is logged and the log validates.
+- `test/patientText.test.ts` covers the new spoken prompts.
+- Playwright, fake camera with a stubbed `speechSynthesis` (headless Chromium has no voices): the spoken sequence for a development clip matches the log's shown cues and repetitions in order.
+- Real voices and audible delay are not checked automatically. The optional V5 owner run checks them; if it is skipped, the README says spoken cues were checked only with a stubbed voice.
 
 #### V5 — Release
 
 **Scope:** README for v2 (hands-free set-up, recording and review, privacy note on video), v2 note in `docs/evaluation-report.md` (E-V4; `check_report.py` still passes), AGENTS.md and this plan updated, `npm run equivalence` final run, clean-clone check as in M5.
 
-**Exit:** CI green; owner sign-off. **Optional, if time allows:** the owner runs one set per exercise on the laptop webcam to see hands-free start and review live, keeping nothing for evaluation. If skipped, the README and the report's v2 note say the v2 features were checked only through the fake camera.
+**Exit:** CI green; owner sign-off. **Optional, if time allows:** the owner runs one set per exercise on the laptop webcam to see hands-free start, spoken cues and review live, keeping nothing for evaluation. If skipped, the README and the report's v2 note say the v2 features were checked only through the fake camera.
 
 ### 13.5 Acceptance-criteria verification (v2)
 
@@ -1028,15 +1045,17 @@ Gated on O-14. Scope and checks per chosen feature (§13.6). Each one: off by de
 | 36 | E: download plays and matches duration. U/S: log v3 validates (`validate_logs.py`). |
 | 37 | U: golden synthetic results in CI. S: `npm run equivalence` on the allowed traces. |
 | 38 | E: axe on every phase; text size check. C: disclaimer in every phase, including Set up and Review. |
+| 39 | U/C: fake `speechSynthesis`: off by default, speaks shown cues and counts, cancels on tracking loss, nothing advice spoken on unreliable frames, no on-device voice disables the choice. E: stubbed voice sequence matches the log. M (optional): real voice in the V5 owner run. |
+| 40 | C: guide per exercise before the camera, reopened from set-up, never blocks. D: illustrations against the recording protocol. |
 
-### 13.6 Candidate extra features (SPEC O-14)
+### 13.6 Candidate extra features (SPEC V2-3, was O-14)
 
-None needs new recordings. In order of value for a patient alone at a laptop, given the time:
+The owner chose 1 and 2 on 2026-12-07 (V4 and V2). 3–5 are not in v2. None needs new recordings. In order of value for a patient alone at a laptop, given the time:
 
 | # | Feature | Why it helps | Cost | Notes |
 |---|---|---|---|---|
-| 1 | **Spoken cues and counts** (optional) | The patient is 2–3 m away and looking at their own body, not the screen. | S–M | Changes SPEC C-6. Web Speech API with on-device voices only (`localService: true`); some Chrome voices are network voices and would send cue text off the device. Same rule IDs and gate: nothing is spoken while tracking is unreliable. Spoken delay is logged but not an AC 21 result. |
-| 2 | **Set-up guide per exercise** | Most v1 failures were set-up: backlit knee takes, shoulder takes framed without feet, head leaving the picture on sit-to-stand. | S | An illustration of camera height, distance and angle, and a short checklist ("no bright window behind you"). Advice only: it never blocks a set, so it adds no threshold. |
+| 1 | **Spoken cues and counts** (optional) — chosen | The patient is 2–3 m away and looking at their own body, not the screen. | S–M | Changes SPEC C-6. Web Speech API with on-device voices only (`localService: true`); some Chrome voices are network voices and would send cue text off the device. Same rule IDs and gate: nothing is spoken while tracking is unreliable. Spoken delay is logged but not an AC 21 result. |
+| 2 | **Set-up guide per exercise** — chosen | Most v1 failures were set-up: backlit knee takes, shoulder takes framed without feet, head leaving the picture on sit-to-stand. | S | An illustration of camera height, distance and angle, and a short checklist ("no bright window behind you"). Advice only: it never blocks a set, so it adds no threshold. |
 | 3 | **Remember my choices** | Fewer clicks each time. | S | Exercise, side, record and voice choices in `localStorage`; no results or personal data, so C-7 still holds. |
 | 4 | **Session plan** | One start for a whole routine, e.g. left knee then right knee, with a rest timer and hands-free moves between sets. | M | One session log per set as now; a combined summary at the end. |
 | 5 | **Printable summary** | Something to show the therapist. | S | Print stylesheet ("Save as PDF"); same wording rules and disclaimer. |

@@ -102,14 +102,14 @@ Build order: R-EX1, then R-EX2, then R-EX3. Each must work end to end before the
 - **C-3 Model:** use an existing pose-estimation model; no training or fine-tuning.
 - **C-4 Consent and data handling:** recordings are made only with informed, documented consent. Stored videos and labels stay access-controlled and are shared only as the consent allows.
 - **C-5 Scope of claims:** results demonstrate feasibility only. The report must state that the sample is small and not clinically valid.
-- **C-6 Text feedback only:** no spoken cues in v1.
+- **C-6 Text feedback only:** no spoken cues in v1. v2 adds optional spoken cues, off by default, with on-device voices only (R-V10).
 - **C-7 Single user, single session:** no multi-person tracking, no cross-session history.
 - **C-8 Originality:** no design, UI or code is copied from the sample POC.
 - **C-9 No new data for v2:** v2 records no new volunteer takes and runs no new scored evaluation (owner, 2026-12-07). It is checked on the existing development takes, the team's own live traces and logs, and synthetic traces (§8.4).
 
 ## 6. Out of scope for v1
 
-v2 keeps everything below out of scope, except that it adds a replay of the patient's own recorded set (§8.2, R-V7). That replay is not a labeling or reporting interface.
+v2 keeps everything below out of scope, except that it adds a replay of the patient's own recorded set (§8.2, R-V7) and optional spoken cues (R-V10). That replay is not a labeling or reporting interface.
 
 - Patient or therapist accounts, a therapist portal, or any backend or database.
 - Learning targets from a therapist's demonstration.
@@ -197,11 +197,13 @@ v2 makes the app easier to use alone in front of a laptop, and more finished to 
 | R-V6 Optional video recording | A "Record video for review" choice, off by default, made before each set. When it is on, the app records the camera video from the countdown to the end of the set, shows a recording indicator the whole time, and keeps the video in the browser's memory only. After the set the patient can review it (R-V7), download it as a file, or delete it. It is deleted when the patient starts another set, returns to the exercise list or closes the tab, after a warning. Video is never uploaded, never put in the session log, and never kept in browser storage between visits (C-2, C-7). |
 | R-V7 Timestamped review | After a recorded set, a Review screen plays the video with the skeleton overlay from the set's pose trace, and a timeline that marks each repetition, each cue that was shown (time and text) and each tracking-loss period. A list of the same events sits beside the video; selecting one seeks to just before it. The review shows only what the app showed live, read from the session log: it computes no new advice after the set, and tracking-loss periods carry no advice (R-S1). |
 | R-V8 Video and log alignment | When video was recorded, the session log records when recording started on the log's clock and the video format, so each logged event can be placed on the video (session log schema v3; v2 logs still validate). |
-| R-V9 Same safety rules on new screens | Set-up, Review and every new message follow R-S1–R-S3, and the automated patient-text check covers their text. |
+| R-V9 Same safety rules on new screens | Set-up, the set-up guide, Review, spoken text and every new message follow R-S1–R-S3, and the automated patient-text check covers their text. |
+| R-V10 Optional spoken cues | A "Speak cues" choice, off by default, made before each set. When it is on, the app speaks what it shows: each cue as it is shown (the rule registry's text, no new wording), the repetition count when it goes up, the calibration and countdown prompts, "can't see you well" and the end of the set. Speech follows the screen and the cue gate: an advice or positive cue is spoken only when it is shown, and speech in progress stops when tracking becomes unreliable or the cue is cleared, so no movement advice is heard while tracking is unreliable (R-S1). A newer message replaces one still being spoken, so speech never runs behind. Only voices that run on the computer are used (the Web Speech API's `localService` voices); if the browser has none, the choice is unavailable and says why, since other voices would send the text off the device (C-2). The session log records when each cue started to be spoken (log v3). On-screen delay (AC 21) stays the measured delay. |
+| R-V11 Set-up guide | For each exercise and camera view, a guide shown before the camera starts and reachable again from set-up: an original illustration of where to put the laptop (side, distance, height, angle) and the chair, and a short checklist: the whole body in the picture, light in front of you and no bright window behind, fitted clothing that shows the knees and ankles, a clear space and a steady chair. It follows the camera positions in `docs/recording-protocol.md` §2. It is advice only: it never blocks a set and adds no threshold (G-2). |
 
 ### 8.3 Flow in v2
 
-1. **Choose exercise**, side, and whether to record video (R-V6).
+1. **Choose exercise**, side, and whether to record video (R-V6) and speak cues (R-V10); the set-up guide for that exercise (R-V11).
 2. **Start camera**, as in v1.
 3. **Set up:** the live picture with a body outline to stand in and one message at a time naming what to fix (R-V3). Passes by itself.
 4. **Calibration** starts by itself (R-V4).
@@ -220,7 +222,7 @@ v2 makes the app easier to use alone in front of a laptop, and more finished to 
 
 ### 8.5 Acceptance criteria (v2)
 
-AC 1–29 still apply, with AC 3 and AC 17 changed as marked.
+AC 1–29 still apply, with AC 3 and AC 17 changed as marked. AC 21's delay stays the on-screen delay.
 
 30. **Hands-free start.** With the patient in a valid position, the app goes from set-up through calibration and the countdown to the set with no click or key press. Leaving the picture before the set starts returns to set-up with a message.
 31. **Whole body.** With the head, or the lowest body part the exercise's whole-body check requires (the feet, or the knees for shoulder raise if O-13 is accepted), out of the picture, set-up names what to fix and does not pass, even when the exercise's required joints are visible.
@@ -231,6 +233,8 @@ AC 1–29 still apply, with AC 3 and AC 17 changed as marked.
 36. **Video download and log.** "Download video" saves a file that plays in desktop Chrome. The session log of a recorded set records the recording start and format (log v3) and validates.
 37. **Movement logic unchanged.** The E-V1 check passes.
 38. **Interface.** Every screen, including Set up and Review, shows the disclaimer, passes an automated WCAG AA contrast check, and can be operated by keyboard. During the set, at 1280×720, the repetition counter is at least 96 px tall and cue text at least 32 px.
+39. **Spoken cues.** Speaking is off by default. With it on, every cue shown, every repetition count and the "can't see you well" state are spoken with an on-device voice, and the session log records when each cue's speech started. When tracking becomes unreliable during spoken advice, the speech stops, and no advice or positive cue is spoken while the "can't see you well" state is shown. With no on-device voice available, the choice is unavailable and says why.
+40. **Set-up guide.** Each exercise has a guide showing where to place the laptop and chair for its camera view, and the checklist in R-V11. It is shown before the camera starts, can be opened again from set-up, and never stops a set from starting.
 
 ## Decided
 
@@ -250,6 +254,7 @@ AC 1–29 still apply, with AC 3 and AC 17 changed as marked.
 | O-11 | Knee-extension set | One leg per set, side chosen by the patient. |
 | V2-1 | v2 scope | A polished interface, a hands-free start that waits until the camera sees the whole body, and optional video recording with timestamped feedback on replay, the last as a choice the patient turns on (owner, 2026-12-07; §8). |
 | V2-2 | Data for v2 | No new takes or testing: v2 relies on the existing volunteer takes, traces and session logs (owner, 2026-12-07; C-9, G-1). |
+| V2-3 | Further v2 features (was O-14) | Optional spoken cues (R-V10, changing C-6) and a set-up guide per exercise (R-V11) (owner, 2026-12-07). Not taken: remembered choices, a session plan, a printable summary. |
 
 ## Still open
 
@@ -257,6 +262,5 @@ AC 1–29 still apply, with AC 3 and AC 17 changed as marked.
 |---|---|---|---|
 | O-12 | **Hosting for the demo** (e.g. a static host) and the minimum supported computer and browser. | Affects how reviewers run the demo (criterion 28). | Before the demo is shared. |
 | O-13 | **Whole body for shoulder raise** (R-V3, AC 31). Proposed: head to ankles for knee extension and sit-to-stand; head to knees for shoulder raise. | Checked on 2026-12-07 against the existing traces, head to ankles inside the frame for 1 s passes on all six development takes, 3.2–9.8 s into each. Requiring visibility 0.5 on every one of those joints would delay the two knee side views to 21–25 s, so R-V3 checks only that they are in the picture. The agent also ran the same pass/fail on the test traces, which G-3 now rules out; nothing was tuned from it. It showed that both test shoulder-raise takes were framed head to knees, with the ankles never in the picture, so head to ankles would have kept those sets from starting. Patients standing farther back also make the arm smaller in the picture. | Before the v2 framing change is built (PLANS.md V2). |
-| O-14 | **Further v2 features** beyond V2-1 (candidates in PLANS.md §13.6). | Each needs time the schedule may not have, and some change constraints (spoken cues change C-6). | Before V4 starts. |
 | O-15 | **Where the video goes.** Proposed: memory only, with a download (R-V6). The alternative, keeping videos in browser storage between visits, would be a session history (C-7) and leaves video on shared computers. | Privacy and scope. | Before V3 starts. |
 | O-16 | **Movement-logic fixes in v2.** Proposed: none (G-2). The M8 failures (backlit knee tracking, sit-to-stand recalibration after Resume, the tempo definition gap) would need a new freeze and a new held-out test set to be evaluated, which V2-2 rules out. If any is fixed anyway, its results can be reported only as post-hoc results on data already seen. | Credibility of any result reported for v2. | Before V2 starts. |
