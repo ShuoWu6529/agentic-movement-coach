@@ -65,7 +65,10 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
               };
               // The log's recording block says when the video started and its format (R-V8).
               const recording = video ? { startT: video.startT, mimeType: video.mimeType } : null;
-              const finished = { result, meta, trace, video, recording, recordingNote: r.recordingNote(video), joints: r.joints };
+              const finished = {
+                result, meta, trace, video, recording, recordingNote: r.recordingNote(video), joints: r.joints,
+                overlay: video ? r.overlayFrames() : null,
+              };
               dispatch({ type: 'finished', finished });
             },
             onSourceEnded: () => setReplayEnded(true),
@@ -140,8 +143,9 @@ function LiveSet({
     return () => v.remove();
   }, [source]);
 
-  // While a video is being recorded, closing or reloading the page asks first (R-V6).
-  const recordingNow = view?.recording === 'on';
+  // While a video is being recorded, or held after stopping at the 10-minute limit, closing or
+  // reloading the page asks first (R-V6).
+  const recordingNow = view?.recording === 'on' || view?.recording === 'limit';
   useEffect(() => {
     if (!recordingNow) return;
     const warn = (e: BeforeUnloadEvent) => {

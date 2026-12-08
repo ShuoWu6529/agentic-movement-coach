@@ -15,6 +15,7 @@ import type { PoseTrace } from '../../core/trace/schema';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import type { CameraErrorKind } from '../../pose/cameraErrors';
 import type { RecordedVideo } from '../../pose/videoRecorder';
+import type { OverlayFrame } from './setRunner';
 
 export interface Selection {
   exercise: BuiltExerciseId;
@@ -39,6 +40,8 @@ export interface FinishedSet {
   recording: Recording | null;
   /** Joints the gate required, highlighted on the review's overlay as they were live. */
   joints: readonly number[];
+  /** The skeleton overlay as drawn live (smoothed), for Review; null when there is no video. */
+  overlay: OverlayFrame[] | null;
   /** Why there is no video although recording was chosen (failed), or that it stopped at the limit. */
   recordingNote: string | null;
 }

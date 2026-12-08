@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { kneeTrace, type Segment } from '../../../fixtures/synthetic/kneeTrace';
-import { manualSource, type ManualSource } from '../../../test/fakes';
+import { manualSource, recordingContext, type ManualSource } from '../../../test/fakes';
+import { drawPose } from '../components/overlay';
 import type { TargetsConfig } from '../../core/config/schema';
 import type { PoseFrame } from '../../core/pose';
 import type { SetPhase } from '../../core/session/phases';
@@ -132,6 +133,33 @@ describe('SetRunner recording (R-V6)', () => {
     expect(order).toEqual(['start 0', 'stop 0', 'camera stop']);
     expect(finished[0]!.video?.url).toBe('blob:0');
     expect(finished[0]!.note).toBeNull();
+  });
+
+  it('keeps the overlay exactly as drawn live (smoothed), not the raw trace, for Review', async () => {
+    const { option } = recording([]);
+    const { runner, feed, finished, src } = setup(option);
+    const live = recordingContext();
+    runner.attachCanvas({ width: 0, height: 0, getContext: () => live } as unknown as HTMLCanvasElement);
+    toCountdown(feed);
+    feed([{ ms: 3100, flexion: 90 }, { ms: 1200, from: 90, to: 20 }]);
+    const drawnLive = live.calls.slice(live.calls.map((c) => c.op).lastIndexOf('clearRect'));
+    const overlay = runner.overlayFrames();
+    const last = overlay.at(-1)!;
+    const again = recordingContext();
+    drawPose(again, last.lm, src.info.size, runner.joints, last.ok);
+    expect(again.calls).toEqual(drawnLive);
+    runner.endSet();
+    await vi.waitFor(() => expect(finished).toHaveLength(1));
+    // The raw trace frame differs: the overlay is the smoothed one the patient saw.
+    expect(overlay.length).toBeGreaterThan(0);
+    const raw = (runner as unknown as { traceFrames: { t: number; lm: number[] | null }[] }).traceFrames.find((f) => f.t === last.t)!;
+    expect(raw.lm).not.toEqual(last.lm);
+  });
+
+  it('keeps no overlay copy when not recording', () => {
+    const { runner, feed } = setup(null);
+    toCountdown(feed);
+    expect(runner.overlayFrames()).toEqual([]);
   });
 
   it('drops a recording whose countdown went back to set-up, and starts a new one at the next countdown', async () => {

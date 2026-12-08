@@ -24,6 +24,11 @@ const SET_VIEW_PHASES: ReadonlySet<AppPhase> = new Set(['framing', 'calibration'
 export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
   const [state, dispatch] = useReducer(phaseReducer, initialPhase);
   const [confirming, setConfirming] = useState<'delete' | 'leave' | null>(null);
+  // The observer note belongs to the finished set, not to the Summary screen, so it survives a visit
+  // to Review; a new set starts with an empty note.
+  const finishedResult = state.phase === 'summary' || state.phase === 'review' ? state.finished.result : null;
+  const [noteState, setNoteState] = useState<{ result: unknown; text: string }>({ result: null, text: '' });
+  const note = noteState.result === finishedResult ? noteState.text : '';
 
   // The recorded video lives only while the summary or review holds it (R-V6, O-15). When it is
   // deleted, or the patient leaves for the exercise list, its object URL is revoked, so it is gone.
@@ -117,6 +122,8 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
         {state.phase === 'summary' && (
           <Summary
             finished={state.finished}
+            note={note}
+            onNote={(text) => setNoteState({ result: finishedResult, text })}
             onBack={leave}
             onReview={() => dispatch({ type: 'openReview' })}
             onDownloadVideo={downloadVideo}

@@ -56,7 +56,7 @@ describe('stepOf', () => {
     expect(stepsOf(run(loaded, recordChoice))).toEqual(STEPS);
     expect(stepsOf(run(loaded, recordChoice, guideDone, { type: 'sourceReady' }, to('calibration')))).toEqual(STEPS);
     const video = { blob: new Blob(), url: 'blob:v', mimeType: 'video/mp4', startT: 0, stopT: 1, stoppedAtLimit: false };
-    const finished = (v: typeof video | null) => ({ result: {} as never, meta: {} as never, trace: null, video: v, recording: null, recordingNote: null, joints: [] });
+    const finished = (v: typeof video | null) => ({ result: {} as never, meta: {} as never, trace: null, video: v, recording: null, recordingNote: null, joints: [], overlay: null });
     const active = [loaded, recordChoice, guideDone, { type: 'sourceReady' } as PhaseAction, to('calibration'), to('countdown'), to('active')];
     const summary = run(...active, { type: 'finished', finished: finished(video) });
     expect(stepOf(summary)).toBe('Summary');

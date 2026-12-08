@@ -35,6 +35,17 @@ export interface RunnerCallbacks {
   onSourceEnded?(): void;
 }
 
+/**
+ * One frame of the skeleton overlay as it was drawn live: the smoothed landmarks and whether tracking
+ * was reliable. Kept only for a recorded set, so Review draws what the patient saw (R-V7); the exported
+ * pose trace keeps the raw landmarks, which replay needs.
+ */
+export interface OverlayFrame {
+  t: number;
+  lm: readonly number[] | null;
+  ok: boolean;
+}
+
 /** The part of `VideoRecorder` the runner uses (a fake in tests). */
 export interface RecorderLike {
   start(): void;
@@ -71,6 +82,7 @@ export class SetRunner {
   private recorder: RecorderLike | null = null;
   private recordingState: RecordingState = 'off';
   private recordingProblem: string | null = null;
+  private overlay: OverlayFrame[] = [];
 
   constructor(
     private readonly config: TargetsConfig,
@@ -140,6 +152,7 @@ export class SetRunner {
       this.traceFrames.push({ t: f.t, lm: f.lm ? [...f.lm] : null, world: f.world ? [...f.world] : null, ...(f.luma !== undefined ? { luma: f.luma } : {}) });
     }
     if (this.ctx) drawPose(this.ctx, snap.lm, this.source.info.size, this.joints, snap.gate.ok);
+    if (this.recording) this.overlay.push({ t: f.t, lm: snap.lm ? [...snap.lm] : null, ok: snap.gate.ok });
     const commit = snap.commit;
     const now = this.source.now;
     // Only a cue that is published to the display gets a display time (R-F11).
@@ -190,6 +203,11 @@ export class SetRunner {
       this.cb.onCalibrationInterrupted?.(interrupted);
     }
     if (snap) this.store.publish(this.view(snap, phase));
+  }
+
+  /** The overlay as drawn live, frame by frame (recorded sets only). */
+  overlayFrames(): OverlayFrame[] {
+    return this.overlay;
   }
 
   /**

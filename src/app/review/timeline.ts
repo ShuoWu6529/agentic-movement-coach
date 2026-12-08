@@ -10,7 +10,6 @@
 // unreliable frame, and cues are shown only while the set is active.
 
 import type { SessionLog } from '../../core/log/schema';
-import type { TraceFrame } from '../../core/trace/schema';
 import { getRule } from '../../core/rules/registry';
 
 /** Video time (s) of an event at log time `t` (ms), for a recording that started at log time `startT`. */
@@ -115,8 +114,8 @@ export function clock(s: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** The trace frame nearest log time `t` (frames are in time order). */
-export function nearestFrame(frames: readonly TraceFrame[], t: number): TraceFrame | null {
+/** The frame nearest log time `t` (frames are in time order). */
+export function nearestFrame<F extends { t: number }>(frames: readonly F[], t: number): F | null {
   if (frames.length === 0) return null;
   let lo = 0;
   let hi = frames.length - 1;

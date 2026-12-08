@@ -13,6 +13,7 @@ import { SessionLogSchema, type SessionLog } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
 import { getRule } from '../core/rules/registry';
 import { openTrace } from '../pose/traceSource';
+import { RECORDING_LIMIT_MS } from '../pose/videoRecorder';
 import { App } from './App';
 import type { AppDeps } from './deps';
 import { buildTimeline, feedbackInPauses, videoTimeS } from './review/timeline';
@@ -281,6 +282,42 @@ describe('recording on (AC 34–36)', () => {
     expect(await screen.findByRole('heading', { name: /choose an exercise/i })).toBeInTheDocument();
     expect(revoked).toEqual([VIDEO_URL]);
     expect(unload()).toBe(false);
+  });
+
+  it('keeps the observer note across a visit to Review', async () => {
+    const user = userEvent.setup();
+    const { src, feed } = camera();
+    await start(user, src, true);
+    await playSet(feed);
+    await user.keyboard('{Escape}');
+    await screen.findByRole('heading', { name: /set summary/i });
+    await user.click(screen.getByText(/research export/i));
+    await user.type(screen.getByLabelText(/observer note/i), 'knee wobbled on rep 2');
+    await user.click(screen.getByRole('button', { name: /review the video/i }));
+    await user.click(screen.getByRole('button', { name: /back to the summary/i }));
+    if (!screen.queryByLabelText(/observer note/i)?.checkVisibility?.()) await user.click(screen.getByText(/research export/i));
+    expect(screen.getByLabelText(/observer note/i)).toHaveValue('knee wobbled on rep 2');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await user.click(screen.getByRole('button', { name: /download session log/i }));
+    const log = JSON.parse(await created.at(-1)!.text()) as SessionLog;
+    expect(log.observerNote).toBe('knee wobbled on rep 2');
+  });
+
+  it('still asks before closing the page after recording stopped at the 10-minute limit', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const { src, feed } = camera();
+    await start(user, src, true);
+    // From here the recorder's 10-minute timer is fake too.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    feed([{ ms: 300, noPose: true }, { ms: 1200, flexion: 90 }, { ms: 2300, flexion: 90 }]);
+    await act(async () => {});
+    feed([{ ms: 3100, flexion: 90 }]);
+    await act(async () => void vi.advanceTimersByTime(RECORDING_LIMIT_MS + 1));
+    feed([{ ms: 200, flexion: 90 }]);
+    expect(badge()).toHaveTextContent(/stopped after 10 minutes/i);
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
   });
 
   it('drops the recording when the patient goes back before the set ends', async () => {

@@ -1,7 +1,7 @@
 // Review (SPEC R-V7, AC 34): the recorded video of the set, mirrored like the live view, with the
-// skeleton overlay drawn from the set's own pose trace, and a timeline and list of what the app showed
+// skeleton overlay as it was drawn live (the smoothed landmarks the runner kept), and a timeline and list of what the app showed
 // live: each repetition, each cue (its time and text) and each pause. Everything comes from the session
-// log and the trace kept in memory; the review runs no exercise logic and adds no advice (R-S1, R-S2).
+// log and the overlay kept in memory; the review runs no exercise logic and adds no advice (R-S1, R-S2).
 // The video plays from its in-memory object URL only (C-2).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -31,7 +31,7 @@ type Item = { kind: 'marker'; m: Marker; s: number } | { kind: 'pause'; p: Pause
 const LOST_TEXT = getRule('ST-TRACKING-LOST')!.text;
 
 export function Review({ finished, onBack, onDownload, onDelete, onExit }: Props) {
-  const { video, result, trace } = finished;
+  const { video, result, overlay } = finished;
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [now, setNow] = useState(0);
@@ -52,17 +52,17 @@ export function Review({ finished, onBack, onDownload, onDelete, onExit }: Props
     return list.sort((a, b) => a.s - b.s);
   }, [timeline, video.startT]);
 
-  // Tracking per frame, from the log, so the overlay fades exactly where it did live.
-  const okAt = useMemo(() => new Map(result.frames.map((f) => [f.t, f.trackingOk])), [result.frames]);
-  const size = trace?.video ?? null;
+  const { w, h } = finished.meta.device.camera;
+  const size = useMemo(() => (w > 0 && h > 0 ? { width: w, height: h } : null), [w, h]);
 
+  // The overlay frame nearest the video time, drawn as it was live: same landmarks, same fading.
   const draw = useCallback(() => {
     const v = videoRef.current;
     const ctx = canvasRef.current?.getContext('2d');
-    if (!v || !ctx || !trace || !size) return;
-    const f = nearestFrame(trace.frames, logTimeMs(v.currentTime, video.startT));
-    drawPose(ctx, f?.lm ?? null, size, finished.joints, f ? (okAt.get(f.t) ?? false) : false);
-  }, [trace, size, video.startT, finished.joints, okAt]);
+    if (!v || !ctx || !overlay || !size) return;
+    const f = nearestFrame(overlay, logTimeMs(v.currentTime, video.startT));
+    drawPose(ctx, f?.lm ?? null, size, finished.joints, f?.ok ?? false);
+  }, [overlay, size, video.startT, finished.joints]);
 
   // Redraw on every video frame while playing (rVFC where available), and after each seek.
   useEffect(() => {

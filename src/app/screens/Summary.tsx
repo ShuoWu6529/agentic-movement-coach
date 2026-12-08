@@ -13,15 +13,17 @@ import styles from './Summary.module.css';
 
 interface Props {
   finished: FinishedSet;
+  /** The observer note, held by the parent so it survives a visit to Review. */
+  note: string;
+  onNote: (note: string) => void;
   onBack: () => void;
   onReview: () => void;
   onDownloadVideo: () => void;
   onDeleteVideo: () => void;
 }
 
-export function Summary({ finished, onBack, onReview, onDownloadVideo, onDeleteVideo }: Props) {
+export function Summary({ finished, note, onNote, onBack, onReview, onDownloadVideo, onDeleteVideo }: Props) {
   const { summary } = finished.result;
-  const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const noteId = useId();
   const stamp = fileStamp();
@@ -92,7 +94,7 @@ export function Summary({ finished, onBack, onReview, onDownloadVideo, onDeleteV
       <details className={styles.export}>
         <summary>Research export</summary>
         <label htmlFor={noteId}>Observer note</label>
-        <textarea id={noteId} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+        <textarea id={noteId} value={note} onChange={(e) => onNote(e.target.value)} rows={3} />
         <div className={ui.actions}>
           <button type="button" className={ui.secondary} onClick={downloadLog}>Download session log</button>
           {finished.trace && (
