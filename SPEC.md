@@ -1,6 +1,6 @@
 # AI Movement Coach for Physical Therapy: Specification
 
-Status: draft v0.3 (pilot). Decisions agreed in planning and in the open-decisions review are recorded in [Decided](#decided); items still open are in [Still open](#still-open). The technical design, milestone order and current build status are in [PLANS.md](PLANS.md).
+Status: v2 draft (v0.4, 2026-12-07). v1 (draft v0.3) was built and evaluated in M0–M8, and its frozen evaluation (`docs/evaluation-report.md`) stays the evidence for how the app counts and cues. Sections 1–7 describe v1, with v2 changes marked; [section 8](#8-version-2) holds the v2 scope, requirements and acceptance criteria. Decisions agreed in planning and in the open-decisions review are recorded in [Decided](#decided); items still open are in [Still open](#still-open). The technical design, milestone order and current build status are in [PLANS.md](PLANS.md).
 
 Reference proof-of-concept study: https://www.nature.com/articles/s41598-026-55431-x
 A separate sample POC (https://ashehu.github.io/nabi-movement-coach/) was reviewed for behavioral ideas only. No design, UI or code from it is reused.
@@ -31,6 +31,8 @@ This is a small feasibility pilot. It is **not** a clinically validated product,
 6. **Tracking loss:** if tracking becomes unreliable mid-set, the app pauses, shows a "can't see you well" state, gives no movement advice, and resumes only after tracking recovers.
 7. **Summary:** at the end of the set the app shows reps completed, hold durations, best angle (or elevation), and a short list of what went well and what to adjust.
 8. **Export (research use):** a timestamped JSON log of the session can be downloaded.
+
+v2 makes steps 3–6 hands-free, adds a whole-body check to step 3, and adds an optional video review after the summary (§8.3).
 
 ## 4. Requirements
 
@@ -96,15 +98,18 @@ Build order: R-EX1, then R-EX2, then R-EX3. Each must work end to end before the
 ## 5. Constraints
 
 - **C-1 Platform:** browser web app (React + Vite, TypeScript) that runs on a laptop or desktop computer with a webcam. Phones and tablets are not supported in v1 (owner decision, 2026-11-27). No native app. The offline scoring script is written in Python.
-- **C-2 Privacy:** pose estimation runs on-device. Live camera video is not uploaded. No accounts and no backend in v1.
+- **C-2 Privacy:** pose estimation runs on-device. Live camera video is not uploaded. No accounts and no backend in v1. v2: video is recorded only when the patient turns recording on, is kept in the browser's memory, and leaves it only as a file the patient chooses to download (R-V6).
 - **C-3 Model:** use an existing pose-estimation model; no training or fine-tuning.
 - **C-4 Consent and data handling:** recordings are made only with informed, documented consent. Stored videos and labels stay access-controlled and are shared only as the consent allows.
 - **C-5 Scope of claims:** results demonstrate feasibility only. The report must state that the sample is small and not clinically valid.
 - **C-6 Text feedback only:** no spoken cues in v1.
 - **C-7 Single user, single session:** no multi-person tracking, no cross-session history.
 - **C-8 Originality:** no design, UI or code is copied from the sample POC.
+- **C-9 No new data for v2:** v2 records no new volunteer takes and runs no new scored evaluation (owner, 2026-12-07). It is checked on the existing development takes, the team's own live traces and logs, and synthetic traces (§8.4).
 
 ## 6. Out of scope for v1
+
+v2 keeps everything below out of scope, except that it adds a replay of the patient's own recorded set (§8.2, R-V7). That replay is not a labeling or reporting interface.
 
 - Patient or therapist accounts, a therapist portal, or any backend or database.
 - Learning targets from a therapist's demonstration.
@@ -124,7 +129,7 @@ Each criterion is checked by observing the running app, the exported data, or th
 
 1. Opening the app shows the three exercises (seated knee extension, sit-to-stand, shoulder raise), and selecting one leads to the camera permission request.
 2. If camera permission is denied, the app shows a message that says access was denied and how to allow it, and no set can be started.
-3. With the required body parts out of frame, the app shows a message naming what to fix, and the "start set" action is disabled. After the patient moves into a valid position, the message clears and the action is enabled.
+3. With the required body parts out of frame, the app shows a message naming what to fix, and the "start set" action is disabled. After the patient moves into a valid position, the message clears and the action is enabled. (v2: there is no button; the set starts by itself once framing passes, AC 30.)
 4. After the framing check passes, the app shows a calibration prompt, then a visible countdown, then begins the set. A set cannot start before calibration completes.
 5. During a set, the video shows a skeleton overlay on the patient and a repetition counter that increases by one each time a repetition is completed.
 6. At the end of a set, a summary shows repetitions completed, best angle (or elevation), and at least one "went well" or "adjust" note.
@@ -147,7 +152,7 @@ Each criterion is checked by observing the running app, the exported data, or th
 ### Reliability gating
 
 16. Covering the camera, or moving a required joint out of view during a set, causes the app within 1 second to pause the set and show a "can't see you well" message, and no movement cue is displayed while the message is shown.
-17. When the required joints become visible again, the app prompts the patient to resume, and the set continues or restarts as designed, without counting repetitions made while tracking was lost.
+17. When the required joints become visible again, the app prompts the patient to resume, and the set continues or restarts as designed, without counting repetitions made while tracking was lost. (v2: the set resumes by itself, AC 32.)
 18. In every exported session log, no entry with tracking marked unreliable has a movement-advice rule ID attached.
 19. In a deliberately dim or low-contrast setup, the framing check either passes with confident tracking or shows a lighting message; it never starts a set with unreliable tracking.
 
@@ -170,6 +175,63 @@ Each criterion is checked by observing the running app, the exported data, or th
 28. A reviewer can follow the README to run the demo locally in a browser and complete one set of each exercise.
 29. The repository contains the source code, the offline scoring script with usage instructions, the therapist config files, and the evaluation report. The labeled test videos are provided or referenced in a way that matches the consent terms.
 
+## 8. Version 2
+
+### 8.1 Goal and ground rules
+
+v2 makes the app easier to use alone in front of a laptop, and more finished to look at, without changing what v1's evaluation measured. In scope (owner, 2026-12-07): a polished interface, a hands-free start that waits until the camera sees the whole body, and optional video recording with a timestamped replay of the feedback.
+
+- **G-1 No new data.** No new volunteer takes and no new scored evaluation (C-9). v2 is checked on the existing development takes and videos, the team's own live traces and logs (M1–M8), and synthetic traces.
+- **G-2 Movement logic frozen.** The exercise engines, rules and cue text, cue gate, per-frame reliability gate, calibration, attempt and repetition definitions, and the frozen config `1.0.0-frozen` do not change in v2. The v1 evaluation report therefore still describes how v2 counts and cues. The one intended change in `src/core/` is the framing pass condition (R-V3). Changing anything else listed here would need a new freeze and a new held-out test set, which G-1 rules out, so the known v1 failures (backlit knee tracking, sit-to-stand recalibration after Resume, the tempo definition gap) stay as reported unless the owner decides otherwise (O-16).
+- **G-3 Test split stays closed.** Test takes, traces and logs are not used to design, tune or debug v2. One look has already happened and is recorded in O-13.
+
+### 8.2 Requirements
+
+| ID | Requirement |
+|---|---|
+| R-V1 Visual design | One consistent, original visual design on every screen: a type scale, colour palette and spacing system; a header with the app name and a step indicator (Choose, Set up, Calibrate, Exercise, Summary, Review); laptop layouts from 1280×720 up; WCAG 2.2 AA contrast, keyboard operation and visible focus. Fonts and icons are self-hosted (C-2: no third-party requests). "Official" means consistent and finished, not clinical: no medical symbols, endorsements, certification marks or wording that suggests clinical validation (R-S2, C-5). The disclaimer stays visible and legible on every screen (R-F12). |
+| R-V2 Readable from a distance | During set-up, calibration, the countdown and the set, the repetition counter, hold timer, current cue, next step and the "can't see you well" state are readable from about 2.5 m, where the patient is: large type, high contrast, placed beside or over the video without hiding the body. |
+| R-V3 Whole-body framing | Before calibration, the framing check also requires the whole body in the picture: head, both shoulders, hips, knees and ankles inside the frame margin (`tracking.boundsMargin`), held for `framing.stableMs`, on top of v1's checks (R-F6: required joints, side check, frame rate, brightness). Visibility thresholds stay on the exercise's required joints only, because in a side view the far leg is hidden by the near one. The message names what is out of the picture (for example "Step back so your feet are in the picture"). The same check runs before an automatic resume (R-V5). The per-frame gate during the set is unchanged (G-2). Which joints count as the whole body for shoulder raise is O-13. |
+| R-V4 Hands-free start | When framing passes, the app goes on by itself to calibration, then the countdown, then the set: no click or key press. Each step says what is happening and what to do ("Hold still while we measure your resting position"). Leaving the picture before the set starts returns to set-up, as in v1. A Back action stays available, and a key ends the set, as the End set button does. Replay has always started sets this way (at the first frame that allows it), so the v1 scores were computed with a hands-free start. |
+| R-V5 Hands-free resume | After a tracking loss, once tracking has been reliable for `tracking.recoverAfterMs` and R-V3 passes, the set resumes by itself through v1's short countdown. Completed repetitions are kept and the discarded attempt stays discarded (`docs/definitions.md`, R-S1). Replay has always resumed this way. |
+| R-V6 Optional video recording | A "Record video for review" choice, off by default, made before each set. When it is on, the app records the camera video from the countdown to the end of the set, shows a recording indicator the whole time, and keeps the video in the browser's memory only. After the set the patient can review it (R-V7), download it as a file, or delete it. It is deleted when the patient starts another set, returns to the exercise list or closes the tab, after a warning. Video is never uploaded, never put in the session log, and never kept in browser storage between visits (C-2, C-7). |
+| R-V7 Timestamped review | After a recorded set, a Review screen plays the video with the skeleton overlay from the set's pose trace, and a timeline that marks each repetition, each cue that was shown (time and text) and each tracking-loss period. A list of the same events sits beside the video; selecting one seeks to just before it. The review shows only what the app showed live, read from the session log: it computes no new advice after the set, and tracking-loss periods carry no advice (R-S1). |
+| R-V8 Video and log alignment | When video was recorded, the session log records when recording started on the log's clock and the video format, so each logged event can be placed on the video (session log schema v3; v2 logs still validate). |
+| R-V9 Same safety rules on new screens | Set-up, Review and every new message follow R-S1–R-S3, and the automated patient-text check covers their text. |
+
+### 8.3 Flow in v2
+
+1. **Choose exercise**, side, and whether to record video (R-V6).
+2. **Start camera**, as in v1.
+3. **Set up:** the live picture with a body outline to stand in and one message at a time naming what to fix (R-V3). Passes by itself.
+4. **Calibration** starts by itself (R-V4).
+5. **Countdown, then set**, readable from a distance (R-V2); recording runs if chosen.
+6. **Tracking loss:** pause and "can't see you well", as in v1; resumes by itself (R-V5).
+7. **Summary**, as in v1.
+8. **Review** (only if recorded): video, overlay and timestamped feedback (R-V7).
+9. **Export:** session log as in v1; the video as a separate file if the patient chooses.
+
+### 8.4 Evaluation in v2
+
+- **E-V1 Movement logic unchanged.** Every development take and every team-member live trace (M1–M8, including `data/live-traces/`) is replayed with v1 (the `config-1.0.0-frozen` tag) and with v2. Attempts, counts and cues per attempt must match. The only allowed differences are ones caused by the whole-body check starting or resuming a set at a different frame; each is listed with its cause. The test split is not replayed (G-3).
+- **E-V2 New features on existing video.** Hands-free start and resume, recording and review are checked by playing development videos into the production build through Chrome's fake camera, as `compare-live` does, not on new recordings.
+- **E-V3 Delay with recording on.** On the same development clips through the fake camera, the median cue delay with recording on is compared with recording off. This is a regression check on the build machine, not a new AC 21 result.
+- **E-V4 Report.** `docs/evaluation-report.md` keeps its v1 results unchanged. A short v2 note states what changed, that the movement logic did not, and that v2 was not evaluated on new data.
+
+### 8.5 Acceptance criteria (v2)
+
+AC 1–29 still apply, with AC 3 and AC 17 changed as marked.
+
+30. **Hands-free start.** With the patient in a valid position, the app goes from set-up through calibration and the countdown to the set with no click or key press. Leaving the picture before the set starts returns to set-up with a message.
+31. **Whole body.** With the head, or the lowest body part the exercise's whole-body check requires (the feet, or the knees for shoulder raise if O-13 is accepted), out of the picture, set-up names what to fix and does not pass, even when the exercise's required joints are visible.
+32. **Hands-free resume.** After a tracking loss, the set resumes by itself once tracking recovers, after a countdown. Completed repetitions are kept, and none made while tracking was lost is counted.
+33. **Recording is opt-in.** Recording is off by default. With it off, no video is recorded.
+34. **Review.** With recording on, an indicator is visible the whole time the video is recorded. After the set, Review plays the video. Its timeline lists every cue the session log records as shown, every repetition and every tracking-loss period, each placed within 100 ms of its logged time, and lists no advice inside a tracking-loss period.
+35. **Video stays on the device.** During a recorded set and its review the app makes no network request other than for its own static files, and none carries video, frames or landmarks. The session log contains no video. After the patient deletes the video, leaves the review or reloads, it is gone.
+36. **Video download and log.** "Download video" saves a file that plays in desktop Chrome. The session log of a recorded set records the recording start and format (log v3) and validates.
+37. **Movement logic unchanged.** The E-V1 check passes.
+38. **Interface.** Every screen, including Set up and Review, shows the disclaimer, passes an automated WCAG AA contrast check, and can be operated by keyboard. During the set, at 1280×720, the repetition counter is at least 96 px tall and cue text at least 32 px.
+
 ## Decided
 
 | ID | Decision | Outcome |
@@ -186,9 +248,15 @@ Each criterion is checked by observing the running app, the exported data, or th
 | O-9 | Tech stack | React + Vite (TypeScript) web app; Python offline scoring script. Hosting is not chosen; any static host works since there is no backend. |
 | O-10 | Target entry | JSON config plus a simple in-app settings form. |
 | O-11 | Knee-extension set | One leg per set, side chosen by the patient. |
+| V2-1 | v2 scope | A polished interface, a hands-free start that waits until the camera sees the whole body, and optional video recording with timestamped feedback on replay, the last as a choice the patient turns on (owner, 2026-12-07; §8). |
+| V2-2 | Data for v2 | No new takes or testing: v2 relies on the existing volunteer takes, traces and session logs (owner, 2026-12-07; C-9, G-1). |
 
 ## Still open
 
 | ID | Decision | Why it matters | Gate |
 |---|---|---|---|
 | O-12 | **Hosting for the demo** (e.g. a static host) and the minimum supported computer and browser. | Affects how reviewers run the demo (criterion 28). | Before the demo is shared. |
+| O-13 | **Whole body for shoulder raise** (R-V3, AC 31). Proposed: head to ankles for knee extension and sit-to-stand; head to knees for shoulder raise. | Checked on 2026-12-07 against the existing traces, head to ankles inside the frame for 1 s passes on all six development takes, 3.2–9.8 s into each. Requiring visibility 0.5 on every one of those joints would delay the two knee side views to 21–25 s, so R-V3 checks only that they are in the picture. The agent also ran the same pass/fail on the test traces, which G-3 now rules out; nothing was tuned from it. It showed that both test shoulder-raise takes were framed head to knees, with the ankles never in the picture, so head to ankles would have kept those sets from starting. Patients standing farther back also make the arm smaller in the picture. | Before the v2 framing change is built (PLANS.md V2). |
+| O-14 | **Further v2 features** beyond V2-1 (candidates in PLANS.md §13.6). | Each needs time the schedule may not have, and some change constraints (spoken cues change C-6). | Before V4 starts. |
+| O-15 | **Where the video goes.** Proposed: memory only, with a download (R-V6). The alternative, keeping videos in browser storage between visits, would be a session history (C-7) and leaves video on shared computers. | Privacy and scope. | Before V3 starts. |
+| O-16 | **Movement-logic fixes in v2.** Proposed: none (G-2). The M8 failures (backlit knee tracking, sit-to-stand recalibration after Resume, the tempo definition gap) would need a new freeze and a new held-out test set to be evaluated, which V2-2 rules out. If any is fixed anyway, its results can be reported only as post-hoc results on data already seen. | Credibility of any result reported for v2. | Before V2 starts. |
