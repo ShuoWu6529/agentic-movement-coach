@@ -1,46 +1,31 @@
+/* Therapist settings form (M4), on the shared tokens and controls (R-V1). */
 .settings {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .heading {
-  font-size: 1.5rem;
-  margin: 0;
+  composes: pageHeading from '../components/ui.module.css';
 }
 .sub {
-  color: var(--muted);
-  margin: 0;
-  font-size: 0.9rem;
+  composes: lede from '../components/ui.module.css';
 }
-.toolbar,
+.toolbar {
+  composes: actions from '../components/ui.module.css';
+}
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.primary,
-.secondary {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.55rem 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--accent);
-  cursor: pointer;
+  composes: actions from '../components/ui.module.css';
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 .primary {
-  background: var(--accent);
-  color: var(--accent-fg);
+  composes: primary from '../components/ui.module.css';
 }
 .secondary {
-  background: transparent;
-  color: var(--accent);
-}
-.primary:disabled,
-.secondary:disabled {
-  opacity: 0.5;
-  cursor: default;
+  composes: secondary from '../components/ui.module.css';
+  position: relative;
 }
 .secondary:focus-within {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 .fileInput {
@@ -51,73 +36,82 @@
 }
 .notice {
   margin: 0;
-  color: var(--muted);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--good-line);
+  background: var(--good-bg);
+  color: var(--good-fg);
 }
 .problems {
-  border: 1px solid var(--error-line);
+  border: 2px solid var(--error-line);
   background: var(--error-bg);
-  border-radius: 0.75rem;
-  padding: 0.75rem 1rem;
+  color: var(--error-fg);
+  border-radius: var(--radius-l);
+  padding: var(--space-3) var(--space-4);
 }
 .problems p {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
 }
 .problems ul {
   margin: 0;
   padding-left: 1.25rem;
 }
+.problems code {
+  background: var(--surface);
+  color: var(--fg);
+}
 .section {
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--card);
-  padding: 0.75rem 1rem 1rem;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  padding: var(--space-3) var(--space-5) var(--space-5);
   margin: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  box-shadow: var(--shadow);
 }
 .legend {
-  font-weight: 600;
-  font-size: 1.05rem;
-  padding: 0 0.25rem;
+  font-weight: 700;
+  font-size: var(--text-l);
+  padding: 0 var(--space-1);
 }
 .advanced {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .advanced > summary {
-  cursor: pointer;
   color: var(--muted);
-  margin-bottom: 0.75rem;
-}
-.advanced > .section + .section {
-  margin-top: 1rem;
+  font-weight: 600;
 }
 .row {
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) auto;
-  column-gap: 1rem;
-  row-gap: 0.15rem;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
   align-items: center;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--surface-2);
 }
 .label {
   grid-column: 1;
+  font-weight: 600;
 }
 .input {
-  font: inherit;
   width: 7rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-s);
   background: var(--bg);
-  color: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .input[aria-invalid='true'] {
-  border-color: var(--error-line);
-  outline: 1px solid var(--error-line);
+  border: 2px solid var(--error-line);
+  background: var(--error-bg);
 }
 .range {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--space-2);
   align-items: center;
 }
 .fixed {
@@ -126,11 +120,12 @@
 .hint,
 .error {
   grid-column: 1 / -1;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 .hint {
   color: var(--muted);
 }
 .error {
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--error-fg);
 }

@@ -3,10 +3,26 @@
   display: flex;
   flex-direction: column;
 }
+/* Header and disclaimer stay at the top while the page scrolls (R-F12, R-V1). */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
 .main {
   width: 100%;
-  max-width: 64rem;
+  max-width: 68rem;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: var(--space-6) var(--space-6) var(--space-7);
+}
+/* The set view uses the whole width, so the video and the far-reading panel both fit at 1280×720. */
+.wide {
+  composes: main;
+  max-width: 120rem;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.loading {
+  font-size: var(--text-l);
+  color: var(--muted);
 }

@@ -1,26 +1,65 @@
-.panel {
+/* Set view (R-V2, AC 38): the camera picture beside a far-reading panel, so the counter, hold timer,
+   cue, next step and "can't see you well" state are readable from about 2.5 m without covering the
+   body. Sizes come from the --far-* tokens in global.css. */
+
+.starting {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: 44rem;
+  padding: var(--space-6);
 }
-.heading {
-  font-size: 1.25rem;
+.startingText {
   margin: 0;
+  font-size: var(--text-l);
 }
+.spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 4px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
 .session {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-5);
 }
-@media (min-width: 52rem) {
+@media (min-width: 60rem) {
   .session {
-    grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
     align-items: start;
   }
 }
+
+.stageWrap {
+  display: flex;
+  justify-content: center;
+}
+/* Beside the panel, the picture sits next to it rather than centred in its column. */
+@media (min-width: 60rem) {
+  .stageWrap {
+    justify-content: flex-end;
+  }
+}
+/* Width follows the space left by the window's height, so the whole picture stays in view at 1280×720
+   and the box keeps the video's aspect ratio (the overlay must line up with it). */
 .stage {
   position: relative;
-  width: 100%;
-  background: #111;
-  border-radius: 0.75rem;
+  width: min(100%, calc((100dvh - var(--topbar-h) - 2.5rem) * var(--ar, 1.7778)));
+  background: var(--stage);
+  border-radius: var(--radius-l);
   overflow: hidden;
 }
 /* Mirror the preview and the overlay together; the data stays unmirrored (PLANS.md §2). */
@@ -38,95 +77,145 @@
 .stage video {
   object-fit: cover;
 }
-.countdown {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 6rem;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 60%);
-}
+
 .hud {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow);
+}
+.heading {
+  margin: 0;
+  font-size: var(--text-2xl);
 }
 .message {
   margin: 0;
-  font-size: 1.1rem;
-  min-height: 3em;
+  font-size: var(--far-text);
+  line-height: 1.3;
+  font-weight: 600;
+}
+.note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.counterBlock {
+  display: grid;
+}
+.label {
+  font-size: var(--text-m);
+  font-weight: 600;
+  color: var(--muted);
 }
 .counter {
   margin: 0;
-  font-size: 3.5rem;
-  font-weight: 700;
+  font-size: var(--far-counter);
+  font-weight: 800;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 .counterOf {
-  font-size: 1.5rem;
+  font-size: 2.5rem;
+  font-weight: 600;
   color: var(--muted);
+  letter-spacing: 0;
 }
+
 .readouts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
+  gap: var(--space-1);
   margin: 0;
 }
-.readouts dt {
-  color: var(--muted);
-  font-size: 0.85rem;
+.readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
 }
-.readouts dd {
-  margin: 0;
-  font-size: 1.4rem;
+.readout dt {
+  font-size: var(--text-l);
   font-weight: 600;
+  color: var(--muted);
+}
+.readout dd {
+  margin: 0;
+  font-size: var(--far-readout);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.readout dd.readoutSmall {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+
+.cueBox,
+.lostBox {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  border-left: 6px solid var(--line);
+  background: var(--surface-2);
+}
+.cueBox[data-kind='advice'] {
+  background: var(--adjust-bg);
+  border-left-color: var(--adjust-line);
+  color: var(--adjust-fg);
+}
+.cueBox[data-kind='positive'] {
+  background: var(--good-bg);
+  border-left-color: var(--good-line);
+  color: var(--good-fg);
+}
+.lostBox {
+  background: var(--paused-bg);
+  border-left-color: var(--paused-line);
+  color: var(--paused-fg);
+}
+.cueKind {
+  font-size: var(--text-s);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 .cue {
   margin: 0;
-  min-height: 3.2em;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  font-size: 1.15rem;
-}
-.positive {
-  border-color: var(--accent);
+  min-height: 2.5em;
+  text-wrap: pretty;
+  font-size: var(--far-cue);
+  font-weight: 600;
+  line-height: 1.25;
 }
 .lost {
   margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--note-bg);
-  color: var(--note-fg);
-  font-size: 1.1rem;
+  font-size: var(--far-text);
+  font-weight: 700;
+  line-height: 1.3;
 }
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.primary,
-.secondary {
-  font: inherit;
+.lostFix {
+  margin: 0;
+  font-size: var(--text-xl);
   font-weight: 600;
-  padding: 0.7rem 1.2rem;
-  border-radius: 0.5rem;
-  cursor: pointer;
 }
-.primary {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-fg);
+
+.countdown {
+  font-size: var(--far-countdown);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
-.primary:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.secondary {
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: inherit;
+
+.progress {
+  width: 100%;
+  height: 1.25rem;
+  accent-color: var(--accent);
 }

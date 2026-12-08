@@ -1,0 +1,66 @@
+// Step indicator (SPEC R-V1, PLANS.md §13.4 V1): each phase maps to its step, a paused set stays on
+// Exercise, and the header marks the current step for assistive technology.
+
+import { readFileSync } from 'node:fs';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { TargetsConfig } from '../../core/config/schema';
+import { initialPhase, phaseReducer, type PhaseAction, type PhaseState } from '../session/phase';
+import { AppHeader } from './AppHeader';
+import { STEPS, stepOf } from './steps';
+
+const config = JSON.parse(readFileSync('public/config/targets.json', 'utf8')) as TargetsConfig;
+
+const run = (...actions: PhaseAction[]): PhaseState => actions.reduce(phaseReducer, initialPhase);
+const loaded: PhaseAction = { type: 'configLoaded', config, configHash: 'h' };
+const choose: PhaseAction = { type: 'choose', selection: { exercise: 'kneeExtension', side: 'left', source: { kind: 'camera' } } };
+const to = (phase: 'framing' | 'calibration' | 'countdown' | 'active' | 'trackingLost'): PhaseAction => ({ type: 'setPhase', phase });
+
+describe('stepOf', () => {
+  it('maps each phase before the set to its step', () => {
+    expect(stepOf(initialPhase)).toBeNull();
+    expect(stepOf(run({ type: 'configFailed', problems: ['x'] }))).toBeNull();
+    expect(stepOf(run(loaded))).toBe('Choose');
+    expect(stepOf(run(loaded, { type: 'openSettings' }))).toBeNull();
+    expect(stepOf(run(loaded, choose))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, { type: 'sourceFailed', error: 'denied' }))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }, to('calibration')))).toBe('Calibrate');
+    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }, to('calibration'), to('countdown')))).toBe('Exercise');
+  });
+
+  it('keeps a started set on Exercise through a pause, its framing check and recalibration', () => {
+    const active = run(loaded, choose, { type: 'sourceReady' }, to('calibration'), to('countdown'), to('active'));
+    expect(stepOf(active)).toBe('Exercise');
+    const lost = phaseReducer(active, to('trackingLost'));
+    expect(stepOf(lost)).toBe('Exercise');
+    const reframing = phaseReducer(lost, to('framing'));
+    expect(reframing.phase).toBe('framing');
+    expect(stepOf(reframing)).toBe('Exercise');
+    expect(stepOf(phaseReducer(reframing, to('calibration')))).toBe('Exercise');
+  });
+
+  it('has no Review step before recording and review exist (V3)', () => {
+    expect(STEPS).toEqual(['Choose', 'Set up', 'Calibrate', 'Exercise', 'Summary']);
+  });
+});
+
+describe('AppHeader', () => {
+  it('shows the app name and marks the current step, with earlier steps done', () => {
+    render(<AppHeader step="Calibrate" />);
+    expect(screen.getByText('Movement Coach')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Steps' });
+    const items = within(nav).getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+    expect(items[2]).toHaveAttribute('aria-current', 'step');
+    expect(items.filter((i) => i.hasAttribute('aria-current'))).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('(done)');
+    expect(items[1]).toHaveTextContent('(done)');
+    expect(items[3]).not.toHaveTextContent('(done)');
+  });
+
+  it('marks no step outside the set flow', () => {
+    render(<AppHeader step={null} />);
+    expect(screen.getAllByRole('listitem').some((i) => i.hasAttribute('aria-current'))).toBe(false);
+  });
+});
