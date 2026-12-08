@@ -17,8 +17,12 @@ import type { PhaseAction, PhaseState } from '../session/phase';
 import { useLiveView, type LiveView } from '../session/liveStore';
 import { SetRunner, type RecordingOption } from '../session/setRunner';
 import { VideoRecorder } from '../../pose/videoRecorder';
+import { CueSpeaker } from '../speech/cueSpeaker';
+import { currentVoice } from '../speech/voices';
+import { WebSpeech } from '../speech/webSpeech';
 import { BodyOutline } from '../components/BodyOutline';
 import { SetupGuideDialog } from './SetupGuide';
+import { calibrationHeading, calibrationPrompt, COUNTDOWN_HEADING, SIT_DOWN_TO_START } from '../session/prompts';
 import ui from '../components/ui.module.css';
 import styles from './SessionScreen.module.css';
 
@@ -49,6 +53,10 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
           selection.record && stream && now
             ? { create: (events) => new VideoRecorder(stream, { now, frameT: source.latestFrameT, onLimit: events.onLimit, onError: events.onError }) }
             : null;
+        // Spoken cues only when the patient chose them, with an on-device voice, on the camera's clock (R-V10).
+        const voice = selection.speak && now ? currentVoice().voice : null;
+        const speaker =
+          voice && now ? new CueSpeaker(new WebSpeech(speechSynthesis, voice), { exercise: selection.exercise, side: selection.side, now }) : null;
         const r = (runner = new SetRunner(
           config,
           selection,
@@ -67,7 +75,7 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
               const recording = video ? { startT: video.startT, mimeType: video.mimeType } : null;
               const finished = {
                 result, meta, trace, video, recording, recordingNote: r.recordingNote(video), joints: r.joints,
-                overlay: video ? r.overlayFrames() : null,
+                overlay: video ? r.overlayFrames() : null, spokenAt: r.spokenAt(),
               };
               dispatch({ type: 'finished', finished });
             },
@@ -75,6 +83,7 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
           },
           undefined,
           recording,
+          speaker,
         ));
         dispatch({ type: 'sourceReady' });
         setRunning({ runner, source });
@@ -295,18 +304,9 @@ function Hud({
           </Panel>
         );
       }
-      const standing = view?.calibrationStage === 'standing';
-      const prompt =
-        exercise === 'sitToStand'
-          ? standing
-            ? // The first hold may have been taken standing (the holds count in either order), and only
-              // trunk joints are tracked, so the app can't tell which position is still to come.
-              'Stand up and hold still while we note your standing position. If you were already standing, sit down and hold still instead.'
-            : 'Sit upright with your feet on the floor while we note your seated position.'
-          : exercise === 'shoulderRaise'
-            ? 'Face the camera, upright, with both arms relaxed at your sides while we note your starting position.'
-            : `Rest your ${side} foot on the floor with the knee bent while we note your starting position.`;
-      const heading = standing ? 'Now change position and hold still' : exercise === 'shoulderRaise' ? 'Hold still for a moment' : 'Sit still for a moment';
+      const stage = view?.calibrationStage ?? null;
+      const prompt = calibrationPrompt(exercise, side, stage);
+      const heading = calibrationHeading(exercise, stage);
       return (
         <Panel heading={heading}>
           <p role="status" className={styles.message}>
@@ -320,14 +320,14 @@ function Hud({
     }
     case 'countdown':
       return (
-        <Panel heading="Get ready">
+        <Panel heading={COUNTDOWN_HEADING}>
           {view?.countdownRemainingS != null && (
             <div className={styles.countdown} role="timer" aria-live="assertive" aria-label="Countdown">
               {view.countdownRemainingS}
             </div>
           )}
           {exercise === 'sitToStand' && (
-            <p role="status" className={styles.message}>Sit down when you are ready. Counting starts once you are seated.</p>
+            <p role="status" className={styles.message}>{SIT_DOWN_TO_START}</p>
           )}
           {next(resuming ? 'The set continues when the countdown ends.' : 'The set begins when the countdown ends.')}
           {counter}

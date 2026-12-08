@@ -24,6 +24,8 @@ export interface Selection {
   source: { kind: 'camera' } | { kind: 'trace'; name: string; trace: PoseTrace };
   /** "Record video for review" (R-V6): off unless the patient turned it on for this set; camera only. */
   record?: boolean;
+  /** "Speak cues aloud" (R-V10): off unless the patient turned it on for this set; camera only. */
+  speak?: boolean;
 }
 
 export interface FinishedSet {
@@ -44,6 +46,11 @@ export interface FinishedSet {
   overlay: OverlayFrame[] | null;
   /** Why there is no video although recording was chosen (failed), or that it stopped at the limit. */
   recordingNote: string | null;
+  /**
+   * When each cue's speech started, on the log clock (spoken cues, R-V10), for the log's `spokenAt`.
+   * Still filled in after the set ends, so the log is built from it when it is downloaded.
+   */
+  spokenAt?: ReadonlyMap<string, number> | null;
 }
 
 type LiveSetPhase = Exclude<SetPhase, 'summary'>;
