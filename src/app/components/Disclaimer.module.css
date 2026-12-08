@@ -1,8 +1,19 @@
+/* A legible strip under the header, not small print (R-F12, R-V1). It sticks with the header, so it
+   stays in view on every screen, including long ones like the settings form. */
 .disclaimer {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6);
   background: var(--note-bg);
   color: var(--note-fg);
-  font-size: 0.9rem;
+  border-bottom: 2px solid var(--note-line);
+  font-size: var(--text-s);
   line-height: 1.4;
+}
+.icon {
+  flex: none;
+  align-self: center;
+  width: 1.1rem;
+  height: 1.1rem;
 }

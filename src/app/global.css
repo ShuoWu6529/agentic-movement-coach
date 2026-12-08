@@ -1,35 +1,179 @@
+/*
+ * Design tokens (SPEC R-V1, PLANS.md §13.2). Every screen's CSS module uses these custom properties:
+ * colour, type scale, spacing, radius and focus ring. No UI kit and no third-party fonts or icons (C-2,
+ * C-8): the system font stack only. Colours are checked for WCAG 2.2 AA contrast in both schemes by the
+ * axe pass in e2e/design.spec.ts. Status colours are never the only signal; each state also has text.
+ */
 :root {
   color-scheme: light dark;
-  --bg: #f7f7f5;
-  --fg: #1d1d1b;
-  --muted: #5d5d58;
-  --card: #ffffff;
-  --line: #d9d9d3;
-  --note-bg: #fff6dc;
-  --note-fg: #4a3b00;
-  --error-bg: #fdecec;
-  --error-line: #e0a3a3;
-  --accent: #1f5f8b;
+
+  /* Colour: a calm neutral with one accent (teal). */
+  --bg: #f4f5f2;
+  --surface: #ffffff;
+  --surface-2: #eaece7;
+  --fg: #1a1f1c;
+  --muted: #4b534e;
+  --line: #c9cec8;
+  --accent: #155e63;
+  --accent-hover: #0f4a4e;
   --accent-fg: #ffffff;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --accent-soft: #dcecec;
+  --focus: #0b5cad;
+  --stage: #0d0f0e;
+
+  /* Status: tinted panel plus a text label, never colour alone. */
+  --good-bg: #e3f1e6;
+  --good-line: #2f7a45;
+  --good-fg: #154424;
+  --adjust-bg: #fdf0d8;
+  --adjust-line: #a76a00;
+  --adjust-fg: #4f3300;
+  --paused-bg: #e7ecf5;
+  --paused-line: #4a648f;
+  --paused-fg: #1d2c47;
+  --error-bg: #fbe9e7;
+  --error-line: #b0483a;
+  --error-fg: #5a1a12;
+  --note-bg: #fff4d6;
+  --note-line: #c9a227;
+  --note-fg: #3d3000;
+
+  /* Type scale (1.25 ratio), and the far-reading sizes of the set view (R-V2, AC 38). */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-s: 0.9375rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.953rem;
+  --far-text: 1.75rem;
+  --far-cue: 2.125rem;
+  --far-readout: 2rem;
+  --far-counter: 7rem;
+  --far-countdown: 8rem;
+
+  /* Spacing (4 px base), radius, focus ring. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-s: 0.375rem;
+  --radius-m: 0.625rem;
+  --radius-l: 1rem;
+  --focus-ring: 3px solid var(--focus);
+  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 2px 8px rgb(0 0 0 / 5%);
+
+  /* Height of the sticky header and disclaimer, so focused elements scroll clear of it (WCAG 2.4.11). */
+  --topbar-h: 6.25rem;
+
+  font-family: var(--font);
+  font-size: 100%;
+  line-height: 1.5;
   background: var(--bg);
   color: var(--fg);
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161615;
-    --fg: #ececea;
-    --muted: #a4a49e;
-    --card: #20201f;
-    --line: #3a3a37;
-    --note-bg: #2f2a14;
-    --note-fg: #f1e3a8;
-    --error-bg: #3a1e1e;
-    --error-line: #7a3b3b;
-    --accent: #7fc4f0;
-    --accent-fg: #0c1a24;
+    --bg: #111413;
+    --surface: #1a1e1c;
+    --surface-2: #232825;
+    --fg: #eaedea;
+    --muted: #aab3ad;
+    --line: #3b423e;
+    --accent: #7cc9c6;
+    --accent-hover: #9ad8d5;
+    --accent-fg: #0b2423;
+    --accent-soft: #1d3433;
+    --focus: #8cc4ff;
+    --stage: #000000;
+
+    --good-bg: #16301f;
+    --good-line: #5fb87a;
+    --good-fg: #cdeed6;
+    --adjust-bg: #352812;
+    --adjust-line: #e0a540;
+    --adjust-fg: #f8e2b8;
+    --paused-bg: #1c2638;
+    --paused-line: #8aa5d6;
+    --paused-fg: #dbe5f7;
+    --error-bg: #3a1c18;
+    --error-line: #e07a6b;
+    --error-fg: #fbd9d3;
+    --note-bg: #2e2810;
+    --note-line: #b99a35;
+    --note-fg: #f4e7b2;
+
+    --shadow: none;
   }
 }
+
+html {
+  scroll-padding-top: calc(var(--topbar-h) + var(--space-4));
+}
+
 body {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+
+code {
+  font-size: 0.92em;
+  padding: 0.05em 0.3em;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+/* Visible focus on everything a keyboard can reach (R-V1, WCAG 2.4.7). */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Native controls follow the scheme; plain buttons get the secondary look by default. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-s);
+  padding: var(--space-2) var(--space-3);
+}
+
+details > summary {
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

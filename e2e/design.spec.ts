@@ -1,0 +1,301 @@
+// V1 design checks (SPEC R-V1, R-V2, AC 38; PLANS.md §13.4 V1) on the production build, under its
+// content security policy. For every phase: axe finds no WCAG 2.2 A/AA violation (contrast included)
+// in the light and dark schemes, the disclaimer is in view, every control can be reached with Tab and
+// shows a visible focus ring that nothing covers, and a screenshot is saved at 1280×720 and 1920×1080
+// for the owner's review (test-results/screenshots/, not compared pixel for pixel). At 1280×720 during
+// the set, the repetition counter is at least 96 px tall and the cue text at least 32 px.
+//
+// Chrome's fake camera shows a test pattern with no person, so it reaches the position check but not
+// the set. The set's phases are reached by replaying a synthetic pose trace through the same screen,
+// with a config whose timings (not targets) are stretched so each phase lasts long enough to check.
+
+import { mkdirSync, readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { extension, kneeTrace } from '../fixtures/synthetic/kneeTrace';
+
+const SHOTS = 'test-results/screenshots';
+mkdirSync(SHOTS, { recursive: true });
+
+const VIEWS = [
+  { name: '1280x720-light', width: 1280, height: 720, scheme: 'light' },
+  { name: '1280x720-dark', width: 1280, height: 720, scheme: 'dark' },
+  { name: '1920x1080-light', width: 1920, height: 1080, scheme: 'light' },
+] as const;
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+const fileConfig = JSON.parse(readFileSync('public/config/targets.json', 'utf8'));
+/** Same targets; only timings stretched, so each phase stays on screen while it is checked. */
+const slowConfig = {
+  ...fileConfig,
+  calibration: { ...fileConfig.calibration, durationMs: 10000 },
+  countdownSeconds: 10,
+  cues: { ...fileConfig.cues, displayMs: 12000 },
+};
+
+test.use({
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+  permissions: ['camera'],
+});
+
+/** Records content-security-policy violations, so a blocked request fails the test instead of passing silently. */
+async function watchCsp(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __csp: string[] };
+    w.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => w.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}:${e.columnNumber}`));
+  });
+}
+async function expectNoCspViolation(page: Page) {
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+}
+
+/** Every Tab stop shows a visible focus ring and is not hidden under the sticky header (WCAG 2.4.7, 2.4.11). */
+async function expectKeyboardFocusVisible(page: Page, phase: string) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const seen: string[] = [];
+  const problems: string[] = [];
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      // A visually hidden file input shows its ring on the label that wraps it (settings import).
+      const shown = el instanceof HTMLInputElement && el.type === 'file' && getComputedStyle(el).opacity === '0' ? el.closest('label')! : el;
+      const cs = getComputedStyle(shown);
+      const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
+      const r = shown.getBoundingClientRect();
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+      const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+      const hit = document.elementFromPoint(x, y);
+      const unobscured = r.bottom > 0 && r.top < innerHeight && !!hit && (shown.contains(hit) || hit.contains(shown));
+      const name = `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"`;
+      return { key: `${name}@${Math.round(r.top + scrollY)},${Math.round(r.left)}`, name, ring, unobscured };
+    });
+    if (!stop || seen.includes(stop.key)) break;
+    seen.push(stop.key);
+    if (!stop.ring) problems.push(`${stop.name}: no visible focus ring`);
+    if (!stop.unobscured) problems.push(`${stop.name}: focus hidden from view`);
+  }
+  expect.soft(problems, `${phase}: keyboard focus`).toEqual([]);
+  return seen.length;
+}
+
+/** axe in each scheme, disclaimer in view, keyboard focus, and a screenshot per view. */
+async function checkPhase(page: Page, phase: string, opts: { fullPage?: boolean; keyboard?: boolean } = {}) {
+  for (const view of VIEWS) {
+    await page.setViewportSize({ width: view.width, height: view.height });
+    await page.emulateMedia({ colorScheme: view.scheme });
+    // A resize clears the overlay canvas until the next frame draws it.
+    await page.waitForTimeout(150);
+    if (view.width === 1920) {
+      // Layout only changes with width; axe ran on this scheme at 1280×720.
+    } else {
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      expect
+        .soft(violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), `${phase} ${view.name}: axe`)
+        .toEqual([]);
+    }
+    await expect.soft(page.getByRole('note', { name: 'Disclaimer' }), `${phase} ${view.name}: disclaimer`).toBeInViewport();
+    await page.screenshot({ path: `${SHOTS}/${phase}-${view.name}.png`, fullPage: opts.fullPage ?? false, animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  if (opts.keyboard ?? true) await expectKeyboardFocusVisible(page, phase);
+}
+
+async function stubCamera(page: Page, mode: 'pending' | 'denied') {
+  await page.addInitScript((m) => {
+    navigator.mediaDevices.getUserMedia = () =>
+      m === 'pending' ? new Promise(() => {}) : Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+  }, mode);
+}
+
+const visible = (l: Locator, timeout = 60_000) => expect(l).toBeVisible({ timeout });
+
+test('screens before the set: loading, config error, exercise list, settings, camera start and error (AC 38)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await watchCsp(page);
+
+  // Loading: hold the config response until the screen is checked.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/config/targets.json', async (r) => {
+    await held;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fileConfig) });
+  });
+  await page.goto('./');
+  await visible(page.getByText('Loading exercise settings'));
+  await checkPhase(page, '01-loading', { keyboard: false });
+  release();
+
+  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+  await expect(page.getByRole('navigation', { name: 'Steps' }).locator('[aria-current="step"]')).toHaveText(/Choose/);
+  await checkPhase(page, '03-choose');
+  await page.getByText('Research: replay a recorded pose trace').click();
+  await checkPhase(page, '03-choose-research-open', { fullPage: true });
+
+  await page.getByRole('button', { name: 'Therapist settings' }).click();
+  await visible(page.getByRole('heading', { name: 'Therapist settings' }));
+  await checkPhase(page, '04-settings', { fullPage: true });
+  // A value out of range is named at its field and in a summary.
+  await page.getByRole('group', { name: 'Seated knee extension' }).getByLabel('Hold time', { exact: true }).fill('999');
+  await visible(page.getByRole('alert', { name: 'Settings problems' }));
+  await checkPhase(page, '04-settings-problem', { keyboard: false });
+  await expectNoCspViolation(page);
+
+  // Config error.
+  await page.unroute('**/config/targets.json');
+  await page.route('**/config/targets.json', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...fileConfig, tracking: { ...fileConfig.tracking, minVisibility: 1.5 } }) }),
+  );
+  await page.reload();
+  await visible(page.getByRole('alert'));
+  await checkPhase(page, '02-config-error', { keyboard: false });
+  await expectNoCspViolation(page);
+});
+
+for (const mode of ['pending', 'denied'] as const) {
+  test(mode === 'pending' ? 'camera starting (AC 38)' : 'camera access denied (AC 2, 38)', async ({ page }) => {
+    await watchCsp(page);
+    await stubCamera(page, mode);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
+    if (mode === 'pending') {
+      await visible(page.getByRole('heading', { name: 'Starting the camera' }));
+      await expect(page.locator('[aria-current="step"]')).toHaveText(/Set up/);
+      await checkPhase(page, '05-camera-starting');
+    } else {
+      await expect(page.getByRole('alert')).toContainText('Camera access was denied');
+      await checkPhase(page, '06-camera-error');
+    }
+    await expectNoCspViolation(page);
+  });
+}
+
+test('position check through the fake camera, with the model loaded under the CSP (AC 3, 38)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await watchCsp(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Shoulder raise, right arm' }).click();
+  await visible(page.getByRole('heading', { name: 'Check your position' }));
+  await expect(page.getByRole('status').first()).toContainText(/can't see you|dim/i, { timeout: 15_000 });
+  await checkPhase(page, '07-framing-camera');
+  // The live picture fits beside the panel at 1280×720, with nothing over it.
+  const stage = await page.getByRole('img', { name: 'Skeleton overlay' }).boundingBox();
+  expect(stage!.y + stage!.height).toBeLessThanOrEqual(720);
+  await expectNoCspViolation(page);
+});
+
+test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', async ({ page }) => {
+  test.setTimeout(300_000);
+  await watchCsp(page);
+  await page.route('**/config/targets.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(slowConfig) }));
+  const trace = kneeTrace({
+    side: 'left',
+    segments: [
+      { ms: 10_000, noPose: true }, // framing: can't see you
+      { ms: 23_000, flexion: 90 }, // framing passes, 10 s calibration, 10 s countdown, then the set
+      { ms: 6_000, flexion: 90 }, // active, no cue yet
+      ...extension(25, 1500), // short of the target: advice cue
+      { ms: 9_000, flexion: 90 },
+      ...extension(5, 3500), // a counted hold: positive cue
+      { ms: 9_000, flexion: 90 },
+      { ms: 14_000, noPose: true }, // tracking lost
+      { ms: 40_000, flexion: 90 }, // recovers, resumes and runs until End set
+    ],
+  });
+  await page.goto('./');
+  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.getByLabel('Pose trace file (.json)').setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(trace)) });
+  await page.getByRole('button', { name: 'Replay trace' }).click();
+
+  const current = page.locator('[aria-current="step"]');
+  await visible(page.getByRole('heading', { name: 'Check your position' }));
+  await expect(page.getByRole('status').first()).toContainText(/can't see you/i, { timeout: 10_000 });
+  await expect(current).toHaveText(/Set up/);
+  await checkPhase(page, '08-framing');
+
+  await visible(page.getByRole('heading', { name: 'Sit still for a moment' }), 30_000);
+  await expect(current).toHaveText(/Calibrate/);
+  await checkPhase(page, '09-calibration');
+
+  await visible(page.getByLabel('Countdown'), 30_000);
+  await expect(current).toHaveText(/Exercise/);
+  await checkPhase(page, '10-countdown');
+
+  const feedback = page.getByRole('status', { name: 'Feedback' });
+  await visible(feedback, 30_000);
+  await checkPhase(page, '11-active');
+  // R-V2, AC 38: at 1280×720 the counter is at least 96 px tall and the cue at least 32 px, both in view.
+  const counter = page.getByLabel('Repetitions', { exact: true });
+  const size = await counter.evaluate((el) => ({ font: parseFloat(getComputedStyle(el).fontSize), height: el.getBoundingClientRect().height }));
+  expect(size.font).toBeGreaterThanOrEqual(96);
+  expect(size.height).toBeGreaterThanOrEqual(96);
+  expect(await feedback.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(32);
+  await expect(counter).toBeInViewport();
+  await expect(feedback).toBeInViewport();
+  await expect(page.getByLabel('Hold timer')).toBeInViewport();
+
+  await expect(feedback).toContainText(/straighten/i, { timeout: 30_000 });
+  // With the longest advice text on screen, the whole panel still fits at 1280×720.
+  await expect(page.getByRole('button', { name: 'End set' })).toBeInViewport({ ratio: 1 });
+  await checkPhase(page, '12-active-advice', { keyboard: false });
+  await expect(feedback).toContainText(/steady hold/i, { timeout: 30_000 });
+  await expect(counter).toHaveText('1');
+  await checkPhase(page, '13-active-positive', { keyboard: false });
+
+  await expect(page.getByRole('alert')).toContainText("Can't see you well", { timeout: 30_000 });
+  await expect(page.getByRole('status', { name: 'Feedback' })).toHaveCount(0);
+  await expect(current).toHaveText(/Exercise/);
+  await checkPhase(page, '14-tracking-lost');
+  const lost = await page.getByRole('alert').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lost).toBeGreaterThanOrEqual(28);
+
+  // Recovered and resumed by replay; then End set from the keyboard.
+  await visible(page.getByRole('status', { name: 'Feedback' }), 60_000);
+  await page.getByRole('button', { name: 'End set' }).focus();
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: 'Set summary' }));
+  await expect(current).toHaveText(/Summary/);
+  await checkPhase(page, '15-summary', { fullPage: true });
+  await page.getByText('Research export').click();
+  await checkPhase(page, '15-summary-export-open', { fullPage: true, keyboard: false });
+  await expectNoCspViolation(page);
+});
+
+test('keyboard alone: choose, open settings, cancel, start the camera and go back (AC 38)', async ({ page }) => {
+  await stubCamera(page, 'pending');
+  await page.goto('./');
+  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+
+  const tabTo = async (name: string | RegExp) => {
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      if (await page.getByRole('button', { name }).evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    }
+    throw new Error(`Tab never reached ${String(name)}`);
+  };
+
+  await tabTo('Therapist settings');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: 'Therapist settings' }));
+  await tabTo('Cancel');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+
+  await tabTo('Seated knee extension, right leg');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: 'Starting the camera' }));
+  await tabTo('Back to exercises');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+});
+
+test('the built page carries the content security policy', async ({ page }) => {
+  await page.goto('./');
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("connect-src 'self'");
+  expect(csp).not.toMatch(/'unsafe-inline'|'unsafe-eval'|\*/);
+});

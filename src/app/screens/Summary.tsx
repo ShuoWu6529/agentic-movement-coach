@@ -7,6 +7,7 @@ import { SessionLogSchema } from '../../core/log/schema';
 import type { KneeSummary, SetSummary, ShoulderRaiseSummary, SitToStandSummary } from '../../core/summary';
 import { compactTrace, downloadJson, fileStamp } from '../download';
 import type { FinishedSet } from '../session/phase';
+import ui from '../components/ui.module.css';
 import styles from './Summary.module.css';
 
 export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: () => void }) {
@@ -31,7 +32,7 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
 
   return (
     <section aria-labelledby="summary-heading" className={styles.summary}>
-      <h1 id="summary-heading" className={styles.heading}>Set summary</h1>
+      <h1 id="summary-heading" className={ui.pageHeading}>Set summary</h1>
       {summary.exercise === 'sitToStand' ? (
         <SitToStandStats summary={summary} />
       ) : summary.exercise === 'shoulderRaise' ? (
@@ -39,38 +40,42 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
       ) : (
         <KneeStats summary={summary} />
       )}
-      {summary.wentWell.length > 0 && (
-        <>
-          <h2 className={styles.subheading}>Went well</h2>
-          <ul aria-label="Went well">{summary.wentWell.map((n) => <li key={n}>{n}</li>)}</ul>
-        </>
+      {(summary.wentWell.length > 0 || summary.adjust.length > 0) && (
+        <div className={styles.notes}>
+          {summary.wentWell.length > 0 && (
+            <div className={`${styles.noteCard} ${styles.good}`}>
+              <h2 className={styles.subheading}>Went well</h2>
+              <ul aria-label="Went well">{summary.wentWell.map((n) => <li key={n}>{n}</li>)}</ul>
+            </div>
+          )}
+          {summary.adjust.length > 0 && (
+            <div className={`${styles.noteCard} ${styles.adjust}`}>
+              <h2 className={styles.subheading}>To adjust</h2>
+              <ul aria-label="To adjust">{summary.adjust.map((n) => <li key={n}>{n}</li>)}</ul>
+            </div>
+          )}
+        </div>
       )}
-      {summary.adjust.length > 0 && (
-        <>
-          <h2 className={styles.subheading}>To adjust</h2>
-          <ul aria-label="To adjust">{summary.adjust.map((n) => <li key={n}>{n}</li>)}</ul>
-        </>
-      )}
+
+      <div className={ui.actions}>
+        <button type="button" className={ui.primary} onClick={onBack}>Back to exercises</button>
+      </div>
 
       <details className={styles.export}>
         <summary>Research export</summary>
         <label htmlFor={noteId}>Observer note</label>
         <textarea id={noteId} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
-        <p>
-          <button type="button" onClick={downloadLog}>Download session log</button>{' '}
+        <div className={ui.actions}>
+          <button type="button" className={ui.secondary} onClick={downloadLog}>Download session log</button>
           {finished.trace && (
-            <button type="button" onClick={() => downloadJson(`trace-${base}.json`, compactTrace(finished.trace!))}>
+            <button type="button" className={ui.secondary} onClick={() => downloadJson(`trace-${base}.json`, compactTrace(finished.trace!))}>
               Download pose trace
             </button>
           )}
-        </p>
+        </div>
         <p className={styles.sub}>Files are saved to this device only. No video is included.</p>
-        {problem && <p role="alert">{problem}</p>}
+        {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       </details>
-
-      <p>
-        <button type="button" className={styles.primary} onClick={onBack}>Back to exercises</button>
-      </p>
     </section>
   );
 }

@@ -8,9 +8,14 @@ import { ExerciseSelect } from './screens/ExerciseSelect';
 import { SessionScreen } from './screens/SessionScreen';
 import { Settings } from './screens/Settings';
 import { Summary } from './screens/Summary';
-import { initialPhase, isEdited, phaseReducer } from './session/phase';
+import { initialPhase, isEdited, phaseReducer, type AppPhase } from './session/phase';
 import { loadTargets } from './session/loadTargets';
+import { AppHeader } from './components/AppHeader';
+import { stepOf } from './components/steps';
 import styles from './App.module.css';
+
+/** Phases shown in the wide set view: the camera picture beside the far-reading panel. */
+const SET_VIEW_PHASES: ReadonlySet<AppPhase> = new Set(['framing', 'calibration', 'countdown', 'active', 'trackingLost']);
 
 export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
   const [state, dispatch] = useReducer(phaseReducer, initialPhase);
@@ -32,11 +37,16 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
     return () => ctrl.abort();
   }, []);
 
+  const inSet = SET_VIEW_PHASES.has(state.phase);
+
   return (
     <div className={styles.shell}>
-      <Disclaimer />
-      <main className={styles.main}>
-        {state.phase === 'loading' && <p aria-live="polite">Loading exercise settings…</p>}
+      <div className={styles.top}>
+        <AppHeader step={stepOf(state)} />
+        <Disclaimer />
+      </div>
+      <main className={inSet ? styles.wide : styles.main}>
+        {state.phase === 'loading' && <p aria-live="polite" className={styles.loading}>Loading exercise settings…</p>}
         {state.phase === 'configError' && <ConfigError problems={state.problems} />}
         {state.phase === 'select' && (
           <ExerciseSelect

@@ -4,6 +4,7 @@ import { unsupportedTraceReason } from '../../pose/traceSource';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import { EXERCISE_INFO } from '../exercises';
 import type { Selection } from '../session/phase';
+import ui from '../components/ui.module.css';
 import styles from './ExerciseSelect.module.css';
 
 const SIDES: Side[] = ['left', 'right'];
@@ -17,64 +18,73 @@ interface Props {
 
 export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
   return (
-    <section aria-labelledby="choose-heading">
-      <h1 id="choose-heading" className={styles.heading}>Choose an exercise</h1>
+    <section aria-labelledby="choose-heading" className={styles.page}>
+      <div className={styles.intro}>
+        <h1 id="choose-heading" className={ui.pageHeading}>Choose an exercise</h1>
+        <p className={ui.lede}>Pick the exercise from your care plan. You will set up the camera next.</p>
+      </div>
       {edited && (
         <p role="status" className={styles.edited}>
           Using settings changed on the settings page, not <code>config/targets.json</code>, until the page is reloaded.
         </p>
       )}
       <ul className={styles.list}>
-        <li className={styles.option}>
-          <span className={styles.name}>{EXERCISE_INFO.kneeExtension.name}</span>
-          <span className={styles.camera}>{EXERCISE_INFO.kneeExtension.camera} Which leg is this set for?</span>
-          <span className={styles.sides}>
+        <li className={`${ui.card} ${styles.option}`}>
+          <h2 className={styles.name}>{EXERCISE_INFO.kneeExtension.name}</h2>
+          <p className={styles.camera}>{EXERCISE_INFO.kneeExtension.camera}</p>
+          <p className={styles.ask}>Which leg is this set for?</p>
+          <div className={styles.sides}>
             {SIDES.map((side) => (
               <button
                 key={side}
                 type="button"
-                className={styles.side}
+                className={ui.primary}
                 aria-label={`${EXERCISE_INFO.kneeExtension.name}, ${side} leg`}
                 onClick={() => onChoose({ exercise: 'kneeExtension', side, source: { kind: 'camera' } })}
               >
                 {side === 'left' ? 'Left leg' : 'Right leg'}
               </button>
             ))}
-          </span>
+          </div>
         </li>
-        <li>
-          <button
-            type="button"
-            className={styles.option}
-            aria-describedby="sitToStand-camera"
-            onClick={() => onChoose({ exercise: 'sitToStand', side: null, source: { kind: 'camera' } })}
-          >
-            <span className={styles.name}>{EXERCISE_INFO.sitToStand.name}</span>
-            <span id="sitToStand-camera" className={styles.camera}>{EXERCISE_INFO.sitToStand.camera}</span>
-          </button>
+        <li className={`${ui.card} ${styles.option}`}>
+          <h2 className={styles.name}>{EXERCISE_INFO.sitToStand.name}</h2>
+          <p id="sitToStand-camera" className={styles.camera}>{EXERCISE_INFO.sitToStand.camera}</p>
+          <p className={styles.ask}>Stand up from a chair and sit back down.</p>
+          <div className={styles.sides}>
+            <button
+              type="button"
+              className={ui.primary}
+              aria-describedby="sitToStand-camera"
+              onClick={() => onChoose({ exercise: 'sitToStand', side: null, source: { kind: 'camera' } })}
+            >
+              Start sit-to-stand
+            </button>
+          </div>
         </li>
-        <li className={styles.option}>
-          <span className={styles.name}>{EXERCISE_INFO.shoulderRaise.name}</span>
-          <span className={styles.camera}>{EXERCISE_INFO.shoulderRaise.camera} Which arm is this set for?</span>
-          <span className={styles.sides}>
+        <li className={`${ui.card} ${styles.option}`}>
+          <h2 className={styles.name}>{EXERCISE_INFO.shoulderRaise.name}</h2>
+          <p className={styles.camera}>{EXERCISE_INFO.shoulderRaise.camera}</p>
+          <p className={styles.ask}>Which arm is this set for?</p>
+          <div className={styles.sides}>
             {SIDES.map((side) => (
               <button
                 key={side}
                 type="button"
-                className={styles.side}
+                className={ui.primary}
                 aria-label={`${EXERCISE_INFO.shoulderRaise.name}, ${side} arm`}
                 onClick={() => onChoose({ exercise: 'shoulderRaise', side, source: { kind: 'camera' } })}
               >
                 {side === 'left' ? 'Left arm' : 'Right arm'}
               </button>
             ))}
-          </span>
+          </div>
         </li>
       </ul>
-      <p className={styles.settingsLink}>
-        <button type="button" className={styles.link} onClick={onSettings}>Therapist settings</button>
-      </p>
-      <TraceReplay onChoose={onChoose} />
+      <div className={styles.more}>
+        <button type="button" className={ui.quiet} onClick={onSettings}>Therapist settings</button>
+        <TraceReplay onChoose={onChoose} />
+      </div>
     </section>
   );
 }
@@ -115,7 +125,7 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
   return (
     <details className={styles.research}>
       <summary>Research: replay a recorded pose trace</summary>
-      <p className={styles.camera}>
+      <p className={styles.researchText}>
         Plays a pose trace file from this device through a set of the chosen exercise, pressing Start and Resume automatically.
       </p>
       <label className={styles.field}>
@@ -139,10 +149,10 @@ function TraceReplay({ onChoose }: { onChoose: (s: Selection) => void }) {
           </select>
         </label>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className={styles.researchError}>{error}</p>}
       <button
         type="button"
-        className={styles.side}
+        className={ui.secondary}
         disabled={!loaded}
         onClick={() => loaded && onChoose({ exercise, side: hasSide ? side : null, source: loaded.trace })}
       >
