@@ -39,6 +39,13 @@ jobs:
       # extract and the .y4m fake camera (M6).
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # V1: screenshots of every phase at 1280×720 and 1920×1080, light and dark, for the owner's review.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-screenshots
+          path: test-results/screenshots/
+          retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
