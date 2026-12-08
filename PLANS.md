@@ -23,7 +23,7 @@ The plan was reviewed against SPEC sections 3–7 before scaffolding, and the ch
 
 | Milestone | State | Evidence |
 |---|---|---|
-| V0 Baseline and guardrails | Planned | SPEC v0.4 and this plan drafted on 2026-12-07 (branch `v2-spec-plan`). The owner chose spoken cues and a set-up guide as the extra features (SPEC V2-3, was O-14). The owner accepted the proposals for O-13 (head to knees for shoulder raise, head to ankles otherwise), O-15 (video in memory, optional download) and O-16 (no movement-logic fixes) the same day; SPEC Decided. Next: the golden fixtures and `npm run equivalence`. |
+| V0 Baseline and guardrails | **Done** (2026-12-07) | SPEC v0.4 and §13 reviewed by the owner and merged (PR #35); O-13, O-15, O-16 and V2-3 (was O-14) decided. Branch `v0-baseline`. **Golden results:** eight synthetic sets in `fixtures/golden/cases.ts` (each exercise and side, counted and uncounted attempts, every cue the generators provoke, tracking loss with the attempt discarded and an automatic resume, a set that never starts); `npm run gen:golden` replays them with the `config-1.0.0-frozen` tag's core and config (commit `5c859209da7e`, temporary git worktree) into `fixtures/golden/synthetic.json`; `test/golden.test.ts` (CI) checks the current core gives the same attempts, counts and cues per attempt, and that the config hash is the frozen one. Checked that it fails when a threshold changes (knee `holdSeconds` 3 → 4: four tests fail). **`npm run equivalence`:** PASS on unchanged code at `9f401ad`: 29 replays of 27 allowed traces (6 development takes, 6 live traces, the M2, M3 and M5 manual traces, the M6 clip's traces (both arms where both were replayed) and the 3 M7 compare-live traces), 0 differences, 29 logs byte-identical apart from the app commit; the tag's dev-take logs are also identical to the M7 logs. Baseline logs and the report in `data/v2-baseline/` (not committed). The test split is never read (guard and unit test). `src/core/`, `fixtures/synthetic/` and the dependencies are unchanged since the tag. Typecheck, lint, 321 Vitest tests, pytest, build and 16 Playwright tests pass. |
 | V1 Design system and shell | Planned | |
 | V2 Hands-free set-up and set-up guide | Planned | |
 | V3 Recording and timestamped review | Planned | |
@@ -950,7 +950,7 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 
 ### 13.3 Data rules for v2
 
-- **Allowed:** development videos, traces, labels and logs in `data/eval/dev/`; the team's own live traces and logs (`data/live-traces/`, `data/eval/live/`, `data/m2-manual/`, `data/m3-manual/`, `data/m5-manual/`, `data/m6-clip/`, `data/m7-compare-live/`); synthetic traces.
+- **Allowed:** development videos, traces, labels and logs in `data/eval/dev/`; the team's own live traces and logs (`data/live-traces/`, `data/eval/live/` (logs only; their traces are in `data/live-traces/`), `data/m2-manual/`, `data/m3-manual/`, `data/m5-manual/`, `data/m6-clip/`, `data/m7-compare-live/`); synthetic traces.
 - **Not allowed:** anything in `data/eval/test/` or `data/test-frames/` for design, tuning, debugging or demos (SPEC G-3). The one look on 2026-12-07 is recorded in SPEC O-13.
 - Nothing new goes into `data/` except v2 check outputs (equivalence reports, fake-camera logs, recorded check videos of team-member clips), and none of it is committed (C-4, `check:data`).
 
@@ -958,7 +958,7 @@ For SPEC §8. Nothing here changes sections 1–12 for v1; where v2 changes a v1
 
 Order: **V0 → V1 → V2 → V3 → V4 → V5.** The design system comes first so the new Set-up, guide and Review screens are built in it once. If time runs out, cut in this order: the review overlay (keep video, timeline and list), the set-up body outline (keep the messages), then V4; and draw the guide's illustrations as simple diagrams rather than drop the guide. The safety, privacy and equivalence checks are never cut. Every milestone keeps CI green as in §8.
 
-#### V0 — Baseline and guardrails
+#### V0 — Baseline and guardrails (done)
 
 **Scope:** SPEC v0.4 and this plan reviewed by the owner; O-13 to O-16 decided (2026-12-07). Golden results for the synthetic fixtures (attempts, counts, cues per attempt) generated at the `config-1.0.0-frozen` tag and committed under `fixtures/golden/`, with a Vitest test that the current core matches them (runs in CI). `npm run equivalence` (`scripts/equivalence.mjs`): replays the allowed traces (§13.3) with the tag's core (from a worktree) and the current core, and writes a table of differences (E-V1). v2 baseline logs go to `data/v2-baseline/`.
 

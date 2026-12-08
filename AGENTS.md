@@ -23,6 +23,8 @@ npm run goniometry     # local page for reference angles by video goniometry (sc
 npm run eval:dry-run   # synthetic dataset through replay, validate_dataset.py and score.py
 npm run tune -- ...    # compare candidate configs on the dev split only (scripts/tune.mjs)
 npm run freeze         # targets.json agrees with eval/freeze.lock.json (CI); --write writes the lock at the freeze
+npm run equivalence    # v2 E-V1: replay allowed traces with the config-1.0.0-frozen tag's core and the current core -> data/v2-baseline/
+npm run gen:golden     # regenerate fixtures/golden/synthetic.json from the frozen tag (--check: is it up to date)
 .venv/bin/python -m pytest eval   # Python eval tools (python3 -m venv .venv; .venv/bin/pip install -r eval/requirements.txt)
 ```
 
@@ -45,10 +47,11 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `freeze`, `typeche
 - `src/pose/`: browser edges (MediaPipe `PoseEngine`, camera and trace frame sources, watchdog).
 - `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form, components).
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
+- `fixtures/golden/`: v2 golden results (`cases.ts`, `synthetic.json`) from v1's frozen core; `test/golden.test.ts` checks the current core against them (SPEC G-2, E-V1). Never edit `synthetic.json` by hand.
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.
 - `docs/definitions.md`: attempt, repetition, angle, latency and scoring definitions.
 - `docs/recording-protocol.md`: how development and test videos are recorded and labeled; `docs/evaluation-report.md`: the report, filled in at M8 (its template is kept as `eval/tests/fixtures/evaluation-report-template.md` for the checker's tests).
-- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `goniometry` (with its page in `scripts/goniometry/`), `compare-live`, `eval-dry-run`, `tune`, `freeze`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner.
+- `scripts/`: `replay`, `extract` (with its page in `scripts/extract/`), `goniometry` (with its page in `scripts/goniometry/`), `compare-live`, `eval-dry-run`, `tune`, `freeze`, `equivalence`, `golden`; `scripts/lib/` loads the TypeScript core into Node through Vite's module runner (`frozen-core.mjs` checks out the frozen tag into a temporary worktree for `equivalence` and `golden`).
 - `eval/`: Python scoring and validation (`score.py`, `validate_dataset.py`, `validate_logs.py`, `check_report.py` for the filled report, `coach_eval/`), schemas, pytest tests; usage in `eval/README.md`.
 
 ## Code Review Rules
