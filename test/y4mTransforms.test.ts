@@ -2,7 +2,7 @@
 // bottom leaves the picture (AC 31), and a black frame for a covered camera (AC 32).
 
 import { describe, expect, it } from 'vitest';
-import { blackFrame, cropBottomFrame, y4mFrameBytes } from '../scripts/lib/y4m.mjs';
+import { blackFrame, cropBottomFrame, FRAME_CODE, frameCodeBlock, readFrameCode, stampFrameCode, y4mFrameBytes } from '../scripts/lib/y4m.mjs';
 
 /** A 4:2:0 frame whose luma is the row number and whose chroma planes are 1 and 2. */
 function rows(width: number, height: number): Buffer {
@@ -32,5 +32,22 @@ describe('y4m clip variants', () => {
     expect(b.length).toBe(y4mFrameBytes(6, 4));
     expect(b.subarray(0, 24).every((v) => v === 16)).toBe(true);
     expect(b.subarray(24).every((v) => v === 128)).toBe(true);
+  });
+
+  it('stamps a frame number in the top-right corner that reads back, and leaves the rest of the picture (V3 alignment)', () => {
+    const w = 1280;
+    const h = 720;
+    const grey = Buffer.alloc(y4mFrameBytes(w, h), 128);
+    for (const index of [0, 1, 37, 1234, 65535]) {
+      const f = stampFrameCode(grey, w, h, index);
+      expect(readFrameCode((x, y) => f[y * w + x]!, w)).toBe(index);
+    }
+    const f = stampFrameCode(grey, w, h, 0xffff);
+    const left = frameCodeBlock(0, w).x;
+    expect(left).toBe(w - FRAME_CODE.margin - FRAME_CODE.bits * FRAME_CODE.block);
+    expect(f[100 * w + 100]).toBe(128); // the body's part of the picture is untouched
+    expect(f[(FRAME_CODE.margin + FRAME_CODE.block + 2) * w + left]).toBe(128);
+    // An unclear block (mid-grey, e.g. a blurred frame) gives no code rather than a wrong one.
+    expect(readFrameCode(() => 128, w)).toBeNull();
   });
 });

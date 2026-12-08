@@ -5,10 +5,19 @@
 // and the session log never contains it (C-2, C-7).
 //
 // `startT` is when recording started, on the log clock (ms from session start, like frame `t`), so an
-// event at log time `t` is at `(t − startT) / 1000` s of the video (R-V8).
+// event at log time `t` is at `(t − startT) / 1000` s of the video (R-V8). It is the capture time of
+// the newest camera frame when recording starts (`frameT`): the recorder begins with the frames then in
+// the camera's pipeline, which were captured before its start event. Anchoring on the start event put
+// the video about 4 frames (130 ms) early at every event in the V3 alignment check; where no frame time
+// is available, the start event is used.
 
-/** Formats tried in order. Desktop Chrome records MP4 (with a duration, so it seeks exactly); WebM otherwise. */
-export const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const;
+/**
+ * Formats tried in order. H.264 in MP4 first: it has a duration, so the review seeks exactly, and it
+ * starts without stalling the camera. Plain `video/mp4` gives VP9 in Chromium, whose encoder held the
+ * camera's frames for 120–350 ms when it started (V3 probe, 2026-12-08), long enough to send the
+ * countdown back to set-up. VP8 WebM is the light fallback; WebM has no duration in the file.
+ */
+export const VIDEO_TYPES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'] as const;
 /** About 19 MB a minute. */
 export const VIDEO_BITS_PER_SECOND = 2_500_000;
 /** Recording stops by itself after 10 minutes; the set goes on (PLANS.md §13.2). */
@@ -38,6 +47,8 @@ type RecorderCtor = {
 export interface VideoRecorderOptions {
   /** The log clock: ms from session start (the camera source's `now`). */
   now: () => number;
+  /** Log-clock capture time of the newest camera frame (the camera source's `latestFrameT`). */
+  frameT?: () => number | null;
   limitMs?: number;
   /** Called once when recording stops at the limit. */
   onLimit?: () => void;
@@ -95,13 +106,18 @@ export class VideoRecorder {
       return this.fail(`The video could not be recorded (${String(e)}).`);
     }
     this.rec = rec;
+    const anchor = this.opts.frameT?.() ?? null;
     this.stopped = new Promise((r) => (this.resolveStopped = r));
     rec.ondataavailable = (e) => {
       if (!this.discarded && e.data.size > 0) this.chunks.push(e.data);
     };
     rec.onstart = (e) => {
-      // The event's own time stamp is on the page clock, as the log clock's origin is; take off the
-      // time the event waited before this handler ran.
+      if (anchor !== null) {
+        this.startT = anchor;
+        return;
+      }
+      // No frame time: the event's own time stamp is on the page clock, as the log clock's origin is;
+      // take off the time the event waited before this handler ran.
       const waited = typeof e.timeStamp === 'number' && e.timeStamp > 0 ? Math.max(0, performance.now() - e.timeStamp) : 0;
       this.startT = Math.max(0, this.opts.now() - waited);
     };

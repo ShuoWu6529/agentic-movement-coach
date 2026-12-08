@@ -168,7 +168,7 @@ describe('recording on (AC 34–36)', () => {
     expect(FakeMediaRecorder.instances).toHaveLength(1);
     const rec = FakeMediaRecorder.instances[0]!;
     expect(rec.stream).toBe(src.stream);
-    expect(rec.options).toMatchObject({ mimeType: 'video/mp4' });
+    expect(rec.options).toMatchObject({ mimeType: 'video/mp4;codecs=avc1' });
     expect(src.stopped).toBe(false);
     await user.click(screen.getByRole('button', { name: /end set/i }));
     expect(await screen.findByRole('heading', { name: /set summary/i })).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('recording on (AC 34–36)', () => {
     const log = await downloadLog(user);
     expect(SessionLogSchema.safeParse(log).success).toBe(true);
     expect(logInvariantProblems(log)).toEqual([]);
-    expect(log.recording?.mimeType).toBe('video/mp4;codecs=vp9');
+    expect(log.recording?.mimeType).toBe('video/mp4;codecs=avc1');
     const countdown = log.events.find((e) => e.type === 'phase' && e.phase === 'countdown')!;
     expect(log.recording!.startT).toBeGreaterThanOrEqual((countdown as { t: number }).t);
     // Frames are pushed in batches here, so only the order is checked; the real offset is measured on

@@ -14,8 +14,10 @@ describe('VideoRecorder (R-V6, R-V8)', () => {
   beforeEach(() => FakeMediaRecorder.reset());
   afterEach(() => vi.useRealTimers());
 
-  it('prefers MP4, falls back to WebM, and offers recording only when one is supported', () => {
-    expect(pickVideoType(() => true)).toBe('video/mp4');
+  it('prefers H.264 MP4, then MP4, then VP8 WebM, then WebM, and offers recording only when one is supported', () => {
+    expect(pickVideoType(() => true)).toBe('video/mp4;codecs=avc1');
+    expect(pickVideoType((t) => t === 'video/mp4' || t.startsWith('video/webm'))).toBe('video/mp4');
+    expect(pickVideoType((t) => t.startsWith('video/webm'))).toBe('video/webm;codecs=vp8');
     expect(pickVideoType((t) => t === 'video/webm')).toBe('video/webm');
     expect(pickVideoType(() => false)).toBeUndefined();
     expect(canRecordVideo(Impl)).toBe(true);
@@ -29,7 +31,7 @@ describe('VideoRecorder (R-V6, R-V8)', () => {
     const r = recorder(() => t);
     r.start();
     const mr = FakeMediaRecorder.instances[0]!;
-    expect(mr.options).toEqual({ mimeType: 'video/mp4', videoBitsPerSecond: VIDEO_BITS_PER_SECOND });
+    expect(mr.options).toEqual({ mimeType: 'video/mp4;codecs=avc1', videoBitsPerSecond: VIDEO_BITS_PER_SECOND });
     await flush();
     expect(r.active).toBe(true);
     mr.emit('a');
@@ -38,10 +40,24 @@ describe('VideoRecorder (R-V6, R-V8)', () => {
     expect(video).not.toBeNull();
     expect(video!.startT).toBe(1000);
     expect(video!.stopT).toBe(5000);
-    expect(video!.mimeType).toBe('video/mp4;codecs=vp9');
+    expect(video!.mimeType).toBe('video/mp4;codecs=avc1');
     expect(video!.url).toBe('blob:video-1');
     expect(await video!.blob.text()).toBe('alast');
     expect(r.active).toBe(false);
+  });
+
+  it('anchors the start on the newest camera frame when the source gives one', async () => {
+    let t = 1000;
+    const r = recorder(() => t, { frameT: () => 870.5 });
+    r.start();
+    t = 1100;
+    await flush();
+    t = 3000;
+    expect((await r.stop())?.startT).toBe(870.5);
+    const fallback = recorder(() => 500, { frameT: () => null });
+    fallback.start();
+    await flush();
+    expect((await fallback.stop())?.startT).toBe(500);
   });
 
   it('drops everything when discarded, and a discarded recorder returns no video', async () => {

@@ -26,6 +26,12 @@ export interface FrameSource {
   mirrored: boolean;
   /** Current time on the frame clock (ms from session start), or null for a source without a live clock. */
   now: (() => number) | null;
+  /**
+   * Frame-clock time of the newest frame the camera has delivered, whether or not the pose model has
+   * processed it yet; null before the first. A recording that starts now begins with the next frame,
+   * so this anchors the video to the log clock (R-V8).
+   */
+  latestFrameT?: () => number | null;
   start(onFrame: (f: PoseFrame) => void, onEnd?: () => void): void;
   stop(): void;
 }

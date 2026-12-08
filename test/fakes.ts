@@ -100,13 +100,13 @@ export function after(trace: PoseTrace, afterT: number): PoseFrame[] {
  */
 export class FakeMediaRecorder {
   static instances: FakeMediaRecorder[] = [];
-  static supported: readonly string[] = ['video/mp4', 'video/webm'];
+  static supported: readonly string[] = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
   static isTypeSupported(type: string): boolean {
     return FakeMediaRecorder.supported.includes(type);
   }
   static reset(): void {
     FakeMediaRecorder.instances = [];
-    FakeMediaRecorder.supported = ['video/mp4', 'video/webm'];
+    FakeMediaRecorder.supported = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
   }
 
   state: 'inactive' | 'recording' | 'paused' = 'inactive';
@@ -122,6 +122,7 @@ export class FakeMediaRecorder {
     readonly options: MediaRecorderOptions = {},
   ) {
     this.mimeType = options.mimeType === 'video/mp4' ? 'video/mp4;codecs=vp9' : (options.mimeType ?? 'video/webm');
+    // (A real recorder reports the codec it chose; the fake echoes the request, with VP9 for plain MP4.)
     FakeMediaRecorder.instances.push(this);
   }
 

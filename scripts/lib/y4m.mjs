@@ -98,3 +98,60 @@ export function blackFrame(width, height) {
   f.fill(16, 0, width * height);
   return f;
 }
+
+/**
+ * Frame-number code (v2 V3 alignment check, PLANS.md §13.4): 16 bits of the frame index as black and
+ * white blocks in a row along the picture's top-right corner, big enough to survive video compression.
+ * `FRAME_CODE` gives the layout, so a page can read the code back from a video frame.
+ */
+export const FRAME_CODE = { bits: 16, block: 32, margin: 16 };
+
+/** Top-left corner (x, y) of bit `i`'s block in a `width`-wide frame. */
+export function frameCodeBlock(i, width, layout = FRAME_CODE) {
+  return { x: width - layout.margin - (layout.bits - i) * layout.block, y: layout.margin };
+}
+
+/** A copy of a 4:2:0 frame with `index` stamped into it (luma 16 or 235, neutral chroma in the blocks). */
+export function stampFrameCode(frame, width, height, index, layout = FRAME_CODE) {
+  const out = Buffer.from(frame);
+  const cw = Math.ceil(width / 2);
+  const ch = Math.ceil(height / 2);
+  for (let i = 0; i < layout.bits; i++) {
+    const on = (index >> (layout.bits - 1 - i)) & 1;
+    const { x, y } = frameCodeBlock(i, width, layout);
+    for (let yy = y; yy < y + layout.block; yy++) out.fill(on ? 235 : 16, yy * width + x, yy * width + x + layout.block);
+    for (let yy = y / 2; yy < (y + layout.block) / 2; yy++) {
+      out.fill(128, width * height + yy * cw + x / 2, width * height + yy * cw + (x + layout.block) / 2);
+      out.fill(128, width * height + cw * ch + yy * cw + x / 2, width * height + cw * ch + yy * cw + (x + layout.block) / 2);
+    }
+  }
+  return out;
+}
+
+/** Reads the code back: `luma(x, y)` gives the brightness (0–255) of a pixel. Null if any block is unclear. */
+export function readFrameCode(luma, width, layout = FRAME_CODE) {
+  const means = [];
+  for (let i = 0; i < layout.bits; i++) {
+    const { x, y } = frameCodeBlock(i, width, layout);
+    let sum = 0;
+    let n = 0;
+    for (let yy = y + 8; yy < y + layout.block - 8; yy += 2) {
+      for (let xx = x + 8; xx < x + layout.block - 8; xx += 2) {
+        sum += luma(xx, yy);
+        n++;
+      }
+    }
+    means.push(sum / n);
+  }
+  return decodeFrameCode(means);
+}
+
+/** The code from each block's mean brightness, most significant bit first; null if a block is unclear. */
+export function decodeFrameCode(means) {
+  let code = 0;
+  for (const mean of means) {
+    if (!(mean <= 90 || mean >= 165)) return null;
+    code = (code << 1) | (mean >= 128 ? 1 : 0);
+  }
+  return code;
+}

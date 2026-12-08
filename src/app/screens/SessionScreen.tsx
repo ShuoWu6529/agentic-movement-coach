@@ -47,7 +47,7 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
         const now = source.now;
         const recording: RecordingOption | null =
           selection.record && stream && now
-            ? { create: (events) => new VideoRecorder(stream, { now, onLimit: events.onLimit, onError: events.onError }) }
+            ? { create: (events) => new VideoRecorder(stream, { now, frameT: source.latestFrameT, onLimit: events.onLimit, onError: events.onError }) }
             : null;
         const r = (runner = new SetRunner(
           config,

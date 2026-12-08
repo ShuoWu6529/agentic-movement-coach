@@ -139,7 +139,7 @@ export function Review({ finished, onBack, onDownload, onDelete, onExit }: Props
             {size && <canvas ref={canvasRef} width={size.width} height={size.height} className={styles.overlay} aria-hidden="true" />}
           </div>
           <div className={styles.controls}>
-            <button type="button" className={`${ui.primary} ${styles.play}`} onClick={toggle}>
+            <button type="button" className={`${ui.primary} ${styles.play}`} onClick={toggle} aria-label={playing ? 'Pause the video' : 'Play the video'}>
               {playing ? 'Pause' : 'Play'}
             </button>
             <span className={styles.time}>

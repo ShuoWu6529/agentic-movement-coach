@@ -83,6 +83,8 @@ export async function openCamera(createEngine: () => Promise<PoseEngine> = creat
   let lastAbs = -Infinity;
   let lastMediaTime = -1;
   let busy = false;
+  /** Capture time of the newest frame delivered, including frames skipped while the model was busy. */
+  let latestAbs: number | null = null;
 
   const source: FrameSource = {
     info: {
@@ -96,11 +98,13 @@ export async function openCamera(createEngine: () => Promise<PoseEngine> = creat
     stream,
     mirrored: true,
     now: () => performance.now() - origin,
+    latestFrameT: () => (latestAbs === null ? null : Math.max(0, latestAbs - origin)),
     start(onFrame) {
       origin = performance.now();
       running = true;
 
       const process = async (now: number, captureTime: number | undefined) => {
+        latestAbs = Math.max(latestAbs ?? -Infinity, captureTime ?? now);
         if (busy) return;
         const abs = captureTime ?? now;
         if (captureTime !== undefined) clock = 'captureTime';
