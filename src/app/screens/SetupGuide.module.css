@@ -1,0 +1,90 @@
+/* Set-up guide (R-V11): diagrams beside the placement notes and the checklist. */
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+}
+.intro {
+  display: grid;
+  gap: var(--space-2);
+}
+.layout {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+}
+.figures {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+.figure {
+  margin: 0;
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+.figure figcaption {
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--muted);
+}
+.text {
+  display: grid;
+  gap: var(--space-4);
+}
+.subheading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+}
+.list,
+.checklist {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-l);
+  line-height: 1.4;
+}
+.checklist {
+  list-style: none;
+  padding-left: 0;
+}
+.checklist li {
+  position: relative;
+  padding-left: 2rem;
+}
+/* A drawn box in front of each item: a list to go through, not a form to fill in. */
+.checklist li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-s);
+}
+
+.backdrop {
+  /* Under the sticky header and disclaimer (z-index 10), which stay in view (R-F12). */
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: start center;
+  padding: calc(var(--topbar-h) + var(--space-4)) var(--space-5) var(--space-5);
+  overflow-y: auto;
+  background: rgb(0 0 0 / 55%);
+}
+.dialog {
+  width: min(100%, 72rem);
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}

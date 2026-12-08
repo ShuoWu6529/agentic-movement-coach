@@ -14,6 +14,7 @@ const config = JSON.parse(readFileSync('public/config/targets.json', 'utf8')) as
 const run = (...actions: PhaseAction[]): PhaseState => actions.reduce(phaseReducer, initialPhase);
 const loaded: PhaseAction = { type: 'configLoaded', config, configHash: 'h' };
 const choose: PhaseAction = { type: 'choose', selection: { exercise: 'kneeExtension', side: 'left', source: { kind: 'camera' } } };
+const guideDone: PhaseAction = { type: 'guideDone' };
 const to = (phase: 'framing' | 'calibration' | 'countdown' | 'active' | 'trackingLost'): PhaseAction => ({ type: 'setPhase', phase });
 
 describe('stepOf', () => {
@@ -22,15 +23,21 @@ describe('stepOf', () => {
     expect(stepOf(run({ type: 'configFailed', problems: ['x'] }))).toBeNull();
     expect(stepOf(run(loaded))).toBe('Choose');
     expect(stepOf(run(loaded, { type: 'openSettings' }))).toBeNull();
-    expect(stepOf(run(loaded, choose))).toBe('Set up');
-    expect(stepOf(run(loaded, choose, { type: 'sourceFailed', error: 'denied' }))).toBe('Set up');
-    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }))).toBe('Set up');
-    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }, to('calibration')))).toBe('Calibrate');
-    expect(stepOf(run(loaded, choose, { type: 'sourceReady' }, to('calibration'), to('countdown')))).toBe('Exercise');
+    expect(stepOf(run(loaded, choose))).toBe('Set up'); // the set-up guide (R-V11)
+    expect(stepOf(run(loaded, choose, guideDone))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, guideDone, { type: 'sourceFailed', error: 'denied' }))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, guideDone, { type: 'sourceReady' }))).toBe('Set up');
+    expect(stepOf(run(loaded, choose, guideDone, { type: 'sourceReady' }, to('calibration')))).toBe('Calibrate');
+    expect(stepOf(run(loaded, choose, guideDone, { type: 'sourceReady' }, to('calibration'), to('countdown')))).toBe('Exercise');
+  });
+
+  it('shows an interrupted calibration before the set as Set up again (AC 30)', () => {
+    const cal = run(loaded, choose, guideDone, { type: 'sourceReady' }, to('calibration'));
+    expect(stepOf(phaseReducer(cal, { type: 'calibrationInterrupted', interrupted: true }))).toBe('Set up');
   });
 
   it('keeps a started set on Exercise through a pause, its framing check and recalibration', () => {
-    const active = run(loaded, choose, { type: 'sourceReady' }, to('calibration'), to('countdown'), to('active'));
+    const active = run(loaded, choose, guideDone, { type: 'sourceReady' }, to('calibration'), to('countdown'), to('active'));
     expect(stepOf(active)).toBe('Exercise');
     const lost = phaseReducer(active, to('trackingLost'));
     expect(stepOf(lost)).toBe('Exercise');

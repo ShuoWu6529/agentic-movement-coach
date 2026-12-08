@@ -1,6 +1,6 @@
 // Component tests of the M2 flow on trace-driven sources (PLANS.md §8 M2): the sit-to-stand set from
 // selection through two-stage calibration to the summary, with tempo shown in the summary (AC 11),
-// the counter per cycle (AC 5, AC 10), tracking loss and recalibration on Resume (AC 16, 17) and log
+// the counter per cycle (AC 5, AC 10), tracking loss and recalibration on the automatic resume (AC 16, 17, 32) and log
 // export (AC 20).
 
 import { readFileSync } from 'node:fs';
@@ -46,9 +46,9 @@ describe('sit-to-stand set in the app', () => {
     render(<App deps={deps(async () => src)} />);
 
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
     const feed = feeder(src);
-    feed([{ ms: 1200, p: 0 }]);
-    await user.click(screen.getByRole('button', { name: /start set/i }));
+    feed([{ ms: 1200, p: 0 }]); // framing passes and calibration starts by itself (AC 30)
 
     expect(screen.getByRole('heading', { name: /sit still/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/sit upright/i);
@@ -85,9 +85,9 @@ describe('sit-to-stand set in the app', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/can't see you well/i);
     expectDisclaimer();
 
-    // Resume repeats the calibration holds; a resumed set offers End set there, not Back.
+    // The set resumes by itself, repeating the calibration holds; it offers End set there, not Back (AC 32).
+    expect(screen.queryByRole('button', { name: /resume/i })).not.toBeInTheDocument();
     feed([{ ms: 1100, p: 0 }]);
-    await user.click(screen.getByRole('button', { name: /resume/i }));
     expect(screen.getByRole('heading', { name: /get back into position/i })).toBeInTheDocument();
     feed([{ ms: 1100, p: 0 }]);
     expect(screen.getByRole('heading', { name: /sit still/i })).toBeInTheDocument();
@@ -105,9 +105,9 @@ describe('sit-to-stand set in the app', () => {
     const src = manualSource();
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
     const feed = feeder(src);
-    feed([{ ms: 1200, p: 0 }]);
-    await user.click(screen.getByRole('button', { name: /start set/i }));
+    feed([{ ms: 1200, p: 0 }]); // framing passes and calibration starts by itself (AC 30)
     feed([{ ms: 2200, p: 0 }, { ms: 1500, from: 0, to: 1 }, { ms: 2600, p: 1 }, { ms: 1500, from: 1, to: 0 }, { ms: 1600, p: 0 }]);
     expect(screen.getByLabelText('Repetitions')).toHaveTextContent('0');
 
@@ -120,9 +120,9 @@ describe('sit-to-stand set in the app', () => {
     expect(screen.queryByLabelText('Feedback')).not.toBeInTheDocument(); // no movement cue while paused
     expectDisclaimer();
 
-    // Once Resume is offered, the hint gives way to it.
+    // Once tracking is back, the set goes back to the position check by itself and the hint clears.
     feed([{ ms: 1100, p: 0 }]);
-    expect(screen.getByRole('button', { name: /resume/i })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: /get back into position/i })).toBeInTheDocument();
     expect(screen.queryByLabelText('What to fix')).not.toBeInTheDocument();
   });
 
@@ -132,6 +132,7 @@ describe('sit-to-stand set in the app', () => {
     const trace = sitToStandTrace({ segments: [...STS_SETTLE, ...cycle(), ...cycle({ up: 1000 }), ...cycle({ peak: 0.6 })] });
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /sit-to-stand/i }));
+    await user.click(await screen.findByRole('button', { name: /start the camera/i }));
 
     expect(await screen.findByRole('heading', { name: /set summary/i })).toBeInTheDocument();
     expect(screen.getByText('Sit-to-stand')).toBeInTheDocument();

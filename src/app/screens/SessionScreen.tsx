@@ -1,5 +1,11 @@
 // The camera-to-summary part of the flow (SPEC §3 steps 2–6). Stays mounted from the permission
 // request through the set, so the camera and model are opened once per attempt.
+//
+// v2 (SPEC R-V3–R-V5, §8.3): hands-free. Set-up passes by itself once the whole body is in the picture,
+// then calibration, the countdown and the set follow with no click or key press, and after a tracking
+// loss the set resumes by itself. Each step says what is happening and what comes next. Back stays
+// available before the set starts; End set (or Escape) ends a started set. "How to set up" opens the
+// set-up guide again (R-V11) without stopping anything.
 
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type ReactNode } from 'react';
 import type { SessionMeta } from '../../core/log/build';
@@ -10,6 +16,8 @@ import type { AppDeps } from '../deps';
 import type { PhaseAction, PhaseState } from '../session/phase';
 import { useLiveView, type LiveView } from '../session/liveStore';
 import { SetRunner } from '../session/setRunner';
+import { BodyOutline } from '../components/BodyOutline';
+import { SetupGuideDialog } from './SetupGuide';
 import ui from '../components/ui.module.css';
 import styles from './SessionScreen.module.css';
 
@@ -33,13 +41,13 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
           source.stop();
           return;
         }
-        const replay = source.info.kind === 'trace';
         runner = new SetRunner(
           config,
           selection,
           source,
           {
             onPhase: (phase) => dispatch({ type: 'setPhase', phase }),
+            onCalibrationInterrupted: (interrupted) => dispatch({ type: 'calibrationInterrupted', interrupted }),
             onFinish: (result, trace) => {
               const meta: SessionMeta = {
                 app: { version: __APP_VERSION__, gitSha: __GIT_SHA__ },
@@ -51,7 +59,6 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
             },
             onSourceEnded: () => setReplayEnded(true),
           },
-          { start: replay, resume: replay },
         );
         dispatch({ type: 'sourceReady' });
         setRunning({ runner, source });
@@ -107,7 +114,10 @@ function LiveSet({
 }) {
   const view = useLiveView(runner.store);
   const stageRef = useRef<HTMLDivElement>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const { width, height } = source.info.size;
+  const { exercise, side } = state.selection;
+  const settingUp = !(view?.resuming ?? false) && (state.phase === 'framing' || (state.phase === 'calibration' && state.interrupted));
 
   useEffect(() => {
     const v = source.video;
@@ -116,6 +126,16 @@ function LiveSet({
     stage.prepend(v);
     return () => v.remove();
   }, [source]);
+
+  // Escape ends a started set, as End set does (R-V4). The core refuses it before the set starts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
+      runner.endSet();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [runner]);
 
   return (
     <section className={styles.session} aria-label="Exercise set">
@@ -134,9 +154,26 @@ function LiveSet({
             aria-label="Skeleton overlay"
             data-required-joints={runner.joints.join(',')}
           />
+          {settingUp && (
+            <BodyOutline
+              exercise={exercise}
+              side={side}
+              mirrored={source.mirrored}
+              aspect={width / height}
+              margin={state.config.tracking.boundsMargin}
+            />
+          )}
         </div>
       </div>
-      <Hud state={state} view={view} runner={runner} dispatch={dispatch} replayEnded={replayEnded} />
+      <Hud
+        state={state}
+        view={view}
+        runner={runner}
+        dispatch={dispatch}
+        replayEnded={replayEnded}
+        onGuide={source.info.kind === 'camera' ? () => setGuideOpen(true) : null}
+      />
+      {guideOpen && <SetupGuideDialog exercise={exercise} side={side} onClose={() => setGuideOpen(false)} />}
     </section>
   );
 }
@@ -147,12 +184,15 @@ function Hud({
   runner,
   dispatch,
   replayEnded,
+  onGuide,
 }: {
   state: SessionState;
   view: LiveView | null;
   runner: SetRunner;
   dispatch: Dispatch<PhaseAction>;
   replayEnded: boolean;
+  /** Opens the set-up guide again; null for a trace replay, which has no camera to set up. */
+  onGuide: (() => void) | null;
 }) {
   const { exercise, side } = state.selection;
   const ke = state.config.exercises.kneeExtension;
@@ -166,10 +206,16 @@ function Hud({
     </button>
   );
   const endSet = (
-    <button type="button" className={`${ui.secondary} ${ui.large}`} onClick={() => runner.endSet()}>
-      End set
+    <button type="button" className={`${ui.secondary} ${ui.large}`} aria-keyshortcuts="Escape" onClick={() => runner.endSet()}>
+      End set <kbd className={styles.key} aria-hidden="true">Esc</kbd>
     </button>
   );
+  const guide = onGuide && (
+    <button type="button" className={`${ui.secondary} ${ui.large}`} onClick={onGuide}>
+      How to set up
+    </button>
+  );
+  const next = (text: string) => <p className={styles.next}>{text}</p>;
   const counter = (
     <div className={styles.counterBlock}>
       <span className={styles.label} aria-hidden="true">Repetitions</span>
@@ -184,30 +230,41 @@ function Hud({
 
   switch (state.phase) {
     case 'framing':
-      return (
-        <Panel heading={resuming ? 'Get back into position' : 'Check your position'}>
+      return resuming ? (
+        <Panel heading="Get back into position">
+          <p role="status" className={styles.message}>{view?.framingText ?? 'Hold still for a moment…'}</p>
+          {next('The set continues by itself, after a short countdown, once the camera can see you again.')}
+          {counter}
+          <div className={ui.actions}>{endSet}</div>
+        </Panel>
+      ) : (
+        <Panel heading="Get into position">
           <p role="status" className={styles.message}>
-            {view?.framingText ?? (resuming ? 'Hold still for a moment…' : 'Ready when you are.')}
+            {view?.framingText ?? 'Move into the picture so the camera can see all of you.'}
           </p>
+          {next('When the camera sees your whole body, the app goes on by itself: a short still hold, then a countdown.')}
           {replayEnded && <p role="status" className={styles.note}>The trace ended before a set started.</p>}
-          {resuming ? (
-            <div className={ui.actions}>{endSet}</div>
-          ) : (
-            <div className={ui.actions}>
-              <button
-                type="button"
-                className={`${ui.primary} ${ui.large}`}
-                disabled={!view?.canStart}
-                onClick={() => runner.startSet()}
-              >
-                Start set
-              </button>
-              {back}
-            </div>
-          )}
+          <div className={ui.actions}>
+            {guide}
+            {back}
+          </div>
         </Panel>
       );
     case 'calibration': {
+      if (view?.calibrationText && !resuming) {
+        // Tracking dropped before the set started: back to set-up, with what to fix (AC 30). The still
+        // hold restarts by itself once the camera can see the patient again (calibration, unchanged).
+        return (
+          <Panel heading="Get into position">
+            <p role="status" className={styles.message}>{view.calibrationText}</p>
+            {next('The still hold starts again by itself once the camera can see you.')}
+            <div className={ui.actions}>
+              {guide}
+              {back}
+            </div>
+          </Panel>
+        );
+      }
       const standing = view?.calibrationStage === 'standing';
       const prompt =
         exercise === 'sitToStand'
@@ -226,6 +283,7 @@ function Hud({
             {view?.calibrationText ?? prompt}
           </p>
           <progress className={styles.progress} max={1} value={view?.calibrationProgress ?? 0} aria-label="Calibration progress" />
+          {next(resuming ? 'Then a short countdown, and the set continues.' : 'Then a short countdown, and the set begins.')}
           <div className={ui.actions}>{resuming ? endSet : back}</div>
         </Panel>
       );
@@ -241,6 +299,7 @@ function Hud({
           {exercise === 'sitToStand' && (
             <p role="status" className={styles.message}>Sit down when you are ready. Counting starts once you are seated.</p>
           )}
+          {next(resuming ? 'The set continues when the countdown ends.' : 'The set begins when the countdown ends.')}
           {counter}
           <div className={ui.actions}>{resuming ? endSet : back}</div>
         </Panel>
@@ -300,17 +359,8 @@ function Hud({
               </p>
             )}
           </div>
-          <div className={ui.actions}>
-            <button
-              type="button"
-              className={`${ui.primary} ${ui.large}`}
-              disabled={!view?.readyToResume}
-              onClick={() => runner.resume()}
-            >
-              Resume
-            </button>
-            {endSet}
-          </div>
+          {next('The set continues by itself once the camera can see you again. Repetitions you finished are kept.')}
+          <div className={ui.actions}>{endSet}</div>
         </Panel>
       );
     }

@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { BODY_PARTS, framingMessage, type FramingIssue } from '../src/core/framing';
 import { LM } from '../src/core/pose';
 import { RULES } from '../src/core/rules/registry';
+import { BUILT_EXERCISE_IDS } from '../src/core/types';
+import { setupGuideText } from '../src/app/setupGuide';
 
 /** Not patient-facing: the settings form, config validation, and log and trace checks. */
 const NOT_PATIENT_FACING = [/^src\/app\/screens\/Settings\.tsx$/, /^src\/app\/settings\//, /^src\/core\/(config|log|trace)\//];
@@ -101,6 +103,17 @@ describe('patient-facing text (R-S2, R-S3)', () => {
   it('has no banned wording in any framing, calibration or pause message, for either side', () => {
     const texts = FRAMING_ISSUES.flatMap((i) => (['left', 'right', null] as const).map((side) => framingMessage(i, side)));
     expect(texts.flatMap((t) => problems(t).map((why) => `${why}: ${t}`))).toEqual([]);
+  });
+
+  it('has no banned wording in the set-up guide, for every exercise and side (R-V9, R-V11)', () => {
+    const texts = BUILT_EXERCISE_IDS.flatMap((ex) => (['left', 'right', null] as const).flatMap((side) => {
+      const g = setupGuideText(ex, side);
+      return [...g.camera, ...g.chair, ...g.checklist, g.topAlt, g.sideAlt, g.distance, g.height];
+    }));
+    expect(texts.length).toBeGreaterThan(30);
+    expect(texts.flatMap((t) => problems(t).map((why) => `${why}: ${t}`))).toEqual([]);
+    expect(sourceFiles).toContain('src/app/setupGuide.ts');
+    expect(sourceFiles).toContain('src/app/screens/SetupGuide.tsx');
   });
 
   it('has no banned wording in any string or JSX text a patient can see', () => {

@@ -229,3 +229,20 @@
   height: 1.25rem;
   accent-color: var(--accent);
 }
+
+/* What happens next, in every phase before and around the set (R-V4: each step says what comes next). */
+.next {
+  margin: 0;
+  font-size: var(--text-l);
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--muted);
+}
+.key {
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 700;
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
