@@ -16,10 +16,13 @@
 }
 .figure {
   fill: none;
-  stroke: rgb(255 255 255 / 55%);
+  stroke: rgb(255 255 255 / 60%);
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 10 7;
+}
+/* vector-effect is not inherited: each shape keeps its stroke in screen pixels. */
+.figure * {
   vector-effect: non-scaling-stroke;
 }

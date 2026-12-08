@@ -111,11 +111,19 @@ export function SetupGuideDialog({ exercise, side, onClose }: GuideProps & { onC
           exercise={exercise}
           side={side}
           headingId={id}
-          heading={<h1 id={id} className={ui.pageHeading}>How to set up</h1>}
+          heading={
+            // The close button comes first, so focusing it on open keeps the dialog scrolled to its top.
+            <div className={styles.dialogHead}>
+              <h1 id={id} className={ui.pageHeading}>How to set up</h1>
+              <button ref={closeRef} type="button" className={ui.secondary} onClick={onClose}>
+                Close the guide
+              </button>
+            </div>
+          }
         />
         <div className={ui.actions}>
-          <button ref={closeRef} type="button" className={`${ui.primary} ${ui.large}`} onClick={onClose}>
-            Close the guide
+          <button type="button" className={`${ui.primary} ${ui.large}`} onClick={onClose}>
+            Back to the camera
           </button>
         </div>
       </div>

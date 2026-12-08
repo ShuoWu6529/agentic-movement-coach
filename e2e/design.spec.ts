@@ -5,6 +5,9 @@
 // for the owner's review (test-results/screenshots/, not compared pixel for pixel). At 1280×720 during
 // the set, the repetition counter is at least 96 px tall and the cue text at least 32 px.
 //
+// v2 (V2): the set-up guide before the camera and as a dialog from set-up, and an interrupted
+// calibration shown as set-up again (AC 30, 40).
+//
 // Chrome's fake camera shows a test pattern with no person, so it reaches the position check but not
 // the set. The set's phases are reached by replaying a synthetic pose trace through the same screen,
 // with a config whose timings (not targets) are stretched so each phase lasts long enough to check.
@@ -165,6 +168,7 @@ for (const mode of ['pending', 'denied'] as const) {
     await stubCamera(page, mode);
     await page.goto('./');
     await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
+    await page.getByRole('button', { name: 'Start the camera' }).click();
     if (mode === 'pending') {
       await visible(page.getByRole('heading', { name: 'Starting the camera' }));
       await expect(page.locator('[aria-current="step"]')).toHaveText(/Set up/);
@@ -177,17 +181,48 @@ for (const mode of ['pending', 'denied'] as const) {
   });
 }
 
-test('position check through the fake camera, with the model loaded under the CSP (AC 3, 38)', async ({ page }) => {
+test('the set-up guide for each exercise, before the camera starts (AC 38, 40)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await watchCsp(page);
+  await stubCamera(page, 'pending');
+  for (const [button, shot] of [
+    ['Seated knee extension, left leg', '04b-guide-knee-left'],
+    ['Seated knee extension, right leg', '04b-guide-knee-right'],
+    ['Start sit-to-stand', '04b-guide-sit-to-stand'],
+    ['Shoulder raise, left arm', '04b-guide-shoulder-left'],
+  ] as const) {
+    await page.goto('./');
+    await page.getByRole('button', { name: button }).click();
+    await visible(page.getByRole('heading', { name: /How to set up/ }));
+    await expect(page.locator('[aria-current="step"]')).toHaveText(/Set up/);
+    await checkPhase(page, shot, { fullPage: true, keyboard: button.startsWith('Seated knee extension, left') });
+  }
+  await expectNoCspViolation(page);
+});
+
+test('position check through the fake camera, with the model loaded under the CSP, and the guide reopened (AC 3, 38, 40)', async ({ page }) => {
   test.setTimeout(120_000);
   await watchCsp(page);
   await page.goto('./');
   await page.getByRole('button', { name: 'Shoulder raise, right arm' }).click();
-  await visible(page.getByRole('heading', { name: 'Check your position' }));
+  await page.getByRole('button', { name: 'Start the camera' }).click();
+  await visible(page.getByRole('heading', { name: 'Get into position' }));
   await expect(page.getByRole('status').first()).toContainText(/can't see you|dim/i, { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Start set' })).toHaveCount(0);
   await checkPhase(page, '07-framing-camera');
   // The live picture fits beside the panel at 1280×720, with nothing over it.
   const stage = await page.getByRole('img', { name: 'Skeleton overlay' }).boundingBox();
   expect(stage!.y + stage!.height).toBeLessThanOrEqual(720);
+
+  // "How to set up" opens the guide over the set view; Escape closes it and the check goes on.
+  await page.getByRole('button', { name: 'How to set up' }).click();
+  await visible(page.getByRole('dialog', { name: 'How to set up' }));
+  await expect(page.getByRole('button', { name: 'Close the guide' })).toBeFocused();
+  await checkPhase(page, '07b-guide-dialog', { keyboard: false });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'How to set up' })).toBeFocused();
+  await visible(page.getByRole('heading', { name: 'Get into position' }));
   await expectNoCspViolation(page);
 });
 
@@ -199,7 +234,9 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
     side: 'left',
     segments: [
       { ms: 10_000, noPose: true }, // framing: can't see you
-      { ms: 23_000, flexion: 90 }, // framing passes, 10 s calibration, 10 s countdown, then the set
+      { ms: 1_500, flexion: 90 }, // framing passes and calibration starts by itself
+      { ms: 9_000, noPose: true }, // calibration interrupted: back to set-up (AC 30)
+      { ms: 23_000, flexion: 90 }, // calibration restarts, 10 s calibration, 10 s countdown, then the set
       { ms: 6_000, flexion: 90 }, // active, no cue yet
       ...extension(25, 1500), // short of the target: advice cue
       { ms: 9_000, flexion: 90 },
@@ -215,10 +252,15 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
   await page.getByRole('button', { name: 'Replay trace' }).click();
 
   const current = page.locator('[aria-current="step"]');
-  await visible(page.getByRole('heading', { name: 'Check your position' }));
+  await visible(page.getByRole('heading', { name: 'Get into position' }));
   await expect(page.getByRole('status').first()).toContainText(/can't see you/i, { timeout: 10_000 });
   await expect(current).toHaveText(/Set up/);
   await checkPhase(page, '08-framing');
+
+  await visible(page.getByText('The still hold starts again by itself'), 30_000);
+  await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible();
+  await expect(current).toHaveText(/Set up/);
+  await checkPhase(page, '08b-calibration-interrupted');
 
   await visible(page.getByRole('heading', { name: 'Sit still for a moment' }), 30_000);
   await expect(current).toHaveText(/Calibrate/);
@@ -257,10 +299,10 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
   const lost = await page.getByRole('alert').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(lost).toBeGreaterThanOrEqual(28);
 
-  // Recovered and resumed by replay; then End set from the keyboard.
+  // Recovered and resumed by itself, through the position check (the fit tests below see that state);
+  // then End set from the keyboard (Escape).
   await visible(page.getByRole('status', { name: 'Feedback' }), 60_000);
-  await page.getByRole('button', { name: 'End set' }).focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await visible(page.getByRole('heading', { name: 'Set summary' }));
   await expect(current).toHaveText(/Summary/);
   await checkPhase(page, '15-summary', { fullPage: true });
@@ -364,7 +406,7 @@ for (const set of FIT_SETS) {
     await page.getByLabel('Exercise', { exact: true }).selectOption(set.exercise);
     if (set.side) await page.getByLabel(set.exercise === 'shoulderRaise' ? 'Arm' : 'Leg', { exact: true }).selectOption(set.side);
     await page.getByRole('button', { name: 'Replay trace' }).click();
-    await visible(page.getByRole('heading', { name: 'Check your position' }));
+    await visible(page.getByRole('heading', { name: 'Get into position' }));
 
     // Every rule of an exercise is advice or positive; status rules belong to no exercise.
     const texts = RULES.filter((r) => r.exercise === set.exercise).map((r) => r.text);
@@ -406,7 +448,7 @@ for (const set of FIT_SETS) {
     }
     const seen = [...states].join(' | ');
     expect([...new Set(overflows)], seen).toEqual([]);
-    const wanted = [/^Check your position/, /still/i, /^countdown$/, /^active \(cue probed\)$/, /^tracking lost$/, /^Get back into position$/];
+    const wanted = [/^Get into position/, /still/i, /^countdown$/, /^active \(cue probed\)$/, /^tracking lost$/, /^Get back into position$/];
     if (set.setComplete) wanted.push(/set complete \(cue probed\)$/);
     for (const want of wanted) {
       expect([...states].some((s) => want.test(s)), `${String(want)} in: ${seen}`).toBe(true);
@@ -414,7 +456,7 @@ for (const set of FIT_SETS) {
   });
 }
 
-test('keyboard alone: choose, open settings, cancel, start the camera and go back (AC 38)', async ({ page }) => {
+test('keyboard alone: choose, open settings, cancel, read the guide, start the camera and go back (AC 38)', async ({ page }) => {
   await stubCamera(page, 'pending');
   await page.goto('./');
   await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
@@ -435,6 +477,9 @@ test('keyboard alone: choose, open settings, cancel, start the camera and go bac
   await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
 
   await tabTo('Seated knee extension, right leg');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { name: /How to set up/ }));
+  await tabTo('Start the camera');
   await page.keyboard.press('Enter');
   await visible(page.getByRole('heading', { name: 'Starting the camera' }));
   await tabTo('Back to exercises');

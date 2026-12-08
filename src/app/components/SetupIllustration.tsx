@@ -50,13 +50,13 @@ export function SetupTopView({ exercise, side, alt, distance }: Props) {
       {/* Chair seat and back, and the patient seen from above: shoulders, head and thighs. */}
       <rect className={styles.chair} x={98} y={100} width={44} height={36} rx={4} />
       <rect className={styles.chair} x={96} y={134} width={48} height={7} rx={2} />
-      <line className={styles.limb} x1={111} y1={110} x2={111} y2={82} />
-      <line className={styles.limb} x1={129} y1={110} x2={129} y2={82} />
+      <rect className={styles.body} x={106} y={80} width={11} height={30} rx={5} />
+      <rect className={styles.body} x={123} y={80} width={11} height={30} rx={5} />
       <ellipse className={styles.body} cx={P.x} cy={P.y} rx={23} ry={8.5} />
       <circle className={styles.head} cx={P.x} cy={P.y} r={8} />
       <Laptop x={L.x} y={L.y} />
       {exercise === 'kneeExtension' && (
-        <Measure x1={side === 'right' ? 198 : 42} x2={side === 'right' ? 146 : 94} y={156} label={distance} />
+        <Measure x1={side === 'right' ? 198 : 42} x2={side === 'right' ? 146 : 94} y={148} label={distance} />
       )}
       {exercise === 'sitToStand' && (
         <>
@@ -68,13 +68,13 @@ export function SetupTopView({ exercise, side, alt, distance }: Props) {
       )}
       {exercise === 'shoulderRaise' && (
         <>
-          <line className={styles.measure} x1={176} y1={30} x2={176} y2={104} />
-          <line className={styles.measure} x1={170} y1={30} x2={182} y2={30} />
-          <line className={styles.measure} x1={170} y1={104} x2={182} y2={104} />
-          <text className={styles.label} x={186} y={71}>{distance}</text>
+          <line className={styles.measure} x1={52} y1={34} x2={52} y2={104} />
+          <line className={styles.measure} x1={46} y1={34} x2={58} y2={34} />
+          <line className={styles.measure} x1={46} y1={104} x2={58} y2={104} />
+          <text className={styles.label} x={52} y={24} textAnchor="middle">{distance}</text>
         </>
       )}
-      <text className={styles.small} x={P.x} y={160} textAnchor="middle">You, on the chair</text>
+      <text className={styles.small} x={P.x} y={164} textAnchor="middle">You, on the chair</text>
     </svg>
   );
 }
@@ -105,7 +105,11 @@ export function SetupSideView({ exercise, alt, height }: { exercise: BuiltExerci
       <line className={styles.limb} x1={50} y1={tableY - 2} x2={55} y2={camY} />
       <circle className={styles.camera} cx={55} cy={camY} r={2.6} />
       <line className={styles.guide} x1={60} y1={camY} x2={reachX} y2={camY} />
-      <text className={styles.label} x={62} y={camY - 7}>{height}</text>
+      {/* Two lines above the laptop, clear of the person. */}
+      <text className={styles.label} x={8} y={camY - 30}>
+        <tspan x={8}>{height.split(' at ')[0]} at</tspan>
+        <tspan x={8} dy={14}>{height.split(' at ')[1]}</tspan>
+      </text>
       {/* Chair, and the patient seated, facing the camera. */}
       <line className={styles.limb} x1={150} y1={96} x2={186} y2={96} />
       <line className={styles.limb} x1={186} y1={96} x2={186} y2={52} />
@@ -122,7 +126,7 @@ export function SetupSideView({ exercise, alt, height }: { exercise: BuiltExerci
       {exercise === 'sitToStand' && (
         <>
           <line className={styles.guide} x1={140} y1={18} x2={200} y2={18} />
-          <text className={styles.small} x={140} y={11}>Room to stand up</text>
+          <text className={styles.small} x={234} y={11} textAnchor="end">Room to stand up</text>
         </>
       )}
     </svg>

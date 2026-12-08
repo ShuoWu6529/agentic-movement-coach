@@ -3,8 +3,8 @@
 //  1. extract turns the clip into a pose trace and a .y4m file (first and last frames held as padding);
 //  2. replay turns the trace into a session log, as the evaluation does;
 //  3. the production build (`npm run build` first) runs live in Chromium with the .y4m as its fake
-//     camera: Start set and Resume are pressed as soon as they are enabled, End set when the clip is over,
-//     and the session log is downloaded;
+//     camera: since v2 the set starts and resumes by itself (SPEC R-V4, R-V5), so nothing is pressed
+//     but End set when the clip is over, and the session log is downloaded;
 //  4. the two logs must have the same repetition count and attempt peaks within --tolerance-deg.
 //
 //   node scripts/compare-live.mjs CLIP --exercise kneeExtension|sitToStand|shoulderRaise [--side left|right]
@@ -63,10 +63,12 @@ export async function liveRun({ y4m, exercise, side, durationMs, gpu, channel, h
     page.on('console', (m) => /XNNPACK delegate/.test(m.text()) && log('the live model runs on the CPU delegate'));
     page.on('crash', () => log('the page crashed'));
     await page.goto(url);
-    // The fake camera starts the clip when the camera opens, just after this click.
     await page.getByRole('button', { name: BUTTON[exercise](side) }).click();
+    // The set-up guide comes first (v2). The fake camera starts the clip when the camera opens, just
+    // after this click.
+    await page.getByRole('button', { name: 'Start the camera' }).click();
     const opened = Date.now();
-    await page.getByRole('heading', { name: 'Check your position' }).waitFor({ timeout: 60_000 });
+    await page.getByRole('heading', { name: 'Get into position' }).waitFor({ timeout: 60_000 });
     log('camera open, model loaded; running the set live');
     const deadline = opened + durationMs;
     const summary = page.getByRole('heading', { name: 'Set summary' });
@@ -77,13 +79,6 @@ export async function liveRun({ y4m, exercise, side, durationMs, gpu, channel, h
       if (now && now !== said) {
         said = now;
         log(`app at ${((Date.now() - opened) / 1000).toFixed(1)} s: ${now.slice(0, 160)}`);
-      }
-      for (const name of ['Start set', 'Resume']) {
-        const b = page.getByRole('button', { name, exact: true });
-        if ((await b.count()) && (await b.isEnabled())) {
-          await b.click();
-          log(`pressed ${name} at ${((Date.now() - opened) / 1000).toFixed(1)} s`);
-        }
       }
       await sleep(100);
     }

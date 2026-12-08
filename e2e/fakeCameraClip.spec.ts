@@ -19,7 +19,8 @@ test.use({
 test('plays into the app at its own brightness, and with no person the set cannot start', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your position' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Start the camera' }).click();
+  await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });
   const grey = await page.evaluate(async () => {
     const v = document.querySelector('video')!;
     await new Promise((r) => setTimeout(r, 300));
@@ -36,5 +37,5 @@ test('plays into the app at its own brightness, and with no person the set canno
   expect(grey).toMatchObject({ w: 320, h: 240 });
   expect(Math.abs(grey.g - ((level - 16) * 255) / 219)).toBeLessThan(8);
   await expect(page.getByRole('status').first()).toContainText(/can't see you/i, { timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Start set' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible();
 });

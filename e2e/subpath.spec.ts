@@ -26,9 +26,9 @@ test('runs from a subpath with every request under it and none to another host (
   await page.goto(`${ORIGIN}${SUBPATH}`);
   await expect(page.getByRole('note', { name: 'Disclaimer' })).toContainText('not clinically validated');
   await page.getByRole('button', { name: 'Shoulder raise, left arm' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your position' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Start the camera' }).click();
+  await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('status').first()).toContainText(/can't see you|dim/i, { timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Start set' })).toBeDisabled();
 
   expect(outside).toEqual([]);
   expect(failed).toEqual([]);

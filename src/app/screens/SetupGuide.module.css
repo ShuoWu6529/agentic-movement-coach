@@ -88,3 +88,11 @@
   gap: var(--space-5);
   padding: var(--space-5) var(--space-6);
 }
+
+.dialogHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

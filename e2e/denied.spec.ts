@@ -10,9 +10,11 @@ test.describe('with camera permission denied', () => {
   test('says access was denied and how to allow it, and offers no way to start (AC 2)', async ({ page }) => {
     await page.goto('./');
     await page.getByRole('button', { name: 'Seated knee extension, right leg' }).click();
+    await page.getByRole('button', { name: 'Start the camera' }).click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Camera access was denied');
     await expect(alert).toContainText(/allow/i);
+    await expect(page.getByRole('heading', { name: 'Get into position' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start set' })).toHaveCount(0);
     await expect(page.getByRole('note', { name: 'Disclaimer' })).toBeVisible();
   });
