@@ -6,17 +6,52 @@
 // gate passes: in the M0.5 dim-room take (brightness 17 / 255) every frame passed the gate with 3.8×
 // the good-light jitter (docs/spike-notes.md). Brightness never passes the check by itself, and a frame
 // whose brightness was not measured (trace replay) is judged by the gate alone.
+//
+// v2 (SPEC R-V3, O-13; docs/definitions.md "Whole-body framing"): the check also needs the whole body
+// in the picture: head, both shoulders, hips, knees and ankles (head to knees for shoulder raise)
+// inside `tracking.boundsMargin`. Positions only: visibility stays on the exercise's required joints,
+// because in a side view the far leg is hidden by the near one. The per-frame gate is unchanged.
 
 import type { TargetsConfig } from './config/schema';
-import { imagePoint, jointLabel, legJoints, otherSide, type PoseFrame } from './pose';
+import { imagePoint, jointLabel, legJoints, LM, otherSide, type PoseFrame } from './pose';
 import type { GateResult } from './reliability';
-import type { Side } from './types';
+import type { BuiltExerciseId, Side } from './types';
+
+/** Body parts of the whole-body check, head to feet (SPEC R-V3). */
+export const BODY_PARTS = ['head', 'shoulders', 'hips', 'knees', 'feet'] as const;
+export type BodyPart = (typeof BODY_PARTS)[number];
+
+/** The landmarks that stand for each body part: the nose for the head, the ankles for the feet. */
+export const BODY_PART_JOINTS: Readonly<Record<BodyPart, readonly number[]>> = {
+  head: [LM.nose],
+  shoulders: [LM.leftShoulder, LM.rightShoulder],
+  hips: [LM.leftHip, LM.rightHip],
+  knees: [LM.leftKnee, LM.rightKnee],
+  feet: [LM.leftAnkle, LM.rightAnkle],
+};
+
+/** The body parts that must be in the picture before a set starts or resumes (SPEC O-13). */
+export function wholeBodyParts(exercise: BuiltExerciseId): readonly BodyPart[] {
+  return exercise === 'shoulderRaise' ? BODY_PARTS.filter((p) => p !== 'feet') : BODY_PARTS;
+}
+
+/** The parts of `parts` with a landmark outside the frame margin, head to feet; empty when all are in. */
+export function partsOutOfPicture(lm: readonly number[], parts: readonly BodyPart[], margin: number): BodyPart[] {
+  return parts.filter((part) =>
+    BODY_PART_JOINTS[part].some((i) => {
+      const p = imagePoint(lm, i);
+      return !(p.x >= margin && p.x <= 1 - margin && p.y >= margin && p.y <= 1 - margin); // NaN fails
+    }),
+  );
+}
 
 export type FramingIssue =
   | { kind: 'noPose' }
   | { kind: 'dim' }
   | { kind: 'joint'; joint: number; problem: 'outOfFrame' | 'lowVisibility' }
   | { kind: 'side' }
+  /** Part of the whole body is out of the picture (R-V3); `parts` head to feet. */
+  | { kind: 'body'; parts: BodyPart[] }
   | { kind: 'slow'; fps: number }
   | { kind: 'distance' }
   | { kind: 'settling' };
@@ -42,10 +77,14 @@ export class FramingCheck {
   private stableSince: number | null = null;
   private times: number[] = [];
 
-  /** `side` is the chosen side for a side-view exercise, or null for no side check. */
+  /**
+   * `side` is the chosen side for a side-view exercise, or null for no side check. `body` is the
+   * exercise's whole-body check (`wholeBodyParts`).
+   */
   constructor(
     private readonly config: TargetsConfig,
     private readonly side: Side | null,
+    private readonly body: readonly BodyPart[],
   ) {}
 
   reset(): void {
@@ -81,9 +120,19 @@ export class FramingCheck {
     return { passed: true, issue: null };
   }
 
+  /**
+   * One issue at a time, in this order: no pose, dim room, a required joint at the edge (named), a body
+   * part out of the picture, a required joint not seen clearly, the wrong side facing. The frame rate and
+   * "hold still" come after (`step`).
+   */
   private findIssue(frame: PoseFrame, gate: GateResult): FramingIssue | null {
-    if (!gate.ok) return gateIssue(frame, gate, this.config);
+    const out = frame.lm ? partsOutOfPicture(frame.lm, this.body, this.config.tracking.boundsMargin) : [];
+    if (!gate.ok) {
+      if (gate.reason === 'lowVisibility' && out.length > 0 && !isDim(frame, this.config)) return { kind: 'body', parts: out };
+      return gateIssue(frame, gate, this.config);
+    }
     if (isDim(frame, this.config)) return { kind: 'dim' };
+    if (out.length > 0) return { kind: 'body', parts: out };
     if (this.side && frame.lm && !chosenSideMoreVisible(frame.lm, this.side)) return { kind: 'side' };
     return null;
   }
@@ -117,6 +166,8 @@ export function framingMessage(issue: FramingIssue, side: Side | null): string {
       return side
         ? `Turn so your ${side} side faces the camera, with your ${side} leg nearer to it.`
         : 'Turn so the camera sees you from the front and a little to one side.';
+    case 'body':
+      return bodyMessage(issue.parts);
     case 'slow':
       return 'Tracking is running slowly on this device. Close other apps or tabs, then try again.';
     case 'distance':
@@ -124,4 +175,15 @@ export function framingMessage(issue: FramingIssue, side: Side | null): string {
     case 'settling':
       return 'Good. Hold still for a moment…';
   }
+}
+
+const PART_WORDS: Record<BodyPart, string> = { head: 'head', shoulders: 'shoulders', hips: 'hips', knees: 'knees', feet: 'feet' };
+
+/** "Move back from the camera so your knees and feet are in the picture." (R-V3: names what is out.) */
+function bodyMessage(parts: readonly BodyPart[]): string {
+  if (parts.length === 0) return 'Move so your whole body is in the picture.';
+  if (parts.length === 1 && parts[0] === 'head') return 'Tilt the camera up or move back a little, so your head is in the picture.';
+  const words = parts.map((p) => PART_WORDS[p]);
+  const list = words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`;
+  return `Move back from the camera so your ${list} are in the picture.`;
 }

@@ -22,7 +22,7 @@ import type { Baseline } from '../calibration';
 import type { TargetsConfig } from '../config/schema';
 import type { AttemptRecord, CalibrationStage, Exercise } from '../exercises/exercise';
 import { createExercise } from '../exercises';
-import { FramingCheck, framingMessage, gateIssue, type FramingStatus } from '../framing';
+import { FramingCheck, framingMessage, gateIssue, wholeBodyParts, type FramingStatus } from '../framing';
 import type { FrameRow, LogEvent } from '../log/schema';
 import type { PoseFrame } from '../pose';
 import { gateFrame, type GateReason, type GateResult } from '../reliability';
@@ -130,7 +130,7 @@ export class SetSession {
     this.cfg = opts.config;
     this.ex = createExercise(opts.exercise, opts.config, opts.side, opts.video);
     this.smoother = new EmaSmoother(opts.config.smoothing.alpha);
-    this.framing = new FramingCheck(opts.config, this.ex.framingSide);
+    this.framing = new FramingCheck(opts.config, this.ex.framingSide, wholeBodyParts(opts.exercise));
     this.cueGate = new CueGate(opts.config.cues);
   }
 

@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { framingMessage, type FramingIssue } from '../src/core/framing';
+import { BODY_PARTS, framingMessage, type FramingIssue } from '../src/core/framing';
 import { LM } from '../src/core/pose';
 import { RULES } from '../src/core/rules/registry';
 
@@ -65,6 +65,9 @@ const FRAMING_ISSUES: FramingIssue[] = [
   { kind: 'dim' },
   ...Object.values(LM).flatMap((joint) => (['outOfFrame', 'lowVisibility'] as const).map((problem) => ({ kind: 'joint' as const, joint, problem }))),
   { kind: 'side' },
+  // Whole-body messages (R-V3): each part alone, and every pair.
+  ...BODY_PARTS.flatMap((a, i) => [{ kind: 'body' as const, parts: [a] }, ...BODY_PARTS.slice(i + 1).map((b) => ({ kind: 'body' as const, parts: [a, b] }))]),
+  { kind: 'body', parts: [...BODY_PARTS] },
   { kind: 'slow', fps: 8 },
   { kind: 'distance' },
   { kind: 'settling' },
