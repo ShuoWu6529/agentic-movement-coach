@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { configHash } from '../config/hash';
 import { LM_STRIDE, NUM_LANDMARKS, PoseTraceSchema, WORLD_STRIDE } from '../trace/schema';
-import { SessionLogSchema } from './schema';
+import { logInvariantProblems } from './invariants';
+import { SessionLogSchema, type SessionLog } from './schema';
 
 const config = JSON.parse(readFileSync('public/config/targets.json', 'utf8'));
 
@@ -63,10 +64,45 @@ describe('session log schema v2', () => {
   it('rejects an unknown schemaVersion and a missing observer note', async () => {
     const log = await minimalLog();
     expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 1 }).success).toBe(false);
-    expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 3 }).success).toBe(false);
+    expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 4 }).success).toBe(false);
     const noNote: Partial<typeof log> = { ...log };
     delete noNote.observerNote;
     expect(SessionLogSchema.safeParse(noNote).success).toBe(false);
+  });
+});
+
+describe('session log schema v3 (v2 app, R-V8)', () => {
+  async function v3(extra: Record<string, unknown> = {}) {
+    return { ...(await minimalLog()), schemaVersion: 3, ...extra };
+  }
+
+  it('accepts a v3 log with and without a recording block', async () => {
+    expect(SessionLogSchema.safeParse(await v3()).success).toBe(true);
+    expect(SessionLogSchema.safeParse(await v3({ recording: { startT: 4200.5, mimeType: 'video/mp4;codecs=vp9' } })).success).toBe(true);
+  });
+
+  it('accepts spokenAt on a v3 cue event only', async () => {
+    const log = await v3();
+    const spoken = log.events.map((e) => (e.type === 'cue' ? { ...e, spokenAt: 40 } : e));
+    expect(SessionLogSchema.safeParse({ ...log, events: spoken }).success).toBe(true);
+    expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 2, events: spoken }).success).toBe(false);
+  });
+
+  it('keeps v2 strict: a v2 log cannot carry a recording block', async () => {
+    const log = await minimalLog();
+    expect(SessionLogSchema.safeParse({ ...log, recording: { startT: 0, mimeType: 'video/webm' } }).success).toBe(false);
+  });
+
+  it('rejects a malformed recording block', async () => {
+    for (const recording of [{ startT: -1, mimeType: 'video/mp4' }, { startT: 0, mimeType: '' }, { startT: 0 }, { startT: 0, mimeType: 'video/mp4', blob: 'x' }]) {
+      expect(SessionLogSchema.safeParse(await v3({ recording })).success).toBe(false);
+    }
+  });
+
+  it('gives the same invariant results for the same log as v2 and as v3', async () => {
+    const two = (await minimalLog()) as unknown as SessionLog;
+    const three = { ...two, schemaVersion: 3, recording: { startT: 0, mimeType: 'video/mp4' } } as SessionLog;
+    expect(logInvariantProblems(three)).toEqual(logInvariantProblems(two));
   });
 });
 

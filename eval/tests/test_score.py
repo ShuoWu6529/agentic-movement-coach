@@ -6,7 +6,7 @@ import json
 import pytest
 
 from coach_eval.scoring import align_attempts, feedback, nearest_reliable
-from conftest import CONFIG, SHA, attempt, cue, frames, make_labels, make_log, write_lock
+from conftest import CONFIG, SHA, DatasetBuilder, as_v3, attempt, cue, frames, make_labels, make_log, write_lock
 from score import main
 
 
@@ -111,6 +111,20 @@ def test_known_answers_per_exercise(known, tmp_path):
     assert "| Sit-to-stand | 1 | n/a (no angle) | 0 (0) | 0.0% (0/1) | n/a | 0.0% | 0 / 0 / 1 |" in md
     assert "| Shoulder raise | 1 | 2.0° | 2 (0) | 100.0% (1/1) | 66.7% | 66.7% | 2 / 1 / 1 |" in md
     assert "| All exercises | 4 | 2.8° | 5 (1) | 50.0% (2/4) | 42.9% | 42.9% | 3 / 4 / 4 |" in md
+
+
+def test_v3_logs_score_the_same_as_v2(known, tmp_path):
+    """Session log v3 (v2 app): a recording block and spoken cues change no score."""
+    v3 = DatasetBuilder(tmp_path / "ds-v3")
+    for labels, log in (knee_one(), knee_two(), shoulder_one()):
+        v3.video(labels, as_v3(log, recording={"startT": 250.0, "mimeType": "video/mp4;codecs=vp9"}, spoken_after=60))
+    labels, _ = sts_one()
+    v3.video(labels, no_log="The set did not start: the framing check or calibration did not complete on this trace.")
+    for d in ("v2", "v3"):
+        (tmp_path / d).mkdir()
+    (a, md_a), (b, md_b) = score_json(known, tmp_path / "v2"), score_json(v3, tmp_path / "v3")
+    assert a["byExercise"] == b["byExercise"]
+    assert md_a == md_b.replace(str(v3.root), str(known.root))
 
 
 def test_targets_table_states_met_or_not_with_the_numbers(known, tmp_path):
