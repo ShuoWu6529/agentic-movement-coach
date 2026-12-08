@@ -147,7 +147,7 @@
       "exercise": "sitToStand",
       "side": null,
       "started": true,
-      "reps": 4,
+      "reps": 5,
       "attempts": [
         {
           "index": 0,
@@ -192,6 +192,16 @@
           "cues": [
             "STS-RISE-SLOW"
           ]
+        },
+        {
+          "index": 5,
+          "counted": true,
+          "issues": [
+            "too_slow"
+          ],
+          "cues": [
+            "STS-LOWER-SLOW"
+          ]
         }
       ],
       "otherCues": []
@@ -227,7 +237,7 @@
       "exercise": "shoulderRaise",
       "side": "right",
       "started": true,
-      "reps": 3,
+      "reps": 4,
       "attempts": [
         {
           "index": 0,
@@ -273,6 +283,24 @@
           ],
           "cues": [
             "SR-RANGE-LOW"
+          ]
+        },
+        {
+          "index": 5,
+          "counted": false,
+          "issues": [
+            "insufficient_range"
+          ],
+          "cues": [
+            "SR-RANGE-LOW"
+          ]
+        },
+        {
+          "index": 6,
+          "counted": true,
+          "issues": [],
+          "cues": [
+            "SR-RANGE-GOOD"
           ]
         }
       ],

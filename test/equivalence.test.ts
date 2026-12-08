@@ -8,11 +8,13 @@ import { describe, expect, it } from 'vitest';
 import { extension, kneeTrace, SETTLE } from '../fixtures/synthetic/kneeTrace';
 import {
   compareReplays,
+  CORE_LOCK_PACKAGES,
   compareSummaries,
   equivalenceReport,
   findTraces,
   forbiddenReason,
   idToName,
+  lockDifferences,
   logsIdentical,
   movementSummary,
   type SummaryAttempt,
@@ -146,5 +148,29 @@ describe('what counts as a difference', async () => {
     expect(pass).toMatch(/\| `x.json` \| kneeExtension left \| labels \| 1 reps, 2 att, 2 cues \| 1 reps, 2 att, 2 cues \| match \| yes \|/);
     expect(equivalenceReport([compareReplays(item, { ok: true, log }, { ok: false, kind: 'notStarted', reason: 'no' })], meta)).toMatch(/\*\*FAIL\*\*/);
     expect(equivalenceReport([], { ...meta, configDiffers: true })).toMatch(/\*\*FAIL\*\*/);
+  });
+});
+
+describe('which dependency changes stop the frozen core', () => {
+  const lock = (pkgs: Record<string, string>) => ({
+    packages: Object.fromEntries(Object.entries(pkgs).map(([name, version]) => [`node_modules/${name}`, { version, integrity: `sha512-${name}-${version}` }])),
+  });
+  const frozen = lock({ zod: '4.6.7', vite: '8.3.8', rolldown: '1.2.19', vitest: '5.1.1' });
+
+  it('allows a new dev tool or another tool version, which the core does not load', () => {
+    expect(lockDifferences(frozen, lock({ zod: '4.6.7', vite: '8.3.8', rolldown: '1.2.19', vitest: '5.2.0', '@axe-core/playwright': '4.10.0' }))).toEqual([]);
+  });
+
+  it('refuses another zod, vite or rolldown, a changed integrity, or a missing entry', () => {
+    expect(lockDifferences(frozen, lock({ zod: '4.7.0', vite: '8.3.8', rolldown: '1.2.19' }))).toEqual(['zod: 4.6.7 at the tag, 4.7.0 now']);
+    expect(lockDifferences(frozen, lock({ zod: '4.6.7', vite: '8.4.0', rolldown: '1.3.0' }))).toEqual(['vite: 8.3.8 at the tag, 8.4.0 now', 'rolldown: 1.2.19 at the tag, 1.3.0 now']);
+    const tampered = lock({ zod: '4.6.7', vite: '8.3.8', rolldown: '1.2.19' });
+    tampered.packages['node_modules/zod']!.integrity = 'sha512-other';
+    expect(lockDifferences(frozen, tampered)).toEqual(['zod 4.6.7: integrity differs']);
+    expect(lockDifferences(frozen, lock({ vite: '8.3.8', rolldown: '1.2.19' }))).toEqual(['zod: 4.6.7 at the tag, not locked now']);
+  });
+
+  it('guards the core\'s one runtime dependency and its loader', () => {
+    expect(CORE_LOCK_PACKAGES).toEqual(['zod', 'vite', 'rolldown']);
   });
 });

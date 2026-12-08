@@ -4,9 +4,10 @@
 // the same attempts, repetition count and cues per attempt. No person is involved: every trace comes
 // from the generators in fixtures/synthetic/.
 //
-// The sets cover each exercise and side, counted and uncounted attempts, every advice and positive cue
-// the generators can provoke, tracking loss with the attempt discarded and an automatic resume, and a
-// set that never starts. Changing a case changes the golden file: regenerate it from the tag.
+// The sets cover each exercise and side, counted and uncounted attempts, every advice and positive rule
+// in the registry (test/golden.test.ts checks this), shoulder-raise attempts either side of the count
+// threshold, tracking loss with the attempt discarded and an automatic resume, and a set that never
+// starts. Changing a case changes the golden file: regenerate it from the tag.
 
 import type { PoseTrace } from '../../src/core/trace/schema';
 import type { BuiltExerciseId, Side } from '../../src/core/types';
@@ -70,11 +71,11 @@ export const GOLDEN_CASES: GoldenCase[] = [
     trace: knee('left', [{ ms: 8000, lowVisibility: true, flexion: 90 }]),
   },
   {
-    // Normal; rise too fast; a partial rise; lower too fast; rise too slow.
+    // Normal; rise too fast; a partial rise; lower too fast; rise too slow; lower too slow.
     id: 'sts-mixed',
     exercise: 'sitToStand',
     side: null,
-    trace: sts([...STS_SETTLE, ...cycle(), ...cycle({ up: 1000 }), ...cycle({ peak: 0.6 }), ...cycle({ down: 1500 }), ...cycle({ up: 6000 }), STS_SIT]),
+    trace: sts([...STS_SETTLE, ...cycle(), ...cycle({ up: 1000 }), ...cycle({ peak: 0.6 }), ...cycle({ down: 1500 }), ...cycle({ up: 6000 }), ...cycle({ down: 8000 }), STS_SIT]),
   },
   {
     // Covered mid-rise: the attempt is discarded; recalibration and an automatic resume follow.
@@ -84,11 +85,13 @@ export const GOLDEN_CASES: GoldenCase[] = [
     trace: sts([...STS_SETTLE, ...cycle(), { ms: 1500, from: 0, to: 0.7 }, { ms: 1500, noPose: true }, ...STS_RESUME, ...cycle(), STS_SIT], 5),
   },
   {
-    // Full raise; short; with trunk lean; just under the target; well short.
+    // Full raise; short; with trunk lean; just under the target; well short; then either side of the
+    // count threshold (target − tolerance, 80°): peaks about 78.8° (not counted) and 81.8° (counted), so
+    // a shift of the threshold by 2° either way changes the result.
     id: 'sr-right-mixed',
     exercise: 'shoulderRaise',
     side: 'right',
-    trace: sr('right', [...SR_SETTLE, ...raise(95), ...raise(60), ...raise(95, { lean: 15 }), ...raise(85), ...raise(40), SR_REST]),
+    trace: sr('right', [...SR_SETTLE, ...raise(95), ...raise(60), ...raise(95, { lean: 15 }), ...raise(85), ...raise(40), ...raise(78), ...raise(81), SR_REST]),
   },
   {
     // The elbow drops out of view during a raise: the attempt is discarded, and the set resumes by itself.

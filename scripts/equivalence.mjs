@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { appVersion, gitSha } from './lib/build-info.mjs';
 import { ROOT } from './lib/core.mjs';
 import { compareReplays, equivalenceReport, findTraces, forbiddenReason, idToName } from './lib/equivalence.mjs';
-import { FROZEN_REF, withFrozenCore } from './lib/frozen-core.mjs';
+import { checkFrozenCore, FROZEN_REF, withFrozenCore } from './lib/frozen-core.mjs';
 import { treeReplayer } from './lib/replayer.mjs';
 
 const USAGE = 'usage: equivalence [--ref REF] [--data DIR] [--out DIR]';
@@ -70,6 +70,13 @@ async function main() {
 
   const { items, skipped } = findTraces(dataDir);
   if (items.length === 0) fail(`no traces found in the allowed folders under ${dataDir} (ALLOWED_TRACE_DIRS in scripts/lib/equivalence.mjs)`);
+  // The ref and the dependencies are checked before OUT is replaced, so a run that cannot replay with
+  // v1 leaves the previous baseline in place.
+  try {
+    checkFrozenCore(values.ref);
+  } catch (e) {
+    fail(`${e.message}; ${relative(process.cwd(), out)} left as it was`);
+  }
   prepareOut(out);
 
   const currentSha = gitSha(ROOT);

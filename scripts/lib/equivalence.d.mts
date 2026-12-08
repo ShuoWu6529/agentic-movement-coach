@@ -25,3 +25,6 @@ export function equivalenceReport(
   rows: EquivalenceRow[],
   meta: { ref: string; v1Sha: string; currentSha: string; v1Config: { version: string; hash: string }; currentConfig: { version: string; hash: string }; configDiffers: boolean; skipped?: { trace: string; reason: string }[] },
 ): string;
+
+export const CORE_LOCK_PACKAGES: string[];
+export function lockDifferences(frozenLock: unknown, currentLock: unknown, names?: string[]): string[];
