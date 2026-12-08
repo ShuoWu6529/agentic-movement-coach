@@ -762,7 +762,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
 - Unit test: a form → JSON → load round trip returns the same values (AC 14).
 - Component tests: out-of-range and cross-field errors shown at the named field, with no way to start (AC 15). An edited value changes behavior on a trace (AC 14).
 
-### M5 — Hardening
+### M5 — Hardening (done)
 
 **Scope:**
 - performance on a lower-end laptop;
@@ -795,7 +795,7 @@ It also records inference time, frame rate, whether timestamp metadata is availa
 - `score.py --split test` refuses a log whose config hash or git commit differs from the lock.
 - `validate_logs.py` flags an advice rule ID on an unreliable frame (AC 18).
 
-### M7 — Development recordings, tuning and freeze
+### M7 — Development recordings, tuning and freeze (done)
 
 Gated on O-4 and O-5. The M0.5 gate measurement it also required passed on 2026-11-27. O-4a (volunteers) and O-5 are resolved. The therapist (O-4b) is deferred to before the M8 test labels; M7 uses provisional definitions and team labels (2026-12-06).
 
@@ -809,7 +809,7 @@ Gated on O-4 and O-5. The M0.5 gate measurement it also required passed on 2026-
 - The lock file and tag match the frozen config.
 - `docs/definitions.md` and the rule IDs are final before labeling starts.
 
-### M8 — Test recordings, labels, scoring and report
+### M8 — Test recordings, labels, scoring and report (done)
 
 Gated on O-4 and O-5. Since 2026-12-06: the therapist (SPEC O-4b) must be recruited before the test labels are made (R-E5, AC 23). Since 2026-12-07: no therapist can be recruited, so an AI labeler writes the test labels under the written guide, with a second independent AI pass (SPEC O-4b decided).
 
