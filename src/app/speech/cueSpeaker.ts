@@ -38,8 +38,8 @@ export const spoken = {
   count: (reps: number, target: number) => `${reps} of ${target}.`,
   calibration: (exercise: BuiltExerciseId, side: Side | null, stage: LiveView['calibrationStage']) =>
     `${calibrationHeading(exercise, stage)}. ${calibrationPrompt(exercise, side, stage)}`,
-  countdownStart: (exercise: BuiltExerciseId, remainingS: number | null) =>
-    exercise === 'sitToStand' ? `${COUNTDOWN_HEADING}. ${SIT_DOWN_TO_START}` : `${COUNTDOWN_HEADING}.${remainingS !== null ? ` ${remainingS}.` : ''}`,
+  countdownStart: (exercise: BuiltExerciseId, remainingS: number) =>
+    exercise === 'sitToStand' ? `${COUNTDOWN_HEADING}. ${SIT_DOWN_TO_START}` : `${COUNTDOWN_HEADING}. ${remainingS}.`,
   tick: (remainingS: number) => `${remainingS}.`,
   lost: (lostText: string | null) => [getRule('ST-TRACKING-LOST')!.text, lostText].filter(Boolean).join(' '),
   end: (complete: boolean) => `${complete ? 'Set complete.' : 'Set ended.'} Your summary is on the screen.`,
@@ -50,6 +50,10 @@ export class CueSpeaker {
   private current: { kind: Kind; ruleId: RuleId | null } | null = null;
   private readonly started = new Map<string, number>();
   private ended = false;
+  /** The calibration prompt last spoken, so a change of stage that keeps the same text is not repeated. */
+  private calibrationSaid: string | null = null;
+  /** The countdown's opening prompt has been spoken (it waits for the first frame that shows a number). */
+  private countdownSaid = false;
 
   constructor(
     private readonly port: SpeechPort,
@@ -70,37 +74,40 @@ export class CueSpeaker {
     if (this.current?.kind === 'cue' && this.port.speaking && (!view.trackingOk || view.shown !== this.current.ruleId)) this.silence();
 
     const { exercise, side } = this.opts;
-    if (view.phase !== prev?.phase) {
-      switch (view.phase) {
-        case 'framing':
-          // Back to set-up (or to the position check before resuming): the step being spoken has ended.
-          if (prev) this.silence();
-          break;
-        case 'calibration':
-          if (view.calibrationText === null) this.say('prompt', spoken.calibration(exercise, side, view.calibrationStage));
-          else this.silence();
-          break;
-        case 'countdown':
-          this.say('prompt', spoken.countdownStart(exercise, view.countdownRemainingS));
-          break;
-        case 'trackingLost':
-          this.say('status', spoken.lost(view.lostText));
-          break;
-        case 'active':
-        case 'summary':
-          break;
-      }
-    } else if (view.phase === 'calibration' && prev) {
-      if (view.calibrationText !== null && prev.calibrationText === null) {
-        // Interrupted: the screen says what to fix instead of the prompt.
+    const entered = view.phase !== prev?.phase;
+    if (entered) {
+      this.calibrationSaid = null;
+      this.countdownSaid = false;
+      if (view.phase === 'framing' && prev) {
+        // Back to set-up (or to the position check before resuming): the step being spoken has ended.
         this.silence();
-      } else if (view.calibrationText === null && (prev.calibrationText !== null || view.calibrationStage !== prev.calibrationStage)) {
-        this.say('prompt', spoken.calibration(exercise, side, view.calibrationStage));
+      } else if (view.phase === 'trackingLost') {
+        this.say('status', spoken.lost(view.lostText));
       }
-    } else if (view.phase === 'countdown' && prev) {
+    }
+    if (view.phase === 'calibration') {
+      if (view.calibrationText !== null) {
+        // Interrupted: the screen says what to fix instead of the prompt; it is spoken again on restart.
+        if (this.calibrationSaid !== null) this.silence();
+        this.calibrationSaid = null;
+      } else {
+        const text = spoken.calibration(exercise, side, view.calibrationStage);
+        if (text !== this.calibrationSaid) {
+          this.calibrationSaid = text;
+          this.say('prompt', text);
+        }
+      }
+    } else if (view.phase === 'countdown') {
       const n = view.countdownRemainingS;
-      if (n !== null && n !== prev.countdownRemainingS && !this.port.speaking) this.say('tick', spoken.tick(n));
-    } else if (view.phase === 'trackingLost' && prev) {
+      if (!this.countdownSaid) {
+        if (n !== null) {
+          this.countdownSaid = true;
+          this.say('prompt', spoken.countdownStart(exercise, n));
+        }
+      } else if (n !== null && n !== prev?.countdownRemainingS && !this.port.speaking) {
+        this.say('tick', spoken.tick(n));
+      }
+    } else if (view.phase === 'trackingLost' && !entered) {
       if (view.lostText !== null && view.lostText !== prev.lostText) this.say('status', spoken.lost(view.lostText));
     }
 

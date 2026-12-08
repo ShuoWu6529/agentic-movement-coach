@@ -149,3 +149,75 @@ export class FakeMediaRecorder {
 
 /** A stand-in MediaStream; the fake recorder never reads it. */
 export const fakeStream = (): MediaStream => ({ id: 'fake-stream', getTracks: () => [] }) as unknown as MediaStream;
+
+/** A `SpeechSynthesisUtterance` stand-in (jsdom has none). */
+export class FakeUtterance {
+  voice: unknown = null;
+  lang = '';
+  onstart: (() => void) | null = null;
+  onend: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(readonly text: string) {}
+}
+
+export interface FakeVoice {
+  name: string;
+  lang: string;
+  localService: boolean;
+  default: boolean;
+  voiceURI: string;
+}
+
+export const fakeVoice = (lang: string, localService: boolean, name = `${lang} ${localService ? 'local' : 'network'}`): FakeVoice => ({
+  name, lang, localService, default: false, voiceURI: name,
+});
+
+/**
+ * A `speechSynthesis` stand-in: keeps what was spoken and cancelled. Like a browser, an utterance's
+ * `start` event comes after `speak` returns (a microtask here), and only for the utterance being spoken;
+ * `cancel` ends it with an error event. `finish()` ends the current one as if it had been said in full.
+ */
+export class FakeSpeechSynthesis extends EventTarget {
+  log: Array<{ op: 'speak'; text: string; voice: unknown } | { op: 'cancel' }> = [];
+  current: FakeUtterance | null = null;
+  autoStart = true;
+  /** Start events run inside `speak` (for tests that push a batch of frames at once). */
+  syncStart = false;
+
+  constructor(public voices: FakeVoice[] = [fakeVoice('en-US', true)]) {
+    super();
+  }
+
+  getVoices(): FakeVoice[] {
+    return this.voices;
+  }
+
+  setVoices(voices: FakeVoice[]): void {
+    this.voices = voices;
+    this.dispatchEvent(new Event('voiceschanged'));
+  }
+
+  speak(u: FakeUtterance): void {
+    this.log.push({ op: 'speak', text: u.text, voice: u.voice });
+    this.current = u;
+    if (this.syncStart) u.onstart?.();
+    else if (this.autoStart) queueMicrotask(() => this.current === u && u.onstart?.());
+  }
+
+  cancel(): void {
+    this.log.push({ op: 'cancel' });
+    const u = this.current;
+    this.current = null;
+    u?.onerror?.();
+  }
+
+  finish(): void {
+    const u = this.current;
+    this.current = null;
+    u?.onend?.();
+  }
+
+  spoken(): string[] {
+    return this.log.flatMap((e) => (e.op === 'speak' ? [e.text] : []));
+  }
+}

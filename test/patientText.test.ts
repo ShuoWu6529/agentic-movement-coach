@@ -16,6 +16,7 @@ import { LM } from '../src/core/pose';
 import { RULES } from '../src/core/rules/registry';
 import { BUILT_EXERCISE_IDS } from '../src/core/types';
 import { setupGuideText } from '../src/app/setupGuide';
+import { spoken } from '../src/app/speech/cueSpeaker';
 
 /** Not patient-facing: the settings form, config validation, and log and trace checks. */
 const NOT_PATIENT_FACING = [/^src\/app\/screens\/Settings\.tsx$/, /^src\/app\/settings\//, /^src\/core\/(config|log|trace)\//];
@@ -114,6 +115,23 @@ describe('patient-facing text (R-S2, R-S3)', () => {
     expect(texts.flatMap((t) => problems(t).map((why) => `${why}: ${t}`))).toEqual([]);
     expect(sourceFiles).toContain('src/app/setupGuide.ts');
     expect(sourceFiles).toContain('src/app/screens/SetupGuide.tsx');
+  });
+
+  it('has no banned wording in anything spoken, for every exercise, side and step (R-V9, R-V10)', () => {
+    const sides = ['left', 'right', null] as const;
+    const texts = [
+      ...BUILT_EXERCISE_IDS.flatMap((ex) => sides.flatMap((side) => (['seated', 'standing', null] as const).map((stage) => spoken.calibration(ex, side, stage)))),
+      ...BUILT_EXERCISE_IDS.map((ex) => spoken.countdownStart(ex, 3)),
+      spoken.tick(2),
+      spoken.count(3, 10),
+      spoken.lost(null),
+      ...FRAMING_ISSUES.map((i) => spoken.lost(framingMessage(i, null))),
+      spoken.end(true),
+      spoken.end(false),
+    ];
+    expect(texts.flatMap((t) => problems(t).map((why) => `${why}: ${t}`))).toEqual([]);
+    // Cues are spoken in the registry's own words (checked above); the voice choice's texts are scanned below.
+    expect(sourceFiles).toEqual(expect.arrayContaining(['src/app/speech/cueSpeaker.ts', 'src/app/speech/voices.ts', 'src/app/session/prompts.ts']));
   });
 
   it('has no banned wording in any string or JSX text a patient can see', () => {

@@ -39,7 +39,7 @@ export type VoiceChoice = { voice: SpeechSynthesisVoice; reason: null } | { voic
 
 /** The on-device voice to use now, or why spoken cues are not available. */
 export function currentVoice(): VoiceChoice {
-  const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+  const synth = typeof speechSynthesis === 'undefined' ? null : (speechSynthesis ?? null);
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return { voice: null, reason: NO_SPEECH };
   const voice = pickVoice(synth.getVoices(), typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]);
   return voice ? { voice, reason: null } : { voice: null, reason: NO_LOCAL_VOICE };
@@ -52,11 +52,12 @@ export function currentVoice(): VoiceChoice {
 export function useVoiceChoice(): VoiceChoice {
   const [choice, setChoice] = useState(currentVoice);
   useEffect(() => {
-    if (typeof speechSynthesis === 'undefined') return;
+    if (typeof speechSynthesis === 'undefined' || !speechSynthesis) return;
+    const synth = speechSynthesis;
     const update = () => setChoice(currentVoice());
-    speechSynthesis.addEventListener?.('voiceschanged', update);
+    synth.addEventListener?.('voiceschanged', update);
     update();
-    return () => speechSynthesis.removeEventListener?.('voiceschanged', update);
+    return () => synth.removeEventListener?.('voiceschanged', update);
   }, []);
   return choice;
 }
