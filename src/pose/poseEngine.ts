@@ -2,9 +2,11 @@
 // The "full" model only: there is no lighter fallback (SPEC R-F1, O-6). A device too slow for it fails
 // the framing check on frame rate.
 // `detect` is async from day one so inference can move to a worker without changing callers.
-// Model and wasm are self-hosted under BASE_URL (C-2): no third-party requests at runtime.
+// Model and wasm are self-hosted under BASE_URL (C-2): no third-party requests at runtime. MediaPipe's
+// own usage logger is refused before the model loads (`offSiteGuard.ts`).
 
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { blockOffSiteFetch } from './offSiteGuard';
 import { LM_STRIDE, NUM_LANDMARKS, WORLD_STRIDE } from '../core/trace/schema';
 
 export interface PoseResult {
@@ -28,6 +30,7 @@ const BASE = import.meta.env.BASE_URL;
  */
 export async function createPoseEngine(opts: { delegate?: 'GPU' | 'CPU' } = {}): Promise<PoseEngine> {
   const variant = 'full';
+  blockOffSiteFetch();
   const fileset = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
   const create = (delegate: 'GPU' | 'CPU') =>
     PoseLandmarker.createFromOptions(fileset, {
