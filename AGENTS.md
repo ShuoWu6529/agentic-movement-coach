@@ -25,7 +25,7 @@ npm run tune -- ...    # compare candidate configs on the dev split only (script
 npm run freeze         # targets.json agrees with eval/freeze.lock.json (CI); --write writes the lock at the freeze
 npm run equivalence    # v2 E-V1: replay allowed traces with the config-1.0.0-frozen tag's core and the current core -> data/v2-baseline/
 npm run gen:golden     # regenerate fixtures/golden/synthetic.json from the frozen tag (--check: is it up to date)
-npm run hands-free -- ... # v2: a development clip through the fake camera with no clicks (--crop-bottom, --blackout; --record [--after delete|leave|reload] [--frame-code] for recording and review); build first, local only
+npm run hands-free -- ... # v2: a development clip through the fake camera with no clicks (--crop-bottom, --blackout; --record [--after delete|leave|reload] [--frame-code] for recording and review; --speak for spoken cues with a stub voice); build first, local only
 .venv/bin/python -m pytest eval   # Python eval tools (python3 -m venv .venv; .venv/bin/pip install -r eval/requirements.txt)
 ```
 
@@ -49,7 +49,7 @@ CI (`.github/workflows/ci.yml`) runs: `npm ci`, `check:data`, `freeze`, `typeche
 
 - `src/core/`: pure logic (config; gate, framing, calibration; exercise engines; cue gate; `SetSession`; summary; log and trace schemas).
 - `src/pose/`: browser edges (MediaPipe `PoseEngine`, camera and trace frame sources, watchdog, `VideoRecorder` for the optional recording: memory only, never uploaded or stored, C-2).
-- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form and the set-up guide, components including the header, step indicator, set-up diagrams and body outline). The set starts and resumes by itself (v2): there is no Start set or Resume button. The set-up guide's text is in `src/app/setupGuide.ts`. Review (v2, recorded sets only) is `screens/Review.tsx`, with its timeline built from the session log alone in `src/app/review/timeline.ts`: it shows what the app showed live and computes no new advice.
+- `src/app/`: React shell (phase reducer, `SetRunner` frame loop, screens including the settings form and the set-up guide, components including the header, step indicator, set-up diagrams and body outline). The set starts and resumes by itself (v2): there is no Start set or Resume button. The set-up guide's text is in `src/app/setupGuide.ts`. Review (v2, recorded sets only) is `screens/Review.tsx`, with its timeline built from the session log alone in `src/app/review/timeline.ts`: it shows what the app showed live and computes no new advice. Spoken cues (v2, optional) are in `src/app/speech/`: `CueSpeaker` decides what to say from each frame's view and cue commit, which `SetRunner` hands it; `WebSpeech` wraps `speechSynthesis`; `voices.ts` allows only on-device English voices. The set's step prompts are in `src/app/session/prompts.ts`, shared by the screen and speech.
 - `fixtures/synthetic/`: synthetic pose-trace generator used by tests (no real people).
 - `fixtures/golden/`: v2 golden results (`cases.ts`, `synthetic.json`) from v1's frozen core; `test/golden.test.ts` checks the current core against them (SPEC G-2, E-V1). Never edit `synthetic.json` by hand.
 - `public/config/targets.json`: therapist config, fetched with `cache: 'no-store'`.

@@ -18,10 +18,17 @@
 //   --after delete|leave|reload   how the video is removed at the end (default delete).
 //   --frame-code      stamps each frame's number in a corner (alignment): at each cue and repetition the
 //                     review's frame and the frame on screen live at that moment must be ≤ 3 frames apart.
+// v4 (PLANS.md §13.4 V4, AC 39; owner, 2026-12-08: local, not CI):
+//   --speak           replaces the page's speechSynthesis with a stub that has one on-device English voice
+//                     (headless Chromium has none) and says each utterance for 65 ms a character, ticks
+//                     "Speak cues aloud", and checks the spoken sequence against the session log: every
+//                     cue shown, in order and in the registry's words, with its spokenAt; every repetition
+//                     count; the calibration and countdown prompts; "can't see you well" at each pause; the
+//                     end of the set; and no tip or positive cue heard while the set is paused.
 //
 //   node scripts/hands-free.mjs CLIP --exercise kneeExtension|sitToStand|shoulderRaise [--side left|right]
 //        [--out DIR] [--crop-bottom 0.15] [--blackout 28:2] [--expect start|no-start] [--reuse]
-//        [--record [--after delete|leave|reload] [--frame-code]]
+//        [--record [--after delete|leave|reload] [--frame-code]] [--speak]
 //
 // `npm run build` first. The clip must be one v2 may use (PLANS.md §13.3: development takes and the
 // team's own clips, never the test split); outputs go under data/ (C-4). --reuse keeps an earlier
@@ -35,7 +42,7 @@ import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
 import { extract } from './extract.mjs';
-import { ROOT } from './lib/core.mjs';
+import { importTs, ROOT } from './lib/core.mjs';
 import { forbiddenReason } from './lib/equivalence.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import { blackFrame, cropBottomFrame, decodeFrameCode, FRAME_CODE, stampFrameCode, y4mFrameBytes } from './lib/y4m.mjs';
@@ -56,6 +63,51 @@ const median = (xs) => {
   return a.length === 0 ? null : a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2;
 };
 const log = (m) => console.error(`hands-free: ${m}`);
+/** The stub voice's speaking rate (about 15 characters a second, an ordinary speaking pace). */
+const SPEECH_MS_PER_CHAR = 65;
+
+/**
+ * Runs in the page before the app (--speak): a speechSynthesis with one on-device English voice that
+ * keeps each utterance with its page times (queued, started, ended or cancelled) in `window.__speech`.
+ */
+function installSpeechStub(msPerChar) {
+  const voice = { name: 'Stub on-device voice', lang: 'en-US', localService: true, default: true, voiceURI: 'stub' };
+  const log = (window.__speech = []);
+  let current = null;
+  class Utterance {
+    constructor(text) {
+      Object.assign(this, { text, voice: null, lang: '', onstart: null, onend: null, onerror: null });
+    }
+  }
+  const synth = Object.assign(new EventTarget(), {
+    getVoices: () => [voice],
+    speak(u) {
+      const rec = { text: u.text, voice: u.voice?.name ?? null, queued: performance.now(), start: null, end: null, how: null };
+      log.push(rec);
+      current = { u, rec };
+      setTimeout(() => {
+        if (current?.u !== u) return;
+        rec.start = performance.now();
+        u.onstart?.({});
+        setTimeout(() => {
+          if (current?.u !== u) return;
+          current = null;
+          Object.assign(rec, { end: performance.now(), how: 'end' });
+          u.onend?.({});
+        }, u.text.length * msPerChar);
+      }, 0);
+    },
+    cancel() {
+      if (!current) return;
+      const { u, rec } = current;
+      current = null;
+      Object.assign(rec, { end: performance.now(), how: 'cancel' });
+      u.onerror?.({});
+    },
+  });
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Copies a y4m file frame by frame, replacing each frame with `fn(frame, index)`. Returns the header. */
@@ -90,7 +142,7 @@ function transformY4m(src, dst, fn) {
   return { width, height, fps: num / den };
 }
 
-async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null }) {
+async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null, speak = false }) {
   if (!existsSync(join(ROOT, 'dist/index.html'))) throw new Error('no production build: run `npm run build` first');
   const server = await preview({ root: ROOT, configFile: false, base: './', logLevel: 'error', preview: { host: '127.0.0.1', port: 0, strictPort: false } });
   const url = `${server.resolvedUrls.local[0]}?delegate=cpu`;
@@ -99,9 +151,11 @@ async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null
   const timeline = [];
   let gotLog = false;
   let recorded = null;
+  let speech = null;
   const requests = [];
   try {
     const context = await browser.newContext({ permissions: ['camera'], acceptDownloads: true, viewport: { width: 1280, height: 720 } });
+    if (speak) await context.addInitScript(installSpeechStub, SPEECH_MS_PER_CHAR);
     const page = await context.newPage();
     page.on('crash', () => log('the page crashed'));
     const pageStart = Date.now();
@@ -110,6 +164,7 @@ async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null
     await page.goto(url);
     // The only clicks: the record choice (--record), the exercise, and "Start the camera" on the guide.
     if (record) await page.getByRole('checkbox', { name: 'Record video for review' }).check();
+    if (speak) await page.getByRole('checkbox', { name: 'Speak cues aloud' }).check();
     await page.getByRole('button', { name: BUTTON[exercise](side) }).click();
     await page.getByRole('button', { name: 'Start the camera' }).click();
     const opened = Date.now();
@@ -151,13 +206,14 @@ async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null
       await page.getByRole('button', { name: 'Download session log' }).click();
       await (await downloading).saveAs(outFile);
       gotLog = true;
+      if (speak) speech = await page.evaluate(() => window.__speech ?? []);
       if (record) recorded = await reviewChecks(page, context, { record, outFile, requests, firstFrameAt, pageStart });
     }
   } finally {
     await browser.close();
     await new Promise((r) => server.httpServer.close(r));
   }
-  return { timeline, gotLog, recorded, requests };
+  return { timeline, gotLog, recorded, requests, speech };
 }
 
 /**
@@ -462,6 +518,76 @@ async function reviewChecks(page, context, { record, outFile, requests, firstFra
   return r;
 }
 
+/**
+ * The V4 checks (--speak, AC 39): the spoken sequence against the session log. Page times are put on the
+ * log clock by the cues' spokenAt (the app takes it from the same start event the stub timestamps).
+ */
+async function speechChecks(sessionLog, speech, { exercise, side }) {
+  const r = { problems: [], notes: [] };
+  const { RULES } = await importTs('src/core/rules/registry.ts');
+  const { spoken } = await importTs('src/app/speech/cueSpeaker.ts');
+  const text = Object.fromEntries(RULES.map((x) => [x.ruleId, x.text]));
+  const movement = RULES.filter((x) => x.kind !== 'status').map((x) => x.text);
+  const isMovement = (s) => movement.some((m) => s.includes(m));
+  const ev = sessionLog.events;
+  const cues = ev.filter((e) => e.type === 'cue');
+  const said = speech.map((x) => x.text);
+  r.spoken = speech;
+
+  const voices = [...new Set(speech.map((x) => x.voice))];
+  if (voices.length !== 1 || voices[0] !== 'Stub on-device voice') r.problems.push(`spoken with ${JSON.stringify(voices)}, not only the on-device voice`);
+
+  // Every cue shown, in order, in the registry's words, with spokenAt.
+  const cueSpeech = speech.filter((x) => isMovement(x.text));
+  if (cueSpeech.length !== cues.length) r.problems.push(`${cueSpeech.length} cue utterances for ${cues.length} cues shown`);
+  cues.forEach((c, i) => {
+    const u = cueSpeech[i];
+    if (!u || !u.text.startsWith(text[c.ruleId])) r.problems.push(`cue ${i + 1} (${c.ruleId}) is not spoken in its place in the registry's words (heard: ${u?.text ?? 'nothing'})`);
+    if (typeof c.spokenAt !== 'number') r.problems.push(`cue ${i + 1} (${c.ruleId}) has no spokenAt in the log`);
+  });
+  const offsets = cues.map((c, i) => (typeof c.spokenAt === 'number' && cueSpeech[i]?.start != null ? cueSpeech[i].start - c.spokenAt : null)).filter((x) => x !== null);
+  const origin = median(offsets);
+  const delays = cues.filter((c) => typeof c.spokenAt === 'number').map((c) => c.spokenAt - c.shownAt);
+  r.notes.push(`${cues.length} cues shown, ${cueSpeech.length} cue utterances, ${cues.filter((c) => typeof c.spokenAt === 'number').length} with spokenAt; spoken after shown: median ${median(delays)?.toFixed(1)} ms, worst ${delays.length ? Math.max(...delays).toFixed(1) : '–'} ms (stub voice, not an AC 21 result).`);
+
+  // Every repetition count, in order.
+  const reps = sessionLog.frames.at(-1)?.rep ?? 0;
+  const counts = said.flatMap((s) => [...s.matchAll(/\b(\d+) of (\d+)\./g)].map((m) => Number(m[1])));
+  const want = Array.from({ length: reps }, (_, i) => i + 1);
+  if (JSON.stringify(counts) !== JSON.stringify(want)) r.problems.push(`counts spoken ${JSON.stringify(counts)}, repetitions ${JSON.stringify(want)}`);
+
+  // Prompts, pauses, the end.
+  const calibration = ['seated', 'standing', null].map((st) => spoken.calibration(exercise, side ?? null, st));
+  if (!said.some((s) => calibration.includes(s))) r.problems.push('no calibration prompt spoken');
+  if (!said.some((s) => s.startsWith('Get ready.'))) r.problems.push('no countdown prompt spoken');
+  const lost = ev.filter((e) => e.type === 'tracking_lost');
+  const lostSaid = said.filter((s) => s.startsWith(text['ST-TRACKING-LOST'])).length;
+  if (lostSaid < lost.length) r.problems.push(`"can't see you well" spoken ${lostSaid} times for ${lost.length} pauses`);
+  if (!said.at(-1)?.endsWith('Your summary is on the screen.')) r.problems.push(`the last thing spoken is not the end of the set: ${said.at(-1)}`);
+
+  // Safety (R-S1): no tip or positive cue heard while paused; one being said at a pause stops first.
+  if (origin === null) {
+    r.notes.push('No cue was spoken, so page times could not be put on the log clock; the pause check did not run.');
+  } else {
+    const endT = ev.find((e) => e.type === 'phase' && e.phase === 'summary')?.t ?? Infinity;
+    const pauses = lost.map((e) => [e.t, ev.find((x) => x.t > e.t && x.type === 'phase' && (x.phase === 'framing' || x.phase === 'active'))?.t ?? endT]);
+    const unreliable = sessionLog.frames.filter((f) => !f.trackingOk && !['framing', 'calibration', 'countdown'].includes(f.state));
+    let cutAt = [];
+    for (const u of cueSpeech.filter((x) => x.start != null)) {
+      const a = u.start - origin;
+      const b = (u.end ?? Infinity) - origin;
+      for (const [p, q] of pauses) if (a < q && b > p) r.problems.push(`"${u.text}" heard from ${a.toFixed(0)} to ${b.toFixed(0)} ms, inside the pause ${p.toFixed(0)}–${q.toFixed(0)} ms`);
+      const bad = unreliable.find((f) => f.t >= a && f.t <= b);
+      if (bad) cutAt.push({ text: u.text, how: u.how, afterBadFrameMs: b - bad.t });
+    }
+    r.cutOff = cutAt;
+    r.notes.push(`Cue speech under way at an unreliable frame: ${cutAt.length}${cutAt.length ? ` (${cutAt.map((c) => `${c.how} ${c.afterBadFrameMs.toFixed(0)} ms after the frame's capture`).join('; ')})` : ''}. Pauses: ${pauses.length}.`);
+    for (const c of cutAt) if (c.how !== 'cancel') r.problems.push(`"${c.text}" was not stopped at an unreliable frame`);
+  }
+  r.notes.push(`Spoken, in order: ${said.map((s) => JSON.stringify(s)).join(', ')}.`);
+  return r;
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -476,13 +602,14 @@ async function main() {
       record: { type: 'boolean', default: false },
       after: { type: 'string', default: 'delete' },
       'frame-code': { type: 'boolean', default: false },
+      speak: { type: 'boolean', default: false },
     },
   });
   const [clip] = positionals;
   const { exercise, side } = values;
   const badRecord = !['delete', 'leave', 'reload'].includes(values.after) || (values['frame-code'] && !values.record);
   if (!clip || !BUTTON[exercise] || (exercise !== 'sitToStand' && side !== 'left' && side !== 'right') || !['start', 'no-start'].includes(values.expect) || badRecord) {
-    console.error('usage: hands-free CLIP --exercise kneeExtension|sitToStand|shoulderRaise [--side left|right] [--out DIR] [--crop-bottom F] [--blackout S:D] [--expect start|no-start] [--reuse] [--record [--after delete|leave|reload] [--frame-code]]');
+    console.error('usage: hands-free CLIP --exercise kneeExtension|sitToStand|shoulderRaise [--side left|right] [--out DIR] [--crop-bottom F] [--blackout S:D] [--expect start|no-start] [--reuse] [--record [--after delete|leave|reload] [--frame-code]] [--speak]');
     process.exit(2);
   }
   const dataRel = relative(join(ROOT, 'data'), resolve(clip));
@@ -503,7 +630,8 @@ async function main() {
   const blackout = values.blackout ? values.blackout.split(':').map(Number) : null;
   const frameCode = values['frame-code'];
   const record = values.record ? { after: values.after, frameCode } : null;
-  const suffix = `${crop ? `-crop${crop}` : ''}${blackout ? `-blackout${blackout.join('-')}` : ''}${record ? `-record-${record.after}` : ''}${frameCode ? '-framecode' : ''}`;
+  const speak = values.speak;
+  const suffix = `${crop ? `-crop${crop}` : ''}${blackout ? `-blackout${blackout.join('-')}` : ''}${record ? `-record-${record.after}` : ''}${frameCode ? '-framecode' : ''}${speak ? '-speak' : ''}`;
   if (crop || blackout || frameCode) {
     played = join(out, `clip${suffix}.y4m`);
     let black = null;
@@ -518,12 +646,12 @@ async function main() {
 
   const logFile = join(out, `live-log${suffix}.json`);
   rmSync(logFile, { force: true });
-  const { timeline, gotLog, recorded } = await liveRun({ y4m: played, exercise, side, durationMs: PAD_START_MS + durationS * 1000 + PAD_END_MS / 2, outFile: logFile, record });
+  const { timeline, gotLog, recorded, speech } = await liveRun({ y4m: played, exercise, side, durationMs: PAD_START_MS + durationS * 1000 + PAD_END_MS / 2, outFile: logFile, record, speak });
   if (played !== y4m) rmSync(played, { force: true });
 
   const steps = [...new Set(timeline.map((s) => s.step))];
   const startButtons = timeline.some((s) => s.buttons.some((b) => /^(Start set|Resume)$/.test(b ?? '')));
-  const lines = [`# hands-free: ${relative(ROOT, resolve(clip))} (${exercise}${side ? ` ${side}` : ''})${crop ? `, bottom ${crop * 100}% cut` : ''}${blackout ? `, camera black ${blackout[0]}–${blackout[0] + blackout[1]} s` : ''}${record ? `, recording on (then ${record.after})` : ', recording off'}${frameCode ? ', frame numbers stamped' : ''}`, ''];
+  const lines = [`# hands-free: ${relative(ROOT, resolve(clip))} (${exercise}${side ? ` ${side}` : ''})${crop ? `, bottom ${crop * 100}% cut` : ''}${blackout ? `, camera black ${blackout[0]}–${blackout[0] + blackout[1]} s` : ''}${record ? `, recording on (then ${record.after})` : ', recording off'}${frameCode ? ', frame numbers stamped' : ''}${speak ? ', spoken cues on (stub voice)' : ''}`, ''];
   lines.push(`Steps seen, in order: ${steps.join(' → ')}. Start set or Resume button ever shown: ${startButtons ? 'yes' : 'no'}.`, '');
   let ok = !startButtons;
   if (gotLog) {
@@ -575,6 +703,14 @@ async function main() {
       if (recorded.problems.length) lines.push('', 'Problems:', ...recorded.problems.map((p) => `- ${p}`));
       ok &&= recorded.problems.length === 0;
       writeFileSync(join(out, `review${suffix}.json`), JSON.stringify(recorded, null, 1));
+    }
+    if (speak) {
+      const checked = await speechChecks(sessionLog, speech ?? [], { exercise, side });
+      lines.push('', '## Spoken cues', '');
+      lines.push(...checked.notes.map((n) => `- ${n}`));
+      if (checked.problems.length) lines.push('', 'Problems:', ...checked.problems.map((p) => `- ${p}`));
+      ok &&= checked.problems.length === 0;
+      writeFileSync(join(out, `speech${suffix}.json`), JSON.stringify(checked, null, 1));
     }
   } else {
     const lastSeen = timeline.at(-1);
