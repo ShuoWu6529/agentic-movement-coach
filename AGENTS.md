@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Browser app for the AI Movement Coach pilot. `SPEC.md` is the source of truth; propose changes to it to the owner before editing it. `PLANS.md` holds the technical design, milestone order, the checks for each milestone and current status; update its Status section when a milestone lands. v2 is SPEC §8 and PLANS §13 (milestones V0–V5). Its movement logic is frozen (SPEC G-2): changes to `src/core/` movement code, the config or rule IDs need the owner and a new freeze.
+Browser app for the AI Movement Coach pilot. `SPEC.md` is the source of truth; propose changes to it to the owner before editing it. `PLANS.md` holds the technical design, milestone order, the checks for each milestone and current status; update its Status section when a milestone lands. v2 is SPEC §8 and PLANS §13 (milestones V0–V5). v3 is SPEC §9 and PLANS §14 (milestones W0–W6): an application shell, routines, and custom exercises generated from a video; no milestone needs a person in front of a camera (SPEC G-4). The built-in exercises' movement logic is frozen (SPEC G-2, G-5): changes to their `src/core/` movement code, `targets.json`, existing rule IDs or cue text need the owner and a new freeze. v3's additive core changes (custom engine and generator, new `CU-*` rule IDs, widened types) are allowed only while the golden test and `npm run equivalence` show the built-ins unchanged.
 
 ## Commands (all verified on Node 24.16 / npm 11.13)
 
