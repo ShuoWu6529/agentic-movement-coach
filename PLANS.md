@@ -112,6 +112,7 @@ Also in M8, not needing a decision:
 2. Nothing records when a label was written relative to the first test log, and `assessedBy` is declared, not proven; the protocol's order and the fresh-session rule rely on people (as for `extract` on test videos, M7 open point 1).
 3. ~~If no therapist can be recruited, AC 23 and R-E5 cannot be met as written.~~ Settled by the SPEC change above (owner, 2026-12-07).
 4. The AI labeler judges tempo, holds and lean from still frames, so calls near the 1 s / 3 s tempo limits, short hold breaks and leans near 10° are uncertain; borderline attempts are listed in `notes`, and the second pass's disagreements show where.
+5. **Sit-to-stand tempo is defined differently for the app and the labels** (found in the M8 review, 2026-12-07, after scoring). `docs/definitions.md` times a rise or sit-down between `sitFrac` and `standFrac` of the shoulders' travel (20% to 85%); the labeling guide (`docs/recording-protocol.md` §6) times the whole movement. Both use `riseMs` and `lowerMs`, so the app's times are shorter for the same movement: on the test split it called all 7 of its attempts too fast (rises 303–1072 ms, sit-downs 368–1313 ms) against 7 of 10 labeled. The report states this in its notes and limitations; nothing is changed for the frozen test split (R-E9). For a later version, either the definitions or the guide must change (and the limits be re-tuned on development data), which needs a new freeze.
 
 ### M7 progress (2026-12-02, updated 2026-12-06)
 
