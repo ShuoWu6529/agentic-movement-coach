@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { TargetsConfig } from '../../core/config/schema';
 import { initialPhase, phaseReducer, type PhaseAction, type PhaseState } from '../session/phase';
 import { AppHeader } from './AppHeader';
-import { STEPS, stepOf } from './steps';
+import { BASE_STEPS, STEPS, stepOf, stepsOf } from './steps';
 
 const config = JSON.parse(readFileSync('public/config/targets.json', 'utf8')) as TargetsConfig;
 
@@ -47,8 +47,28 @@ describe('stepOf', () => {
     expect(stepOf(phaseReducer(reframing, to('calibration')))).toBe('Exercise');
   });
 
-  it('has no Review step before recording and review exist (V3)', () => {
-    expect(STEPS).toEqual(['Choose', 'Set up', 'Calibrate', 'Exercise', 'Summary']);
+  it('lists Review only for a set the patient chose to record, while it has a video (R-V7)', () => {
+    expect(STEPS).toEqual(['Choose', 'Set up', 'Calibrate', 'Exercise', 'Summary', 'Review']);
+    expect(BASE_STEPS).toEqual(['Choose', 'Set up', 'Calibrate', 'Exercise', 'Summary']);
+    const recordChoice: PhaseAction = { type: 'choose', selection: { exercise: 'kneeExtension', side: 'left', source: { kind: 'camera' }, record: true } };
+    expect(stepsOf(run(loaded))).toEqual(BASE_STEPS);
+    expect(stepsOf(run(loaded, choose, guideDone))).toEqual(BASE_STEPS);
+    expect(stepsOf(run(loaded, recordChoice))).toEqual(STEPS);
+    expect(stepsOf(run(loaded, recordChoice, guideDone, { type: 'sourceReady' }, to('calibration')))).toEqual(STEPS);
+    const video = { blob: new Blob(), url: 'blob:v', mimeType: 'video/mp4', startT: 0, stopT: 1, stoppedAtLimit: false };
+    const finished = (v: typeof video | null) => ({ result: {} as never, meta: {} as never, trace: null, video: v, recording: null, recordingNote: null, joints: [], overlay: null });
+    const active = [loaded, recordChoice, guideDone, { type: 'sourceReady' } as PhaseAction, to('calibration'), to('countdown'), to('active')];
+    const summary = run(...active, { type: 'finished', finished: finished(video) });
+    expect(stepOf(summary)).toBe('Summary');
+    expect(stepsOf(summary)).toEqual(STEPS);
+    const review = phaseReducer(summary, { type: 'openReview' });
+    expect(stepOf(review)).toBe('Review');
+    expect(stepsOf(review)).toEqual(STEPS);
+    // Deleted, or never recorded (failed): no Review step, and Review cannot open.
+    expect(stepsOf(phaseReducer(review, { type: 'deleteVideo' }))).toEqual(BASE_STEPS);
+    const failed = run(...active, { type: 'finished', finished: finished(null) });
+    expect(stepsOf(failed)).toEqual(BASE_STEPS);
+    expect(phaseReducer(failed, { type: 'openReview' })).toBe(failed);
   });
 });
 

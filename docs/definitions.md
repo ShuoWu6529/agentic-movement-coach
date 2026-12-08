@@ -193,3 +193,15 @@ In a live session, `shownAt` is the frame-clock time of the first animation fram
 **Feedback delay** is `shownAt − onsetT`. The report also gives `shownAt − confirmT`. The O-2 target is a median of 300 ms or less, with the worst case reported. Delay is measured in live sessions on target devices, not in replay (PLANS.md §7): `score.py` takes it from live logs only (`device.clock` `captureTime` or `callback`), over every cue and over advice cues alone.
 
 Tracking-loss delay is `tracking_lost.t − firstBadT` (AC 16: within 1 s).
+
+## Video and review (v2)
+
+Added in v2 (SPEC R-V6–R-V8). The review reads the session log; it changes nothing about how a set counts or cues (SPEC G-2), and delay is still the on-screen delay above (AC 21).
+
+- **Recording start** (`recording.startT`, session log v3): the frame-clock time (ms) of the newest camera frame the browser had delivered when the recorder was started, whether or not the pose model had processed it yet. Recording starts on the frame that begins the countdown leading into the set. If that countdown returns to set-up before the set starts, the recording is dropped and the next countdown starts a new one.
+- **Video time** of a log time `t`: `(t − recording.startT) / 1000` s.
+- **Repetition** on the timeline: the first frame whose `rep` reached that count, as the counter showed it.
+- **Cue** on the timeline: the cue event's `shownAt`, with its rule's registry text. Status messages are not listed.
+- **Pause** on the timeline: from `tracking_lost.t` (when "can't see you well" was shown) to the next `active` phase event, or to the end of the set if it never resumed; the `tracking_recovered` time is noted inside it. The pause includes the automatic resume's position check and countdown, during which no cue can be shown either.
+
+Worked example: `recording.startT` 16 528 ms and a cue with `shownAt` 31 125 ms: the cue is at 14.60 s of the video, and selecting it starts the video at 12.60 s.

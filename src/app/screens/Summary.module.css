@@ -81,3 +81,22 @@
   background: var(--error-bg);
   color: var(--error-fg);
 }
+
+/* The recorded video (R-V6, R-V7). */
+.video {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.videoText {
+  margin: 0;
+  font-size: var(--text-l);
+}
+.recordingNote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--note-line);
+  background: var(--note-bg);
+  color: var(--note-fg);
+}

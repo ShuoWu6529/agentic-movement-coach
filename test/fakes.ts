@@ -93,3 +93,59 @@ export function manualSource(size = { width: 640, height: 480 }): ManualSource {
 export function after(trace: PoseTrace, afterT: number): PoseFrame[] {
   return trace.frames.map((f) => ({ ...f, t: f.t + afterT + 1 }));
 }
+
+/**
+ * A MediaRecorder stand-in (jsdom has none). Every instance is kept in `FakeMediaRecorder.instances`,
+ * so a test can see whether one was constructed at all (AC 33), and drive its events by hand.
+ */
+export class FakeMediaRecorder {
+  static instances: FakeMediaRecorder[] = [];
+  static supported: readonly string[] = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+  static isTypeSupported(type: string): boolean {
+    return FakeMediaRecorder.supported.includes(type);
+  }
+  static reset(): void {
+    FakeMediaRecorder.instances = [];
+    FakeMediaRecorder.supported = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+  }
+
+  state: 'inactive' | 'recording' | 'paused' = 'inactive';
+  readonly mimeType: string;
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstart: ((e: { timeStamp: number }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  timeslice: number | undefined;
+
+  constructor(
+    readonly stream: MediaStream,
+    readonly options: MediaRecorderOptions = {},
+  ) {
+    this.mimeType = options.mimeType === 'video/mp4' ? 'video/mp4;codecs=vp9' : (options.mimeType ?? 'video/webm');
+    // (A real recorder reports the codec it chose; the fake echoes the request, with VP9 for plain MP4.)
+    FakeMediaRecorder.instances.push(this);
+  }
+
+  start(timeslice?: number): void {
+    this.state = 'recording';
+    this.timeslice = timeslice;
+    queueMicrotask(() => this.onstart?.({ timeStamp: 0 }));
+  }
+
+  /** Hands the recorder a chunk of "video". */
+  emit(bytes = 'chunk'): void {
+    this.ondataavailable?.({ data: new Blob([bytes], { type: this.mimeType }) });
+  }
+
+  stop(): void {
+    if (this.state === 'inactive') return;
+    this.state = 'inactive';
+    queueMicrotask(() => {
+      this.emit('last');
+      this.onstop?.();
+    });
+  }
+}
+
+/** A stand-in MediaStream; the fake recorder never reads it. */
+export const fakeStream = (): MediaStream => ({ id: 'fake-stream', getTracks: () => [] }) as unknown as MediaStream;

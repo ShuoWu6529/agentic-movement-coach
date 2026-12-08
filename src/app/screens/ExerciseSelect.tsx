@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PoseTraceSchema } from '../../core/trace/schema';
 import { unsupportedTraceReason } from '../../pose/traceSource';
+import { canRecordVideo } from '../../pose/videoRecorder';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import { EXERCISE_INFO } from '../exercises';
 import type { Selection } from '../session/phase';
@@ -17,6 +18,10 @@ interface Props {
 }
 
 export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
+  // Off by default, and chosen again for each set: the list is shown afresh before every set (R-V6, AC 33).
+  const [record, setRecord] = useState(false);
+  const recordable = canRecordVideo();
+  const camera = { kind: 'camera' } as const;
   return (
     <section aria-labelledby="choose-heading" className={styles.page}>
       <div className={styles.intro}>
@@ -28,6 +33,24 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
           Using settings changed on the settings page, not <code>config/targets.json</code>, until the page is reloaded.
         </p>
       )}
+      <fieldset className={styles.options}>
+        <legend className={styles.optionsLegend}>For this set</legend>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={record && recordable}
+            disabled={!recordable}
+            onChange={(e) => setRecord(e.target.checked)}
+            aria-describedby="record-help"
+          />
+          <span>Record video for review</span>
+        </label>
+        <p id="record-help" className={styles.optionHelp}>
+          {recordable
+            ? 'After the set you can watch the video with the feedback you were shown, download it, or delete it. The video stays on this computer and is deleted when you go back to the exercises or close the page.'
+            : 'This browser cannot record video, so this choice is not available.'}
+        </p>
+      </fieldset>
       <ul className={styles.list}>
         <li className={`${ui.card} ${styles.option}`}>
           <h2 className={styles.name}>{EXERCISE_INFO.kneeExtension.name}</h2>
@@ -40,7 +63,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
                 type="button"
                 className={ui.primary}
                 aria-label={`${EXERCISE_INFO.kneeExtension.name}, ${side} leg`}
-                onClick={() => onChoose({ exercise: 'kneeExtension', side, source: { kind: 'camera' } })}
+                onClick={() => onChoose({ exercise: 'kneeExtension', side, source: camera, record: record && recordable })}
               >
                 {side === 'left' ? 'Left leg' : 'Right leg'}
               </button>
@@ -56,7 +79,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
               type="button"
               className={ui.primary}
               aria-describedby="sitToStand-camera"
-              onClick={() => onChoose({ exercise: 'sitToStand', side: null, source: { kind: 'camera' } })}
+              onClick={() => onChoose({ exercise: 'sitToStand', side: null, source: camera, record: record && recordable })}
             >
               Start sit-to-stand
             </button>
@@ -73,7 +96,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
                 type="button"
                 className={ui.primary}
                 aria-label={`${EXERCISE_INFO.shoulderRaise.name}, ${side} arm`}
-                onClick={() => onChoose({ exercise: 'shoulderRaise', side, source: { kind: 'camera' } })}
+                onClick={() => onChoose({ exercise: 'shoulderRaise', side, source: camera, record: record && recordable })}
               >
                 {side === 'left' ? 'Left arm' : 'Right arm'}
               </button>

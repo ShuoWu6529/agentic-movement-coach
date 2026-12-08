@@ -4,7 +4,7 @@ import copy
 import json
 
 from coach_eval.invariants import invariant_problems, log_problems
-from conftest import attempt, cue, frames, make_log, run_node
+from conftest import as_v3, attempt, cue, frames, make_log, run_node
 from validate_logs import main
 
 
@@ -15,6 +15,31 @@ def good_log():
 
 def test_a_clean_log_has_no_problems():
     assert log_problems(good_log()) == []
+
+
+def test_a_v3_log_with_a_recording_and_spoken_cues_has_no_problems():
+    log = as_v3(good_log(), recording={"startT": 120.5, "mimeType": "video/mp4;codecs=vp9"}, spoken_after=40)
+    assert log_problems(log) == []
+    assert log_problems(as_v3(good_log())) == []
+
+
+def test_a_v3_log_has_the_same_invariant_problems_as_v2():
+    log = good_log()
+    i = next(i for i, f in enumerate(log["frames"]) if not f["trackingOk"])
+    log["frames"][i]["cue"] = "KE-RANGE-LOW"
+    assert log_problems(as_v3(log, recording={"startT": 0, "mimeType": "video/webm"})) == log_problems(log)
+
+
+def test_v2_logs_cannot_carry_v3_fields_and_v3_recording_blocks_are_checked():
+    v2 = good_log()
+    v2["recording"] = {"startT": 0, "mimeType": "video/mp4"}
+    assert log_problems(v2) and all(p.startswith("schema: ") for p in log_problems(v2))
+    spoken = as_v3(good_log(), spoken_after=10)
+    spoken["schemaVersion"] = 2
+    assert log_problems(spoken) and all(p.startswith("schema: ") for p in log_problems(spoken))
+    for bad in ({"startT": -5, "mimeType": "video/mp4"}, {"startT": 0, "mimeType": ""}, {"startT": 0}):
+        found = log_problems(as_v3(good_log(), recording=bad))
+        assert found and all(p.startswith("schema: ") for p in found)
 
 
 def test_flags_an_advice_rule_id_on_an_unreliable_frame():

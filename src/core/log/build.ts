@@ -1,20 +1,26 @@
 // Assembles the downloadable session log (R-F10, AC 20) from a finished set. Everything here stays on
-// the device: the app offers the log as a local download only (C-2).
+// the device: the app offers the log as a local download only (C-2). Written as v3: when video was
+// recorded, `recording` says when it started and its format (R-V8); the video is never in the log.
 
 import type { TargetsConfig } from '../config/schema';
 import type { SetResult } from '../session/setSession';
-import type { SessionLog } from './schema';
+import { SESSION_LOG_SCHEMA_VERSION, type Recording, type SessionLogV3 } from './schema';
 
 export interface SessionMeta {
   app: { version: string; gitSha: string };
   config: { hash: string; value: TargetsConfig };
-  device: SessionLog['device'];
-  model: SessionLog['model'];
+  device: SessionLogV3['device'];
+  model: SessionLogV3['model'];
 }
 
-export function buildSessionLog(result: SetResult, meta: SessionMeta, observerNote: string): SessionLog {
+export function buildSessionLog(
+  result: SetResult,
+  meta: SessionMeta,
+  observerNote: string,
+  recording: Recording | null = null,
+): SessionLogV3 {
   return {
-    schemaVersion: 2,
+    schemaVersion: SESSION_LOG_SCHEMA_VERSION,
     app: meta.app,
     config: meta.config,
     exercise: result.exercise,
@@ -26,5 +32,6 @@ export function buildSessionLog(result: SetResult, meta: SessionMeta, observerNo
     frames: result.frames,
     events: result.events,
     observerNote,
+    ...(recording ? { recording: { startT: recording.startT, mimeType: recording.mimeType } } : {}),
   };
 }

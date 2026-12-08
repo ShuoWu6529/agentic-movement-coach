@@ -1,25 +1,36 @@
 // Set summary (SPEC §3 step 7, AC 6) and research export (step 8, AC 20). The log and trace are
-// local downloads only (C-2).
+// local downloads only (C-2). v2 (R-V6, R-V7): for a recorded set, the video can be reviewed with the
+// feedback, downloaded or deleted; the session log records when recording started (R-V8), never the video.
 
 import { useId, useState } from 'react';
 import { buildSessionLog } from '../../core/log/build';
 import { SessionLogSchema } from '../../core/log/schema';
-import type { KneeSummary, SetSummary, ShoulderRaiseSummary, SitToStandSummary } from '../../core/summary';
-import { compactTrace, downloadJson, fileStamp } from '../download';
+import type { KneeSummary, ShoulderRaiseSummary, SitToStandSummary } from '../../core/summary';
+import { compactTrace, downloadJson, fileBase, fileStamp } from '../download';
 import type { FinishedSet } from '../session/phase';
 import ui from '../components/ui.module.css';
 import styles from './Summary.module.css';
 
-export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: () => void }) {
+interface Props {
+  finished: FinishedSet;
+  /** The observer note, held by the parent so it survives a visit to Review. */
+  note: string;
+  onNote: (note: string) => void;
+  onBack: () => void;
+  onReview: () => void;
+  onDownloadVideo: () => void;
+  onDeleteVideo: () => void;
+}
+
+export function Summary({ finished, note, onNote, onBack, onReview, onDownloadVideo, onDeleteVideo }: Props) {
   const { summary } = finished.result;
-  const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const noteId = useId();
   const stamp = fileStamp();
   const base = fileBase(summary, stamp);
 
   function downloadLog() {
-    const log = buildSessionLog(finished.result, finished.meta, note);
+    const log = buildSessionLog(finished.result, finished.meta, note, finished.recording);
     const parsed = SessionLogSchema.safeParse(log);
     if (!parsed.success) {
       const i = parsed.error.issues[0]!;
@@ -57,14 +68,33 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
         </div>
       )}
 
+      {finished.video && (
+        <div className={`${ui.card} ${styles.video}`}>
+          <h2 className={styles.subheading}>Your video</h2>
+          <p className={styles.videoText}>Watch the set again with the feedback the app showed you.</p>
+          <div className={ui.actions}>
+            <button type="button" className={ui.primary} onClick={onReview}>Review the video</button>
+            <button type="button" className={ui.secondary} onClick={onDownloadVideo}>Download video</button>
+            <button type="button" className={ui.secondary} onClick={onDeleteVideo}>Delete video</button>
+          </div>
+          <p className={styles.sub}>
+            The video is kept only on this page, on this computer. It is not uploaded. It is deleted when you go back to the
+            exercises or close the page.
+          </p>
+        </div>
+      )}
+      {finished.recordingNote && (
+        <p role="status" className={styles.recordingNote}>{finished.recordingNote}</p>
+      )}
+
       <div className={ui.actions}>
-        <button type="button" className={ui.primary} onClick={onBack}>Back to exercises</button>
+        <button type="button" className={finished.video ? ui.secondary : ui.primary} onClick={onBack}>Back to exercises</button>
       </div>
 
       <details className={styles.export}>
         <summary>Research export</summary>
         <label htmlFor={noteId}>Observer note</label>
-        <textarea id={noteId} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+        <textarea id={noteId} value={note} onChange={(e) => onNote(e.target.value)} rows={3} />
         <div className={ui.actions}>
           <button type="button" className={ui.secondary} onClick={downloadLog}>Download session log</button>
           {finished.trace && (
@@ -80,16 +110,6 @@ export function Summary({ finished, onBack }: { finished: FinishedSet; onBack: (
   );
 }
 
-function fileBase(summary: SetSummary, stamp: string): string {
-  switch (summary.exercise) {
-    case 'kneeExtension':
-      return `knee-extension-${summary.side}-${stamp}`;
-    case 'sitToStand':
-      return `sit-to-stand-${stamp}`;
-    case 'shoulderRaise':
-      return `shoulder-raise-${summary.side}-${stamp}`;
-  }
-}
 
 function ShoulderRaiseStats({ summary }: { summary: ShoulderRaiseSummary }) {
   return (

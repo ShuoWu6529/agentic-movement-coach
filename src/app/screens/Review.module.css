@@ -1,0 +1,230 @@
+/* Review (R-V7): the video and its timeline beside the list of events. Marker colours are never the
+   only signal: each kind has its own shape and a text label in the list and the key. */
+.review {
+  display: grid;
+  gap: var(--space-4);
+}
+.head {
+  display: grid;
+  gap: var(--space-1);
+}
+.sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-l);
+}
+.layout {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (min-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+}
+.player {
+  display: grid;
+  gap: var(--space-2);
+}
+.stage {
+  position: relative;
+  width: min(100%, calc((100dvh - var(--topbar-h) - 13rem) * 16 / 9));
+  background: var(--stage);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+/* Mirrored like the live view (PLANS.md §2); the controls are separate, so they read the right way. */
+.stage video,
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(-1);
+}
+.stage video {
+  object-fit: cover;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.play {
+  min-width: 6.5rem;
+}
+.time {
+  font-size: var(--text-l);
+  font-variant-numeric: tabular-nums;
+}
+.timeline {
+  display: grid;
+  gap: var(--space-1);
+}
+.track {
+  position: relative;
+  height: 2.25rem;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.pauseSpan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, var(--paused-bg), var(--paused-bg) 6px, var(--paused-line) 6px, var(--paused-line) 8px);
+  opacity: 0.8;
+}
+.mark {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.mark[data-kind='rep'] {
+  width: 4px;
+  height: 100%;
+  top: 0;
+  transform: translateX(-50%);
+  background: var(--accent);
+}
+.mark[data-kind='advice'] {
+  width: 0.85rem;
+  height: 0.85rem;
+  background: var(--adjust-line);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.mark[data-kind='positive'] {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--good-line);
+}
+.playhead {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--fg);
+  pointer-events: none;
+}
+.scrub {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.legend li::before {
+  content: '';
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.legend li[data-kind='rep']::before {
+  width: 4px;
+  height: 1rem;
+  background: var(--accent);
+}
+.legend li[data-kind='advice']::before {
+  background: var(--adjust-line);
+  transform: rotate(45deg);
+}
+.legend li[data-kind='positive']::before {
+  border-radius: 50%;
+  background: var(--good-line);
+}
+.legend li[data-kind='pause']::before {
+  width: 1rem;
+  background: repeating-linear-gradient(135deg, var(--paused-bg), var(--paused-bg) 3px, var(--paused-line) 3px, var(--paused-line) 4px);
+}
+.events {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.eventsHeading {
+  margin: 0;
+  font-size: var(--text-l);
+}
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: calc(100dvh - var(--topbar-h) - 14rem);
+  min-height: 12rem;
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+.event {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.event:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.event:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.event[data-kind='rep'] {
+  border-left-color: var(--accent);
+}
+.event[data-kind='advice'] {
+  border-left-color: var(--adjust-line);
+}
+.event[data-kind='positive'] {
+  border-left-color: var(--good-line);
+}
+.event[data-kind='pause'] {
+  border-left-color: var(--paused-line);
+  background: var(--paused-bg);
+  color: var(--paused-fg);
+}
+.eventTime {
+  grid-row: span 2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.eventKind {
+  font-size: var(--text-s);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.eventText {
+  font-size: var(--text-m);
+}
+.empty,
+.privacy {
+  margin: 0;
+  color: var(--muted);
+}

@@ -64,6 +64,19 @@ def make_log(*, exercise="kneeExtension", side="left", frame_rows=None, events=(
     return log
 
 
+def as_v3(log: dict[str, Any], *, recording: dict[str, Any] | None = None, spoken_after: float | None = None) -> dict[str, Any]:
+    """The same log as the v2 app writes it (session log v3, SPEC R-V8): optional recording and spokenAt."""
+    out = copy.deepcopy(log)
+    out["schemaVersion"] = 3
+    if recording is not None:
+        out["recording"] = recording
+    if spoken_after is not None:
+        for e in out["events"]:
+            if e["type"] == "cue":
+                e["spokenAt"] = e["shownAt"] + spoken_after
+    return out
+
+
 def make_labels(video_id: str, *, split="dev", exercise="kneeExtension", side="left", subject="subj-a", consent="consent-a",
                 lighting="bright", camera="standard", manual=0, readings=(), attempts=(), assessed_by="therapist") -> dict[str, Any]:
     lab: dict[str, Any] = {

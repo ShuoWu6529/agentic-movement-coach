@@ -92,9 +92,10 @@ describe('what counts as a difference', async () => {
     expect(movementSummary(null)).toEqual({ started: false, reps: 0, attempts: [], otherCues: [] });
   });
 
-  it('a log matches itself, and only the app commit may differ for logs to be identical', () => {
+  it('a log matches itself, and only the app commit and log version may differ for logs to be identical', () => {
     const other = structuredClone(log);
     other.app.gitSha = 'b';
+    other.schemaVersion = log.schemaVersion === 2 ? 3 : 2;
     expect(compareSummaries(movementSummary(log), movementSummary(other))).toEqual([]);
     expect(logsIdentical(log, other)).toBe(true);
     other.frames[0]!.t += 1;

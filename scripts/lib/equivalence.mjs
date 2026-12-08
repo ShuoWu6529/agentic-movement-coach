@@ -218,7 +218,9 @@ export function compareTiming(a, b) {
 /** Whether two session logs (or two missing logs) are the same apart from the app version and commit. */
 export function logsIdentical(a, b) {
   if (!a || !b) return !a && !b;
-  const strip = (log) => ({ ...log, app: null });
+  // The frozen tag writes session log v2 and the current app v3 (R-V8: an optional recording block,
+  // never present in a replay), so the version number is not a difference either.
+  const strip = (log) => ({ ...log, app: null, schemaVersion: null });
   return same(strip(a), strip(b));
 }
 

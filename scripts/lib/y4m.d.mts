@@ -5,3 +5,8 @@ export function resampleIndices(times: number[], frameMs: number): { indices: nu
 export function y4mFrameBytes(width: number, height: number): number;
 export function cropBottomFrame(frame: Buffer, width: number, height: number, fraction: number): Buffer;
 export function blackFrame(width: number, height: number): Buffer;
+export const FRAME_CODE: { bits: number; block: number; margin: number };
+export function frameCodeBlock(i: number, width: number, layout?: typeof FRAME_CODE): { x: number; y: number };
+export function stampFrameCode(frame: Buffer, width: number, height: number, index: number, layout?: typeof FRAME_CODE): Buffer;
+export function readFrameCode(luma: (x: number, y: number) => number, width: number, layout?: typeof FRAME_CODE): number | null;
+export function decodeFrameCode(means: number[]): number | null;
