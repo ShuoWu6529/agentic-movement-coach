@@ -1,5 +1,5 @@
 // App phase machine (PLANS.md §6): loading → select → guide → permission → framing → calibration →
-// countdown → active ⇄ trackingLost → summary, plus the blocking config-error and camera-error states,
+// countdown → active ⇄ trackingLost → summary ⇄ review (v2: only for a recorded set, R-V7), plus the blocking config-error and camera-error states,
 // and the settings form (M4), reached from select and back. The set-up guide (v2, SPEC R-V11) comes
 // before the camera starts; a trace replay (research) has no camera and skips it.
 // Set phases come from the core session; this reducer accepts only legal transitions (AC 4) and
@@ -8,6 +8,7 @@
 import { checkConfig } from '../../core/config/load';
 import type { TargetsConfig } from '../../core/config/schema';
 import type { SessionMeta } from '../../core/log/build';
+import type { Recording } from '../../core/log/schema';
 import { SET_TRANSITIONS, type SetPhase } from '../../core/session/phases';
 import type { SetResult } from '../../core/session/setSession';
 import type { PoseTrace } from '../../core/trace/schema';
@@ -31,12 +32,19 @@ export interface FinishedSet {
   trace: PoseTrace | null;
   /** The recorded video (R-V6), kept in memory only; null when not recorded, failed or deleted. */
   video: RecordedVideo | null;
+  /**
+   * The session log's `recording` block (R-V8) when video was recorded. Kept after the video is deleted,
+   * since the log still describes a recorded set.
+   */
+  recording: Recording | null;
+  /** Joints the gate required, highlighted on the review's overlay as they were live. */
+  joints: readonly number[];
   /** Why there is no video although recording was chosen (failed), or that it stopped at the limit. */
   recordingNote: string | null;
 }
 
 type LiveSetPhase = Exclude<SetPhase, 'summary'>;
-export type AppPhase = 'loading' | 'configError' | 'select' | 'settings' | 'guide' | 'permission' | 'cameraError' | SetPhase;
+export type AppPhase = 'loading' | 'configError' | 'select' | 'settings' | 'guide' | 'permission' | 'cameraError' | SetPhase | 'review';
 
 interface Ready {
   /** The config sets use: the file's, or one applied from the settings form (valid either way). */
@@ -67,7 +75,8 @@ export type PhaseState =
   | ({ phase: 'permission' } & InSession)
   | ({ phase: 'cameraError'; error: CameraErrorKind } & InSession)
   | ({ phase: LiveSetPhase } & InSession)
-  | ({ phase: 'summary'; finished: FinishedSet } & InSession);
+  | ({ phase: 'summary'; finished: FinishedSet } & InSession)
+  | ({ phase: 'review'; finished: FinishedSet & { video: RecordedVideo } } & InSession);
 
 export type PhaseAction =
   | { type: 'configLoaded'; config: TargetsConfig; configHash: string }
@@ -83,6 +92,12 @@ export type PhaseAction =
   | { type: 'setPhase'; phase: LiveSetPhase }
   | { type: 'calibrationInterrupted'; interrupted: boolean }
   | { type: 'finished'; finished: FinishedSet }
+  /** Summary → Review, for a set with a video (R-V7). */
+  | { type: 'openReview' }
+  /** Review → Summary. */
+  | { type: 'closeReview' }
+  /** Delete the video (R-V6): back to the summary, without it. */
+  | { type: 'deleteVideo' }
   | { type: 'back' };
 
 const APP_TRANSITIONS: Readonly<Record<AppPhase, readonly AppPhase[]>> = {
@@ -98,7 +113,8 @@ const APP_TRANSITIONS: Readonly<Record<AppPhase, readonly AppPhase[]>> = {
   countdown: [...SET_TRANSITIONS.countdown, 'select'],
   active: SET_TRANSITIONS.active,
   trackingLost: SET_TRANSITIONS.trackingLost,
-  summary: ['select'],
+  summary: ['select', 'review'],
+  review: ['summary', 'select'],
 };
 
 export function isLegalTransition(from: AppPhase, to: AppPhase): boolean {
@@ -156,6 +172,14 @@ export function phaseReducer(state: PhaseState, action: PhaseAction): PhaseState
         phase: 'summary', ...ready(state), selection: state.selection,
         attempt: state.attempt, started: true, interrupted: false, finished: action.finished,
       };
+    case 'openReview':
+      if (state.phase !== 'summary' || !state.finished.video) return state;
+      return { ...state, phase: 'review', finished: { ...state.finished, video: state.finished.video } };
+    case 'closeReview':
+      return state.phase === 'review' ? { ...state, phase: 'summary' } : state;
+    case 'deleteVideo':
+      if (state.phase !== 'summary' && state.phase !== 'review') return state;
+      return { ...state, phase: 'summary', finished: { ...state.finished, video: null } };
     case 'back':
       if (!('config' in state) || !can('select')) return state;
       return { phase: 'select', ...ready(state) };

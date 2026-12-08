@@ -63,7 +63,10 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
                 device: { userAgent: navigator.userAgent, camera: source.info.camera, clock: source.info.clock() },
                 model: source.info.model,
               };
-              dispatch({ type: 'finished', finished: { result, meta, trace, video, recordingNote: r.recordingNote(video) } });
+              // The log's recording block says when the video started and its format (R-V8).
+              const recording = video ? { startT: video.startT, mimeType: video.mimeType } : null;
+              const finished = { result, meta, trace, video, recording, recordingNote: r.recordingNote(video), joints: r.joints };
+              dispatch({ type: 'finished', finished });
             },
             onSourceEnded: () => setReplayEnded(true),
           },

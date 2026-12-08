@@ -1,9 +1,9 @@
-import { STEPS, type Step } from './steps';
+import { BASE_STEPS, type Step } from './steps';
 import styles from './AppHeader.module.css';
 
 /** App name and step indicator (SPEC R-V1). The mark is an original abstract arc, not a medical symbol. */
-export function AppHeader({ step }: { step: Step | null }) {
-  const current = step ? STEPS.indexOf(step) : -1;
+export function AppHeader({ step, steps = BASE_STEPS }: { step: Step | null; steps?: readonly Step[] }) {
+  const current = step ? steps.indexOf(step) : -1;
   return (
     <header className={styles.header}>
       <div className={styles.brand}>
@@ -17,7 +17,7 @@ export function AppHeader({ step }: { step: Step | null }) {
       </div>
       <nav aria-label="Steps" className={styles.nav}>
         <ol className={styles.steps}>
-          {STEPS.map((s, i) => {
+          {steps.map((s, i) => {
             const state = i === current ? 'current' : i < current ? 'done' : 'todo';
             return (
               <li key={s} className={styles.step} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
