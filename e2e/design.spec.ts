@@ -12,7 +12,11 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { extension, kneeTrace } from '../fixtures/synthetic/kneeTrace';
+import { extension, kneeTrace, SETTLE } from '../fixtures/synthetic/kneeTrace';
+import { raise, shoulderRaiseTrace, SR_SETTLE } from '../fixtures/synthetic/shoulderRaiseTrace';
+import { cycle, sitToStandTrace, STS_RESUME, STS_SETTLE } from '../fixtures/synthetic/sitToStandTrace';
+import { RULES } from '../src/core/rules/registry';
+import type { PoseTrace } from '../src/core/trace/schema';
 
 const SHOTS = 'test-results/screenshots';
 mkdirSync(SHOTS, { recursive: true });
@@ -238,7 +242,8 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
   await expect(page.getByLabel('Hold timer')).toBeInViewport();
 
   await expect(feedback).toContainText(/straighten/i, { timeout: 30_000 });
-  // With the longest advice text on screen, the whole panel still fits at 1280×720.
+  // With an advice cue on screen, the whole panel still fits at 1280×720 (every cue and phase of
+  // every exercise: 'the set panel fits at 1280×720' below).
   await expect(page.getByRole('button', { name: 'End set' })).toBeInViewport({ ratio: 1 });
   await checkPhase(page, '12-active-advice', { keyboard: false });
   await expect(feedback).toContainText(/steady hold/i, { timeout: 30_000 });
@@ -263,6 +268,151 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
   await checkPhase(page, '15-summary-export-open', { fullPage: true, keyboard: false });
   await expectNoCspViolation(page);
 });
+
+// R-V2, AC 38: the whole set panel (counter, readouts, "Set complete.", cue, buttons) fits at 1280×720
+// in every phase of every exercise, with no scrolling. The replay is sampled until the summary; on
+// every sample that shows a cue, each of that exercise's cue texts is put in its place in turn and the
+// panel measured, so the longest cue is checked in every state, including "Set complete.". Repetition
+// targets are lowered (timings and thresholds are not) so each set reaches "Set complete." quickly.
+// `setComplete`: whether the set shows "Set complete." with a cue before the summary. A knee extension
+// set ends on the frame that counts its last repetition (the attempt has ended), so it never does here.
+const FIT_SETS: Array<{
+  exercise: 'kneeExtension' | 'sitToStand' | 'shoulderRaise';
+  side?: 'left' | 'right';
+  reps: number;
+  setComplete: boolean;
+  trace: () => PoseTrace;
+}> = [
+  {
+    exercise: 'kneeExtension',
+    side: 'left',
+    reps: 3,
+    setComplete: false,
+    trace: () =>
+      kneeTrace({
+        side: 'left',
+        seed: 3,
+        segments: [
+          ...SETTLE,
+          ...extension(5, 3500),
+          ...extension(25, 1500),
+          ...extension(5, 1500),
+          { ms: 1500, noPose: true },
+          { ms: 10_000, flexion: 90 }, // recovery, position check, calibration and countdown
+          ...extension(5, 3500),
+          ...extension(5, 3500),
+          { ms: 3000, flexion: 90 },
+        ],
+      }),
+  },
+  {
+    exercise: 'sitToStand',
+    reps: 5,
+    setComplete: true,
+    trace: () =>
+      sitToStandTrace({
+        seed: 5,
+        segments: [
+          ...STS_SETTLE,
+          ...cycle(),
+          { ms: 1500, noPose: true },
+          ...STS_RESUME,
+          ...cycle({ up: 1000 }),
+          ...cycle({ peak: 0.6 }),
+          ...cycle({ down: 1500 }),
+          ...cycle({ up: 6000 }),
+          ...cycle({ down: 8000 }),
+          { ms: 3000, p: 0 },
+        ],
+      }),
+  },
+  {
+    exercise: 'shoulderRaise',
+    side: 'right',
+    reps: 3,
+    setComplete: true,
+    trace: () =>
+      shoulderRaiseTrace({
+        side: 'right',
+        seed: 11,
+        segments: [
+          ...SR_SETTLE,
+          ...raise(95),
+          ...raise(60),
+          { ms: 1000, from: 5, to: 80 },
+          { ms: 1000, lowVisibility: true, elevation: 80 },
+          { ms: 1000, from: 80, to: 5 },
+          { ms: 8000, elevation: 5 }, // recovery, position check, calibration and countdown
+          ...raise(95),
+          ...raise(95, { lean: 15 }), // the last repetition, with an advice cue during "Set complete."
+          { ms: 3000, elevation: 5 },
+        ],
+      }),
+  },
+];
+
+for (const set of FIT_SETS) {
+  test(`the set panel fits at 1280×720: ${set.exercise}, every phase and cue (R-V2, AC 38)`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const config = structuredClone(fileConfig);
+    config.exercises[set.exercise].reps = set.reps;
+    await page.route('**/config/targets.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(config) }));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./');
+    await page.getByText('Research: replay a recorded pose trace').click();
+    await page.getByLabel('Pose trace file (.json)').setInputFiles({ name: 'fit.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(set.trace())) });
+    await page.getByLabel('Exercise', { exact: true }).selectOption(set.exercise);
+    if (set.side) await page.getByLabel(set.exercise === 'shoulderRaise' ? 'Arm' : 'Leg', { exact: true }).selectOption(set.side);
+    await page.getByRole('button', { name: 'Replay trace' }).click();
+    await visible(page.getByRole('heading', { name: 'Check your position' }));
+
+    // Every rule of an exercise is advice or positive; status rules belong to no exercise.
+    const texts = RULES.filter((r) => r.exercise === set.exercise).map((r) => r.text);
+    const states = new Set<string>();
+    const overflows: string[] = [];
+    while (!(await page.getByRole('heading', { name: 'Set summary' }).count())) {
+      // One synchronous evaluate: the app cannot render between swapping a cue text in and restoring it.
+      const s = await page.evaluate((cueTexts) => {
+        const panel = document.querySelector('section[aria-label="Exercise set"]')?.lastElementChild;
+        if (!panel) return null;
+        const heading = panel.querySelector('h1')?.textContent;
+        const state = document.querySelector('[role="alert"]')
+          ? 'tracking lost'
+          : document.querySelector('[aria-label="Countdown"]')
+            ? 'countdown'
+            : (heading ?? 'active') + (/Set complete/.test(panel.textContent ?? '') ? ', set complete' : '');
+        const bottom = () => panel.getBoundingClientRect().bottom;
+        let worst = bottom();
+        let worstText = '';
+        let probed = false;
+        const cue = document.querySelector('[aria-label="Feedback"]');
+        const node = cue?.firstChild;
+        if (cue?.parentElement?.dataset.kind !== 'none' && node?.nodeType === Node.TEXT_NODE) {
+          const shown = node.nodeValue;
+          probed = true;
+          for (const t of cueTexts) {
+            node.nodeValue = t;
+            if (bottom() > worst) [worst, worstText] = [bottom(), t];
+          }
+          node.nodeValue = shown;
+        }
+        return { state: probed ? `${state} (cue probed)` : state, worst, worstText, height: innerHeight };
+      }, texts);
+      if (s) {
+        states.add(s.state);
+        if (s.worst > s.height) overflows.push(`${s.state}: panel bottom ${Math.round(s.worst)} > ${s.height}${s.worstText ? ` with "${s.worstText}"` : ''}`);
+      }
+      await page.waitForTimeout(100);
+    }
+    const seen = [...states].join(' | ');
+    expect([...new Set(overflows)], seen).toEqual([]);
+    const wanted = [/^Check your position/, /still/i, /^countdown$/, /^active \(cue probed\)$/, /^tracking lost$/, /^Get back into position$/];
+    if (set.setComplete) wanted.push(/set complete \(cue probed\)$/);
+    for (const want of wanted) {
+      expect([...states].some((s) => want.test(s)), `${String(want)} in: ${seen}`).toBe(true);
+    }
+  });
+}
 
 test('keyboard alone: choose, open settings, cancel, start the camera and go back (AC 38)', async ({ page }) => {
   await stubCamera(page, 'pending');
