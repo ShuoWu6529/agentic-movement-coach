@@ -11,11 +11,16 @@
 // started (tracking lost), that recording is dropped and the next countdown starts a new one (owner,
 // 2026-12-08). At the end the recorder is stopped before the camera, so its last data is kept. The
 // recorder only watches the phases; it changes nothing in the set.
+//
+// v2 (SPEC R-V10): when the patient chose spoken cues, each frame's view and cue commit go to the
+// speaker on the frame they happen (owner, 2026-12-08), and the end of the set is spoken. The speaker
+// only reads; it changes nothing in the set.
 
 import type { TargetsConfig } from '../../core/config/schema';
 import type { PoseFrame } from '../../core/pose';
 import { stepWithAutoAdvance, type AutoAdvance } from '../../core/session/replay';
 import type { SetPhase } from '../../core/session/phases';
+import type { CueCommit } from '../../core/rules/cueGate';
 import { SetSession, type SetResult, type SetSnapshot } from '../../core/session/setSession';
 import { TRACE_SCHEMA_VERSION, type PoseTrace, type TraceFrame } from '../../core/trace/schema';
 import { startWatchdog, stallMsFor, type Watchdog } from '../../pose/watchdog';
@@ -24,6 +29,7 @@ import type { RecordedVideo } from '../../pose/videoRecorder';
 import { drawPose, type Ctx2d } from '../components/overlay';
 import { LiveStore, type LiveView, type RecordingState } from './liveStore';
 import type { Selection } from './phase';
+import type { CueShown } from '../speech/cueSpeaker';
 
 export interface RunnerCallbacks {
   onPhase(phase: Exclude<SetPhase, 'summary'>): void;
@@ -59,6 +65,15 @@ export interface RecordingOption {
   create(events: { onLimit(): void; onError(message: string): void }): RecorderLike;
 }
 
+/** Speaks the set as it is shown (R-V10): `CueSpeaker`, or a fake in tests. */
+export interface SpeakerLike {
+  update(view: LiveView, commit: CueShown | null): void;
+  finish(reps: number, targetReps: number): void;
+  stop(): void;
+  /** When each cue's speech started, on the log clock (see `withSpokenAt`). */
+  readonly spokenAt: ReadonlyMap<string, number>;
+}
+
 const revoke = (video: RecordedVideo | null) => {
   if (video && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(video.url);
 };
@@ -91,6 +106,7 @@ export class SetRunner {
     private readonly cb: RunnerCallbacks,
     private readonly auto: AutoAdvance = { start: true, resume: true },
     private readonly recording: RecordingOption | null = null,
+    private readonly speaker: SpeakerLike | null = null,
   ) {
     this.session = new SetSession({ config, exercise: selection.exercise, side: selection.side, video: source.info.size });
     this.joints = this.session.joints;
@@ -128,6 +144,8 @@ export class SetRunner {
   }
 
   stop(): void {
+    // Leaving before the set ended stops any speech; after the end, its message is left to finish.
+    if (!this.finished) this.speaker?.stop();
     this.stopped = true;
     this.watchdog?.stop();
     // Leaving mid-set (Back, unmount) drops any recording in progress (R-V6).
@@ -157,14 +175,17 @@ export class SetRunner {
     const now = this.source.now;
     // Only a cue that is published to the display gets a display time (R-F11).
     if (commit && now && this.session.phase !== 'summary') nextFrame(() => this.session.markCueShown(commit.seq, now()));
-    this.afterChange(snap);
+    this.afterChange(snap, commit);
   }
 
-  private afterChange(snap: SetSnapshot | null = this.session.snapshot): void {
+  /** `commit`: the cue committed on the frame just processed (none when the set is ended by hand). */
+  private afterChange(snap: SetSnapshot | null = this.session.snapshot, commit: CueCommit | null = null): void {
     const phase = this.session.phase;
     if (phase === 'summary') {
       if (this.finished) return;
       this.finished = true;
+      const last = snap ?? this.session.snapshot;
+      if (last) this.speaker?.finish(last.reps, last.targetReps);
       const result = this.session.result();
       const recorder = this.recorder;
       this.recorder = null;
@@ -202,7 +223,16 @@ export class SetRunner {
       this.interrupted = interrupted;
       this.cb.onCalibrationInterrupted?.(interrupted);
     }
-    if (snap) this.store.publish(this.view(snap, phase));
+    if (snap) {
+      const view = this.view(snap, phase);
+      this.store.publish(view);
+      this.speaker?.update(view, commit ? { ruleId: commit.ruleId, confirmT: commit.confirmT } : null);
+    }
+  }
+
+  /** When each cue's speech started (spoken cues only), for the session log's `spokenAt`. */
+  spokenAt(): ReadonlyMap<string, number> | null {
+    return this.speaker?.spokenAt ?? null;
   }
 
   /** The overlay as drawn live, frame by frame (recorded sets only). */

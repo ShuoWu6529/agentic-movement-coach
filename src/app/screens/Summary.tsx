@@ -4,6 +4,7 @@
 
 import { useId, useState } from 'react';
 import { buildSessionLog } from '../../core/log/build';
+import { withSpokenAt } from '../speech/cueSpeaker';
 import { SessionLogSchema } from '../../core/log/schema';
 import type { KneeSummary, ShoulderRaiseSummary, SitToStandSummary } from '../../core/summary';
 import { compactTrace, downloadJson, fileBase, fileStamp } from '../download';
@@ -30,7 +31,7 @@ export function Summary({ finished, note, onNote, onBack, onReview, onDownloadVi
   const base = fileBase(summary, stamp);
 
   function downloadLog() {
-    const log = buildSessionLog(finished.result, finished.meta, note, finished.recording);
+    const log = withSpokenAt(buildSessionLog(finished.result, finished.meta, note, finished.recording), finished.spokenAt ?? null);
     const parsed = SessionLogSchema.safeParse(log);
     if (!parsed.success) {
       const i = parsed.error.issues[0]!;

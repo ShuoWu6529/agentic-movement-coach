@@ -205,3 +205,12 @@ Added in v2 (SPEC R-V6–R-V8). The review reads the session log; it changes not
 - **Pause** on the timeline: from `tracking_lost.t` (when "can't see you well" was shown) to the next `active` phase event, or to the end of the set if it never resumed; the `tracking_recovered` time is noted inside it. The pause includes the automatic resume's position check and countdown, during which no cue can be shown either.
 
 Worked example: `recording.startT` 16 528 ms and a cue with `shownAt` 31 125 ms: the cue is at 14.60 s of the video, and selecting it starts the video at 12.60 s.
+
+## Spoken cues (v2)
+
+Added in v2 (SPEC R-V10). Speech reads what the set screen shows; it changes nothing about how a set counts or cues (SPEC G-2), and delay is still the on-screen delay above (AC 21).
+
+- **What is spoken:** each cue on the frame it is committed for display, in the rule registry's text; the repetition count when it goes up ("3 of 10."); the calibration prompt (again when its text changes, or when calibration restarts after an interruption); the countdown's opening prompt; "can't see you well" (the `ST-TRACKING-LOST` text, with what to fix when the pause has a specific cause); and the end of the set. A cue and a count on the same frame are one utterance, cue first.
+- **Replacing:** each new message replaces the one being spoken. The countdown's later numbers are the exception: one is spoken only when nothing else is being spoken, and skipped otherwise.
+- **Stopping (R-S1):** speech of a cue stops on the first frame whose tracking is unreliable, or on the frame the cue is no longer shown (its display time ended, an attempt it does not describe started, or the set paused). While the set is paused only the status message is spoken.
+- **`spokenAt`** (cue events, session log v3): the frame-clock time (ms) at which the browser reported that the cue's utterance started to be heard (`SpeechSynthesisUtterance` `start` event). A cue whose utterance was replaced or stopped before it started has no `spokenAt`. **Spoken delay** is `spokenAt − shownAt`; it is logged for information, not an AC 21 result.

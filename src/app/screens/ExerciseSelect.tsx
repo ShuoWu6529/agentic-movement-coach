@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PoseTraceSchema } from '../../core/trace/schema';
 import { unsupportedTraceReason } from '../../pose/traceSource';
 import { canRecordVideo } from '../../pose/videoRecorder';
+import { useVoiceChoice } from '../speech/voices';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import { EXERCISE_INFO } from '../exercises';
 import type { Selection } from '../session/phase';
@@ -21,7 +22,12 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
   // Off by default, and chosen again for each set: the list is shown afresh before every set (R-V6, AC 33).
   const [record, setRecord] = useState(false);
   const recordable = canRecordVideo();
+  // Spoken cues: off by default, chosen for each set, and only with a voice that runs on this computer (R-V10, AC 39).
+  const [speak, setSpeak] = useState(false);
+  const voice = useVoiceChoice();
+  const speakable = voice.voice !== null;
   const camera = { kind: 'camera' } as const;
+  const choices = { source: camera, record: record && recordable, speak: speak && speakable };
   return (
     <section aria-labelledby="choose-heading" className={styles.page}>
       <div className={styles.intro}>
@@ -50,6 +56,20 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
             ? 'After the set you can watch the video with the feedback you were shown, download it, or delete it. The video stays on this computer and is deleted when you go back to the exercises or close the page.'
             : 'This browser cannot record video, so this choice is not available.'}
         </p>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={speak && speakable}
+            disabled={!speakable}
+            onChange={(e) => setSpeak(e.target.checked)}
+            aria-describedby="speak-help"
+          />
+          <span>Speak cues aloud</span>
+        </label>
+        <p id="speak-help" className={styles.optionHelp}>
+          {voice.reason ??
+            'The app says each tip, your repetition count and each step out loud, so you can follow along without looking at the screen. It uses a voice on this computer, so the text stays on this computer.'}
+        </p>
       </fieldset>
       <ul className={styles.list}>
         <li className={`${ui.card} ${styles.option}`}>
@@ -63,7 +83,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
                 type="button"
                 className={ui.primary}
                 aria-label={`${EXERCISE_INFO.kneeExtension.name}, ${side} leg`}
-                onClick={() => onChoose({ exercise: 'kneeExtension', side, source: camera, record: record && recordable })}
+                onClick={() => onChoose({ exercise: 'kneeExtension', side, ...choices })}
               >
                 {side === 'left' ? 'Left leg' : 'Right leg'}
               </button>
@@ -79,7 +99,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
               type="button"
               className={ui.primary}
               aria-describedby="sitToStand-camera"
-              onClick={() => onChoose({ exercise: 'sitToStand', side: null, source: camera, record: record && recordable })}
+              onClick={() => onChoose({ exercise: 'sitToStand', side: null, ...choices })}
             >
               Start sit-to-stand
             </button>
@@ -96,7 +116,7 @@ export function ExerciseSelect({ onChoose, onSettings, edited }: Props) {
                 type="button"
                 className={ui.primary}
                 aria-label={`${EXERCISE_INFO.shoulderRaise.name}, ${side} arm`}
-                onClick={() => onChoose({ exercise: 'shoulderRaise', side, source: camera, record: record && recordable })}
+                onClick={() => onChoose({ exercise: 'shoulderRaise', side, ...choices })}
               >
                 {side === 'left' ? 'Left arm' : 'Right arm'}
               </button>
