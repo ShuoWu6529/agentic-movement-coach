@@ -15,13 +15,17 @@ test.use({
   permissions: ['camera'],
 });
 
+/**
+ * axe in light and dark. Reduced motion turns the buttons' 120 ms colour transition off (global.css),
+ * so axe reads the settled colours, not a mix half-way between the two schemes.
+ */
 async function axe(page: Page, what: string) {
   for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), `${what} ${scheme}`).toEqual([]);
   }
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
 }
 const stored = (page: Page) => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
