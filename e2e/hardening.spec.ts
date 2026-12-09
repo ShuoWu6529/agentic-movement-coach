@@ -16,7 +16,7 @@ const fileConfig = JSON.parse(fileText);
 const EXERCISES = [/seated knee extension/i, /sit-to-stand/i, /shoulder raise/i];
 
 async function replay(page: Page, trace: PoseTrace) {
-  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Research' }).click();
   await page.getByLabel('Pose trace file (.json)').setInputFiles({
     name: 'synthetic.json',
     mimeType: 'application/json',
@@ -43,7 +43,8 @@ test.describe('a config the loader refuses (AC 15)', () => {
   ] as const) {
     test(`shows the config error and no way to start, for ${name}`, async ({ page }) => {
       await page.route('**/config/targets.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
-      await page.goto('./');
+      // Even on an exercise's own page (SPEC R-W1).
+      await page.goto('./#/exercises/kneeExtension');
       const alert = page.getByRole('alert');
       await expect(alert).toContainText('could not be loaded');
       await expect(alert).toContainText(name === 'broken JSON' ? /not valid JSON/i : 'tracking.minVisibility');
@@ -97,7 +98,7 @@ test('pauses on tracking loss, shows no movement cue while paused, and keeps onl
 
 test('settings from the form change the set, and the exported file loads back with the same values (AC 14)', async ({ page }, info) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Therapist settings' }).click();
+  await page.getByRole('link', { name: 'Therapist settings' }).click();
   const knee = page.getByRole('group', { name: 'Seated knee extension' });
   await knee.getByLabel('Hold time', { exact: true }).fill('1.5');
   await knee.getByLabel('Repetitions per set', { exact: true }).fill('2');
@@ -125,9 +126,10 @@ test('settings from the form change the set, and the exported file loads back wi
   // Served as config/targets.json, the exported file loads with the same values, as the file's own.
   await page.route('**/config/targets.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: text }));
   await page.reload();
-  await expect(page.getByRole('button', { name: /seated knee extension, left leg/i })).toBeVisible();
+  // A reload on the set's address shows the page it was started from (v3, AC 41): Research.
+  await expect(page.getByRole('heading', { level: 1, name: 'Research: replay a recorded pose trace' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Therapist settings' }).click();
+  await page.getByRole('link', { name: 'Therapist settings' }).click();
   await expect(knee.getByLabel('Hold time', { exact: true })).toHaveValue('1.5');
   await expect(knee.getByLabel('Repetitions per set', { exact: true })).toHaveValue('2');
 });

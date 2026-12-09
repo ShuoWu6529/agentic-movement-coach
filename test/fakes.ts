@@ -221,3 +221,8 @@ export class FakeSpeechSynthesis extends EventTarget {
     return this.log.flatMap((e) => (e.op === 'speak' ? [e.text] : []));
   }
 }
+
+/** Opens the app at a route (SPEC R-W1), for example `at('#/exercises/kneeExtension')`, before it renders. */
+export function at(hash: string): void {
+  window.history.replaceState(null, '', hash);
+}

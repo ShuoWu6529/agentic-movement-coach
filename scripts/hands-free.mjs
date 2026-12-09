@@ -52,6 +52,7 @@ const BUTTON = {
   shoulderRaise: (side) => `Shoulder raise, ${side} arm`,
   sitToStand: () => /^Start sit-to-stand/,
 };
+const EXERCISE_NAME = { kneeExtension: 'Seated knee extension', shoulderRaise: 'Shoulder raise', sitToStand: 'Sit-to-stand' };
 const CAMERA_FIT = { width: 1280, height: 720 };
 const PAD_START_MS = 10_000;
 const PAD_END_MS = 6_000;
@@ -161,7 +162,8 @@ async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null
     const pageStart = Date.now();
     page.on('request', (r) => requests.push({ t: Date.now() - pageStart, url: r.url(), type: r.resourceType() }));
     page.on('websocket', (w) => requests.push({ t: Date.now() - pageStart, url: w.url(), type: 'websocket' }));
-    await page.goto(url);
+    // The exercise's own page (v3, SPEC R-W1); its address is the only navigation.
+    await page.goto(`${url}#/exercises/${exercise}`);
     // The only clicks: the record choice (--record), the exercise, and "Start the camera" on the guide.
     if (record) await page.getByRole('checkbox', { name: 'Record video for review' }).check();
     if (speak) await page.getByRole('checkbox', { name: 'Speak cues aloud' }).check();
@@ -207,7 +209,7 @@ async function liveRun({ y4m, exercise, side, durationMs, outFile, record = null
       await (await downloading).saveAs(outFile);
       gotLog = true;
       if (speak) speech = await page.evaluate(() => window.__speech ?? []);
-      if (record) recorded = await reviewChecks(page, context, { record, outFile, requests, firstFrameAt, pageStart });
+      if (record) recorded = await reviewChecks(page, context, { record, outFile, requests, firstFrameAt, pageStart, exercise });
     }
   } finally {
     await browser.close();
@@ -305,7 +307,7 @@ async function seekReview(page, s) {
 }
 
 /** The V3 checks once a recorded set has reached its summary (AC 34–36). */
-async function reviewChecks(page, context, { record, outFile, requests, firstFrameAt, pageStart }) {
+async function reviewChecks(page, context, { record, outFile, requests, firstFrameAt, pageStart, exercise }) {
   const r = { problems: [], notes: [] };
   const sessionLog = JSON.parse(readFileSync(outFile, 'utf8'));
   r.log = { schemaVersion: sessionLog.schemaVersion, recording: sessionLog.recording ?? null, bytes: readFileSync(outFile).length };
@@ -502,14 +504,15 @@ async function reviewChecks(page, context, { record, outFile, requests, firstFra
   } else if (record.after === 'leave') {
     await page.getByRole('button', { name: 'Back to exercises' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete video and leave' }).click();
-    await page.getByRole('heading', { name: 'Choose an exercise' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: EXERCISE_NAME[exercise] }).waitFor();
   } else {
     page.on('dialog', (d) => {
       dialog = d.type();
       void d.accept();
     });
     await page.reload();
-    await page.getByRole('heading', { name: 'Choose an exercise' }).waitFor();
+    // A reload on a set's address shows the page the set was started from (v3, AC 41).
+    await page.getByRole('heading', { level: 1, name: EXERCISE_NAME[exercise] }).waitFor();
   }
   const gone = !(await loads());
   r.notes.push(`After ${record.after === 'delete' ? 'Delete video' : record.after === 'leave' ? 'leaving the review for the exercises' : `a reload${dialog ? ` (the page asked first: ${dialog} dialog)` : ' (no leave dialog seen)'}`}, the video URL loads: ${gone ? 'no' : 'yes'}.`);

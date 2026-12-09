@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { manualSource, type ManualSource } from '../../test/fakes';
+import { manualSource, type ManualSource, at } from '../../test/fakes';
 import { raise, shoulderRaiseTrace, SR_SETTLE, type SrSegment } from '../../fixtures/synthetic/shoulderRaiseTrace';
 import { logInvariantProblems } from '../core/log/invariants';
 import { SessionLogSchema } from '../core/log/schema';
@@ -55,6 +55,7 @@ describe('shoulder raise set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/shoulderRaise');
     render(<App deps={deps(async () => src)} />);
 
     await user.click(await screen.findByRole('button', { name: /shoulder raise, right arm/i }));
@@ -111,6 +112,7 @@ describe('shoulder raise set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = shoulderRaiseTrace({ side: 'left', segments: [...SR_SETTLE, ...raise(100), ...raise(60), ...raise(95)] });
+    at('#/exercises/shoulderRaise');
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /shoulder raise, left arm/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -142,6 +144,7 @@ describe('shoulder raise set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = shoulderRaiseTrace({ side: 'right', segments: [...SR_SETTLE, ...raise(95)] });
+    at('#/research');
     render(<App deps={deps(async () => Promise.reject(new Error('camera not used')))} />);
     await user.click(await screen.findByText(/replay a recorded pose trace/i));
     await user.upload(screen.getByLabelText(/pose trace file/i), new File([JSON.stringify(trace)], 'sr.json', { type: 'application/json' }));

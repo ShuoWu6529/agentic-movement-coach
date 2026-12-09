@@ -22,7 +22,7 @@ test('with the model running past its one-minute logging interval, nothing is se
     const u = new URL(r.url());
     if (!['localhost', '127.0.0.1'].includes(u.hostname) && !['blob:', 'data:'].includes(u.protocol)) offSite.push(r.url());
   });
-  await page.goto('./');
+  await page.goto('./#/exercises/kneeExtension');
   await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
   await page.getByRole('button', { name: 'Start the camera' }).click();
   await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });

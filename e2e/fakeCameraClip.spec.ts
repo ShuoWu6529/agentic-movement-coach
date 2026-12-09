@@ -17,7 +17,7 @@ test.use({
 });
 
 test('plays into the app at its own brightness, and with no person the set cannot start', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/exercises/kneeExtension');
   await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
   await page.getByRole('button', { name: 'Start the camera' }).click();
   await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });

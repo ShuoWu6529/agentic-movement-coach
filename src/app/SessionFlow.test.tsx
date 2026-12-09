@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { contexts, manualSource, type ManualSource } from '../../test/fakes';
+import { contexts, manualSource, type ManualSource, at } from '../../test/fakes';
 import { extension, kneeTrace, SETTLE, type Segment } from '../../fixtures/synthetic/kneeTrace';
 import { SessionLogSchema } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
@@ -53,6 +53,7 @@ describe('knee extension set in the app', () => {
     const src = manualSource();
     let resolve!: (s: ManualSource) => void;
     const openCamera = vi.fn(() => new Promise<ManualSource>((r) => (resolve = r)));
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(openCamera)} />);
 
     // The set-up guide comes first, before the camera starts (AC 40).
@@ -152,6 +153,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, right leg/i }));
     await user.click(screen.getByRole('button', { name: /start the camera/i }));
@@ -178,6 +180,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(screen.getByRole('button', { name: /start the camera/i }));
@@ -197,6 +200,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(screen.getByRole('button', { name: /start the camera/i }));
@@ -211,6 +215,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const src = manualSource();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => src)} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(screen.getByRole('button', { name: /start the camera/i }));
@@ -230,6 +235,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = kneeTrace({ side: 'right', segments: [...SETTLE, ...extension(5, 3500), ...extension(25, 1500)] });
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, right leg/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -259,6 +265,7 @@ describe('knee extension set in the app', () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = kneeTrace({ side: 'left', segments: [...SETTLE, { ms: 2000, flexion: 90 }] });
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => openTrace(trace, { speed: Infinity }))} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -269,6 +276,7 @@ describe('knee extension set in the app', () => {
   it('says camera access was denied and how to allow it, with no way to start (AC 2)', async () => {
     serveConfig();
     const user = userEvent.setup();
+    at('#/exercises/kneeExtension');
     render(<App deps={deps(async () => Promise.reject(new CameraStartError('denied')))} />);
     await user.click(await screen.findByRole('button', { name: /seated knee extension, left leg/i }));
     await user.click(await screen.findByRole('button', { name: /start the camera/i }));
@@ -279,13 +287,14 @@ describe('knee extension set in the app', () => {
     expectDisclaimer();
 
     await user.click(screen.getByRole('button', { name: /back to exercises/i }));
-    expect(screen.getByRole('heading', { name: /choose an exercise/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^seated knee extension$/i })).toBeInTheDocument();
   });
 
   it('replays a pose trace file chosen on the select screen', async () => {
     serveConfig();
     const user = userEvent.setup();
     const trace = kneeTrace({ side: 'left', segments: [...SETTLE, ...extension(5, 3500)] });
+    at('#/research');
     render(<App deps={deps(async () => Promise.reject(new Error('camera not used')))} />);
     await user.click(await screen.findByText(/replay a recorded pose trace/i));
     const file = new File([JSON.stringify(trace)], 'trace.json', { type: 'application/json' });
@@ -297,6 +306,7 @@ describe('knee extension set in the app', () => {
   it('rejects a trace recorded with the "lite" model (SPEC R-F1)', async () => {
     serveConfig();
     const user = userEvent.setup();
+    at('#/research');
     render(<App />);
     const trace = { ...kneeTrace({ side: 'left', segments: [...SETTLE] }), model: { variant: 'lite', delegate: 'GPU' } };
     await user.click(await screen.findByText(/replay a recorded pose trace/i));
@@ -308,6 +318,7 @@ describe('knee extension set in the app', () => {
   it('rejects a file that is not a pose trace', async () => {
     serveConfig();
     const user = userEvent.setup();
+    at('#/research');
     render(<App />);
     await user.click(await screen.findByText(/replay a recorded pose trace/i));
     await user.upload(screen.getByLabelText(/pose trace file/i), new File(['{"schemaVersion": 1}'], 'x.json', { type: 'application/json' }));

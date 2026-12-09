@@ -21,7 +21,7 @@ test.describe('with a fake camera', () => {
       const u = new URL(r.url());
       if (!['localhost', '127.0.0.1'].includes(u.hostname) && !u.protocol.startsWith('blob') && !u.protocol.startsWith('data')) external.push(r.url());
     });
-    await page.goto('./');
+    await page.goto('./#/exercises/kneeExtension');
     await expect(page.getByRole('note', { name: 'Disclaimer' })).toContainText('not clinically validated');
     await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
     // The set-up guide first (AC 40), then the camera.
@@ -62,8 +62,7 @@ test.describe('with a fake camera', () => {
 
 test('replays a pose trace and downloads a session log that validates (AC 20)', async ({ page }, info) => {
   const trace = kneeTrace({ side: 'left', segments: [...SETTLE, ...extension(5, 3500), ...extension(25, 1500), { ms: 600, noPose: true }, { ms: 1500, flexion: 90 }] });
-  await page.goto('./');
-  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.goto('./#/research');
   await page.getByLabel('Pose trace file (.json)').setInputFiles({
     name: 'synthetic.json',
     mimeType: 'application/json',
@@ -91,8 +90,7 @@ test('replays a pose trace and downloads a session log that validates (AC 20)', 
 
 test('replays a sit-to-stand trace and downloads a session log that validates (AC 11, 20)', async ({ page }, info) => {
   const trace = sitToStandTrace({ segments: [...STS_SETTLE, ...cycle(), ...cycle({ up: 1000 }), { ms: 600, noPose: true }, { ms: 1500, p: 0 }] });
-  await page.goto('./');
-  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.goto('./#/research');
   await page.getByLabel('Pose trace file (.json)').setInputFiles({
     name: 'synthetic-sts.json',
     mimeType: 'application/json',
@@ -124,8 +122,7 @@ test('replays a shoulder-raise trace and downloads a session log that validates 
     side: 'right',
     segments: [...SR_SETTLE, ...raise(95), ...raise(95, { lean: 15 }), { ms: 600, noPose: true }, { ms: 1500, elevation: 5 }],
   });
-  await page.goto('./');
-  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.goto('./#/research');
   await page.getByLabel('Pose trace file (.json)').setInputFiles({
     name: 'synthetic-sr.json',
     mimeType: 'application/json',
