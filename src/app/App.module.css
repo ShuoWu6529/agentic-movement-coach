@@ -10,6 +10,13 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   align-items: start;
+  /* The navigation column's surface and edge run the full height of a long page. */
+  background: linear-gradient(
+    90deg,
+    var(--surface) calc(var(--sidebar-w) - 1px),
+    var(--line) calc(var(--sidebar-w) - 1px) var(--sidebar-w),
+    var(--bg) var(--sidebar-w)
+  );
 }
 .content {
   min-width: 0;

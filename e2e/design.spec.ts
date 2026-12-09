@@ -120,7 +120,7 @@ async function stubCamera(page: Page, mode: 'pending' | 'denied') {
 
 const visible = (l: Locator, timeout = 60_000) => expect(l).toBeVisible({ timeout });
 
-test('screens before the set: loading, config error, exercise list, settings, camera start and error (AC 38)', async ({ page }) => {
+test('screens before the set: loading, config error, library pages, settings (AC 38, 41, 42)', async ({ page }) => {
   test.setTimeout(180_000);
   await watchCsp(page);
 
@@ -136,13 +136,28 @@ test('screens before the set: loading, config error, exercise list, settings, ca
   await checkPhase(page, '01-loading', { keyboard: false });
   release();
 
-  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
-  await expect(page.getByRole('navigation', { name: 'Steps' }).locator('[aria-current="step"]')).toHaveText(/Choose/);
-  await checkPhase(page, '03-choose');
-  await page.getByText('Research: replay a recorded pose trace').click();
-  await checkPhase(page, '03-choose-research-open', { fullPage: true });
+  // v3 library pages (SPEC R-W1, R-W2, AC 41, 42): each from the navigation or a card, by its address.
+  const main = page.getByRole('navigation', { name: 'Main' });
+  await visible(page.getByRole('heading', { level: 1, name: 'Start a session' }));
+  await expect(main.locator('[aria-current="page"]')).toHaveText('Home');
+  await expect(page.getByRole('navigation', { name: 'Steps' })).toHaveCount(0);
+  await checkPhase(page, '03-home', { fullPage: true });
+  for (const [go, heading, shot] of [
+    [() => main.getByRole('link', { name: 'Routines' }).click(), 'Routines', '03a-routines'],
+    [() => page.getByRole('link', { name: 'Open Knees and standing' }).click(), 'Knees and standing', '03b-routine'],
+    [() => main.getByRole('link', { name: 'Exercises' }).click(), 'Exercises', '03c-exercises'],
+    [() => page.getByRole('link', { name: 'Open Seated knee extension' }).click(), 'Seated knee extension', '03d-exercise'],
+    [() => main.getByRole('link', { name: 'Research' }).click(), 'Research: replay a recorded pose trace', '03e-research'],
+    [() => page.goto('./#/nowhere'), 'Page not found', '03f-not-found'],
+  ] as const) {
+    await go();
+    await visible(page.getByRole('heading', { level: 1, name: heading }));
+    await checkPhase(page, shot, { fullPage: true });
+  }
+  await page.goto('./#/');
+  await visible(page.getByRole('heading', { level: 1, name: 'Start a session' }));
 
-  await page.getByRole('button', { name: 'Therapist settings' }).click();
+  await main.getByRole('link', { name: 'Therapist settings' }).click();
   await visible(page.getByRole('heading', { name: 'Therapist settings' }));
   await checkPhase(page, '04-settings', { fullPage: true });
   // A value out of range is named at its field and in a summary.
@@ -166,7 +181,7 @@ for (const mode of ['pending', 'denied'] as const) {
   test(mode === 'pending' ? 'camera starting (AC 38)' : 'camera access denied (AC 2, 38)', async ({ page }) => {
     await watchCsp(page);
     await stubCamera(page, mode);
-    await page.goto('./');
+    await page.goto('./#/exercises/kneeExtension');
     await page.getByRole('button', { name: 'Seated knee extension, left leg' }).click();
     await page.getByRole('button', { name: 'Start the camera' }).click();
     if (mode === 'pending') {
@@ -185,13 +200,13 @@ test('the set-up guide for each exercise, before the camera starts (AC 38, 40)',
   test.setTimeout(180_000);
   await watchCsp(page);
   await stubCamera(page, 'pending');
-  for (const [button, shot] of [
-    ['Seated knee extension, left leg', '04b-guide-knee-left'],
-    ['Seated knee extension, right leg', '04b-guide-knee-right'],
-    ['Start sit-to-stand', '04b-guide-sit-to-stand'],
-    ['Shoulder raise, left arm', '04b-guide-shoulder-left'],
+  for (const [button, shot, id] of [
+    ['Seated knee extension, left leg', '04b-guide-knee-left', 'kneeExtension'],
+    ['Seated knee extension, right leg', '04b-guide-knee-right', 'kneeExtension'],
+    ['Start sit-to-stand', '04b-guide-sit-to-stand', 'sitToStand'],
+    ['Shoulder raise, left arm', '04b-guide-shoulder-left', 'shoulderRaise'],
   ] as const) {
-    await page.goto('./');
+    await page.goto(`./#/exercises/${id}`);
     await page.getByRole('button', { name: button }).click();
     await visible(page.getByRole('heading', { name: /How to set up/ }));
     await expect(page.locator('[aria-current="step"]')).toHaveText(/Set up/);
@@ -203,7 +218,7 @@ test('the set-up guide for each exercise, before the camera starts (AC 38, 40)',
 test('position check through the fake camera, with the model loaded under the CSP, and the guide reopened (AC 3, 38, 40)', async ({ page }) => {
   test.setTimeout(120_000);
   await watchCsp(page);
-  await page.goto('./');
+  await page.goto('./#/exercises/shoulderRaise');
   await page.getByRole('button', { name: 'Shoulder raise, right arm' }).click();
   await page.getByRole('button', { name: 'Start the camera' }).click();
   await visible(page.getByRole('heading', { name: 'Get into position' }));
@@ -246,8 +261,7 @@ test('every phase of a set, replayed: framing to summary (AC 5, 6, 16, 38)', asy
       { ms: 40_000, flexion: 90 }, // recovers, resumes and runs until End set
     ],
   });
-  await page.goto('./');
-  await page.getByText('Research: replay a recorded pose trace').click();
+  await page.goto('./#/research');
   await page.getByLabel('Pose trace file (.json)').setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(trace)) });
   await page.getByRole('button', { name: 'Replay trace' }).click();
 
@@ -400,8 +414,7 @@ for (const set of FIT_SETS) {
     config.exercises[set.exercise].reps = set.reps;
     await page.route('**/config/targets.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(config) }));
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('./');
-    await page.getByText('Research: replay a recorded pose trace').click();
+    await page.goto('./#/research');
     await page.getByLabel('Pose trace file (.json)').setInputFiles({ name: 'fit.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(set.trace())) });
     await page.getByLabel('Exercise', { exact: true }).selectOption(set.exercise);
     if (set.side) await page.getByLabel(set.exercise === 'shoulderRaise' ? 'Arm' : 'Leg', { exact: true }).selectOption(set.side);
@@ -456,26 +469,35 @@ for (const set of FIT_SETS) {
   });
 }
 
-test('keyboard alone: choose, open settings, cancel, read the guide, start the camera and go back (AC 38)', async ({ page }) => {
+test('keyboard alone: open settings and cancel, open an exercise, read the guide, start the camera and go back (AC 38, 41)', async ({ page }) => {
   await stubCamera(page, 'pending');
   await page.goto('./');
-  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+  await visible(page.getByRole('heading', { level: 1, name: 'Start a session' }));
 
-  const tabTo = async (name: string | RegExp) => {
-    for (let i = 0; i < 40; i++) {
+  /** Tabs until the focused element's name (its label, else its text) matches. */
+  const tabTo = async (name: string) => {
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
-      if (await page.getByRole('button', { name }).evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        return (el?.getAttribute('aria-label') ?? el?.textContent ?? '').trim();
+      });
+      if (focused === name) return;
     }
-    throw new Error(`Tab never reached ${String(name)}`);
+    throw new Error(`Tab never reached ${name}`);
   };
 
   await tabTo('Therapist settings');
   await page.keyboard.press('Enter');
-  await visible(page.getByRole('heading', { name: 'Therapist settings' }));
+  await visible(page.getByRole('heading', { level: 1, name: 'Therapist settings' }));
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await tabTo('Cancel');
   await page.keyboard.press('Enter');
-  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+  await visible(page.getByRole('heading', { level: 1, name: 'Start a session' }));
 
+  await tabTo('Open Seated knee extension');
+  await page.keyboard.press('Enter');
+  await visible(page.getByRole('heading', { level: 1, name: 'Seated knee extension' }));
   await tabTo('Seated knee extension, right leg');
   await page.keyboard.press('Enter');
   await visible(page.getByRole('heading', { name: /How to set up/ }));
@@ -484,7 +506,8 @@ test('keyboard alone: choose, open settings, cancel, read the guide, start the c
   await visible(page.getByRole('heading', { name: 'Starting the camera' }));
   await tabTo('Back to exercises');
   await page.keyboard.press('Enter');
-  await visible(page.getByRole('heading', { name: 'Choose an exercise' }));
+  await visible(page.getByRole('heading', { level: 1, name: 'Seated knee extension' }));
+  await expect(page).toHaveURL(/#\/exercises\/kneeExtension$/);
 });
 
 test('the built page carries the content security policy', async ({ page }) => {

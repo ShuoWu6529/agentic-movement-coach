@@ -99,7 +99,7 @@
 /* Details pages: facts on the left, the start panel on the right. */
 .details {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
   align-items: start;
   gap: var(--space-6);
 }

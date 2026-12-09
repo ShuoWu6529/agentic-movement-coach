@@ -34,7 +34,7 @@ export function RoutinePage({ id, config, edited, onChoose }: PageProps & { id: 
                 <button
                   type="button"
                   className={ui.secondary}
-                  aria-label={setName(s.exercise, s.side)}
+                  aria-label={`Start ${setName(s.exercise, s.side)}`}
                   onClick={() => onChoose({ exercise: s.exercise, side: s.side, source: camera, ...choices })}
                 >
                   Start

@@ -25,6 +25,9 @@ test('runs from a subpath with every request under it and none to another host (
 
   await page.goto(`${ORIGIN}${SUBPATH}`);
   await expect(page.getByRole('note', { name: 'Disclaimer' })).toContainText('not clinically validated');
+  // Library links are hash addresses, so they stay under the subpath.
+  await page.getByRole('link', { name: 'Open Shoulder raise' }).click();
+  await expect(page).toHaveURL(`${ORIGIN}${SUBPATH}#/exercises/shoulderRaise`);
   await page.getByRole('button', { name: 'Shoulder raise, left arm' }).click();
   await page.getByRole('button', { name: 'Start the camera' }).click();
   await expect(page.getByRole('heading', { name: 'Get into position' })).toBeVisible({ timeout: 60_000 });

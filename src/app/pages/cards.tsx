@@ -18,7 +18,7 @@ export function ExerciseCard({ id, config }: { id: BuiltExerciseId; config: Targ
         <li className={styles.tag}>{minutesText(Math.max(1, Math.round(setSeconds(id, config) / 60)))} a set</li>
       </ul>
       <div className={styles.cardActions}>
-        <Link to={{ name: 'exercise', id }} className={ui.primary} aria-label={`Open ${info.name}`}>Open</Link>
+        <Link to={{ name: 'exercise', id }} className={ui.secondary} aria-label={`Open ${info.name}`}>Open</Link>
       </div>
     </article>
   );
@@ -39,7 +39,7 @@ export function RoutineCard({ routine, config }: { routine: Routine; config: Tar
         {routine.sets.map((s, i) => <li key={i}>{setName(s.exercise, s.side)}</li>)}
       </ol>
       <div className={styles.cardActions}>
-        <Link to={{ name: 'routine', id: routine.id }} className={ui.primary} aria-label={`Open ${routine.name}`}>Open</Link>
+        <Link to={{ name: 'routine', id: routine.id }} className={ui.secondary} aria-label={`Open ${routine.name}`}>Open</Link>
       </div>
     </article>
   );
