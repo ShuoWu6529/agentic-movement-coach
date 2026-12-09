@@ -198,3 +198,79 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-s);
 }
+
+/* The routine builder (R-W5). */
+.editor {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  max-width: 48rem;
+}
+.nameInput {
+  width: min(100%, 28rem);
+  box-sizing: border-box;
+}
+.group {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.group > legend {
+  padding-inline: var(--space-1);
+  font-weight: 700;
+}
+.rowActions {
+  display: flex;
+  gap: var(--space-2);
+}
+.rowActions > button {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+}
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+.error ul,
+.error p {
+  margin: 0;
+}
+.savedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.savedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+/* A file input shown as a button (Import a routine); the input stays reachable by keyboard. */
+.fileButton {
+  position: relative;
+  cursor: pointer;
+}
+.fileButton > input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fileButton:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.headLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

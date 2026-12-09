@@ -1,0 +1,111 @@
+/* Between sets and the routine summary (SPEC R-W4). Readable from a few steps away during the rest. */
+.page {
+  display: grid;
+  gap: var(--space-5);
+}
+.progress {
+  margin: 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+.restGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+.panelTitle {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+.big {
+  margin: 0;
+  font-size: var(--far-readout);
+  font-weight: 700;
+}
+.timer {
+  margin: 0;
+  font-size: var(--far-counter);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.unit {
+  font-size: var(--far-readout);
+  color: var(--muted);
+}
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+.good,
+.adjust {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--good-line);
+  background: var(--good-bg);
+  color: var(--good-fg);
+}
+ul.good,
+ul.adjust {
+  padding-left: var(--space-6);
+}
+.adjust {
+  border-left-color: var(--adjust-line);
+  background: var(--adjust-bg);
+  color: var(--adjust-fg);
+}
+.results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.result {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.result p {
+  margin: 0;
+}
+.resultHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.badge {
+  padding: 0.1rem var(--space-3);
+  border-radius: 999px;
+  font-size: var(--text-s);
+  font-weight: 700;
+  background: var(--good-bg);
+  color: var(--good-fg);
+  border: 1px solid var(--good-line);
+}
+.badge[data-status='skipped'] {
+  background: var(--surface-2);
+  color: var(--muted);
+  border-color: var(--line);
+}
+.export {
+  font-size: var(--text-s);
+}
+.export > summary {
+  color: var(--muted);
+}
+.problem {
+  margin: 0;
+  color: var(--error-fg);
+  background: var(--error-bg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+}

@@ -75,7 +75,7 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
               const recording = video ? { startT: video.startT, mimeType: video.mimeType } : null;
               const finished = {
                 result, meta, trace, video, recording, recordingNote: r.recordingNote(video), joints: r.joints,
-                overlay: video ? r.overlayFrames() : null, spokenAt: r.spokenAt(),
+                overlay: video ? r.overlayFrames() : null, spokenAt: r.spokenAt(), routine: selection.routine ?? null,
               };
               dispatch({ type: 'finished', finished });
             },

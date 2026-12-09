@@ -4,25 +4,14 @@
 // patient-text check reads it.
 
 import type { TargetsConfig } from '../../core/config/schema';
-import type { BuiltExerciseId, Side } from '../../core/types';
+import type { BuiltExerciseId } from '../../core/types';
+import type { Routine } from './routineSchema';
 
-export interface RoutineSet {
-  exercise: BuiltExerciseId;
-  side: Side | null;
-}
-
-export interface Routine {
-  id: string;
-  name: string;
-  description: string;
-  sets: RoutineSet[];
-  /** Rest between sets, in seconds. */
-  restSeconds: number;
-}
+export type { Routine, RoutineSet } from './routineSchema';
 
 export const CARE_PLAN_NOTE = 'Do only the exercises in your care plan.';
 
-export const READY_MADE: readonly Routine[] = [
+export const READY_MADE: readonly (Routine & { description: string })[] = [
   {
     id: 'seated-knees',
     name: 'Seated knees',

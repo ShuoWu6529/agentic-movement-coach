@@ -8,7 +8,7 @@
 import { checkConfig } from '../../core/config/load';
 import type { TargetsConfig } from '../../core/config/schema';
 import type { SessionMeta } from '../../core/log/build';
-import type { Recording } from '../../core/log/schema';
+import type { Recording, RoutineBlock } from '../../core/log/schema';
 import { SET_TRANSITIONS, type SetPhase } from '../../core/session/phases';
 import type { SetResult } from '../../core/session/setSession';
 import type { PoseTrace } from '../../core/trace/schema';
@@ -26,6 +26,13 @@ export interface Selection {
   record?: boolean;
   /** "Speak cues aloud" (R-V10): off unless the patient turned it on for this set; camera only. */
   speak?: boolean;
+  /** v3 (R-W4, R-W10): the routine this set belongs to, for its log's `routine` block. */
+  routine?: RoutineBlock;
+  /**
+   * v3 (R-W4): go straight to the camera, without the set-up guide, because the set before it in the
+   * routine used the same camera set-up.
+   */
+  skipGuide?: boolean;
 }
 
 export interface FinishedSet {
@@ -51,6 +58,8 @@ export interface FinishedSet {
    * Still filled in after the set ends, so the log is built from it when it is downloaded.
    */
   spokenAt?: ReadonlyMap<string, number> | null;
+  /** v3 (R-W10): the routine the set belonged to, for the log's `routine` block; null for a single set. */
+  routine?: RoutineBlock | null;
 }
 
 type LiveSetPhase = Exclude<SetPhase, 'summary'>;
@@ -154,7 +163,7 @@ export function phaseReducer(state: PhaseState, action: PhaseAction): PhaseState
       return { phase: 'select', config: action.config, configHash: action.configHash, file: state.file };
     case 'choose':
       if (state.phase !== 'select') return state;
-      if (action.selection.source.kind === 'camera') return { phase: 'guide', ...ready(state), selection: action.selection };
+      if (action.selection.source.kind === 'camera' && !action.selection.skipGuide) return { phase: 'guide', ...ready(state), selection: action.selection };
       return { phase: 'permission', ...ready(state), selection: action.selection, attempt: 1, started: false, interrupted: false };
     case 'guideDone':
       if (state.phase !== 'guide') return state;

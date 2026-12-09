@@ -31,7 +31,7 @@ export function Summary({ finished, note, onNote, onBack, onReview, onDownloadVi
   const base = fileBase(summary, stamp);
 
   function downloadLog() {
-    const log = withSpokenAt(buildSessionLog(finished.result, finished.meta, note, finished.recording), finished.spokenAt ?? null);
+    const log = withSpokenAt(buildSessionLog(finished.result, finished.meta, note, finished.recording, finished.routine ?? null), finished.spokenAt ?? null);
     const parsed = SessionLogSchema.safeParse(log);
     if (!parsed.success) {
       const i = parsed.error.issues[0]!;
