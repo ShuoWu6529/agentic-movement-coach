@@ -6,7 +6,7 @@ import json
 import pytest
 
 from coach_eval.scoring import align_attempts, feedback, nearest_reliable
-from conftest import CONFIG, SHA, DatasetBuilder, as_v3, attempt, cue, frames, make_labels, make_log, write_lock
+from conftest import CONFIG, SHA, DatasetBuilder, as_v3, as_v4, attempt, cue, frames, make_labels, make_log, write_lock
 from score import main
 
 
@@ -125,6 +125,20 @@ def test_v3_logs_score_the_same_as_v2(known, tmp_path):
     (a, md_a), (b, md_b) = score_json(known, tmp_path / "v2"), score_json(v3, tmp_path / "v3")
     assert a["byExercise"] == b["byExercise"]
     assert md_a == md_b.replace(str(v3.root), str(known.root))
+
+
+def test_v4_logs_score_the_same_as_v2(known, tmp_path):
+    """Session log v4 (v3 app): a routine block changes no score."""
+    v4 = DatasetBuilder(tmp_path / "ds-v4")
+    for labels, log in (knee_one(), knee_two(), shoulder_one()):
+        v4.video(labels, as_v4(log, routine={"name": "All three exercises", "index": 1, "count": 5}))
+    labels, _ = sts_one()
+    v4.video(labels, no_log="The set did not start: the framing check or calibration did not complete on this trace.")
+    for d in ("v2", "v4"):
+        (tmp_path / d).mkdir()
+    (a, md_a), (b, md_b) = score_json(known, tmp_path / "v2"), score_json(v4, tmp_path / "v4")
+    assert a["byExercise"] == b["byExercise"]
+    assert md_a == md_b.replace(str(v4.root), str(known.root))
 
 
 def test_targets_table_states_met_or_not_with_the_numbers(known, tmp_path):

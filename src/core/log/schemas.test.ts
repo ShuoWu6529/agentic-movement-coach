@@ -64,7 +64,7 @@ describe('session log schema v2', () => {
   it('rejects an unknown schemaVersion and a missing observer note', async () => {
     const log = await minimalLog();
     expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 1 }).success).toBe(false);
-    expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 4 }).success).toBe(false);
+    expect(SessionLogSchema.safeParse({ ...log, schemaVersion: 5 }).success).toBe(false);
     const noNote: Partial<typeof log> = { ...log };
     delete noNote.observerNote;
     expect(SessionLogSchema.safeParse(noNote).success).toBe(false);
@@ -103,6 +103,45 @@ describe('session log schema v3 (v2 app, R-V8)', () => {
     const two = (await minimalLog()) as unknown as SessionLog;
     const three = { ...two, schemaVersion: 3, recording: { startT: 0, mimeType: 'video/mp4' } } as SessionLog;
     expect(logInvariantProblems(three)).toEqual(logInvariantProblems(two));
+  });
+});
+
+describe('session log schema v4 (v3 app, R-W10)', () => {
+  async function v4(extra: Record<string, unknown> = {}) {
+    return { ...(await minimalLog()), schemaVersion: 4, ...extra };
+  }
+
+  it('accepts a v4 log with and without a routine block, and keeps v3 fields', async () => {
+    expect(SessionLogSchema.safeParse(await v4()).success).toBe(true);
+    expect(SessionLogSchema.safeParse(await v4({ routine: { name: 'Seated knees', index: 2, count: 2 } })).success).toBe(true);
+    expect(SessionLogSchema.safeParse(await v4({ recording: { startT: 1, mimeType: 'video/mp4' }, routine: { name: 'x', index: 1, count: 1 } })).success).toBe(true);
+  });
+
+  it('keeps v2 and v3 strict: neither can carry a routine block', async () => {
+    const routine = { name: 'Shoulders', index: 1, count: 2 };
+    expect(SessionLogSchema.safeParse({ ...(await minimalLog()), routine }).success).toBe(false);
+    expect(SessionLogSchema.safeParse({ ...(await minimalLog()), schemaVersion: 3, routine }).success).toBe(false);
+  });
+
+  it('rejects a malformed routine block', async () => {
+    for (const routine of [
+      { name: '', index: 1, count: 1 },
+      { name: 'x', index: 0, count: 1 },
+      { name: 'x', index: 1.5, count: 2 },
+      { name: 'x', index: 1, count: 13 },
+      { name: 'x', index: 1 },
+      { name: 'x', index: 1, count: 1, id: 'extra' },
+    ]) {
+      expect(SessionLogSchema.safeParse(await v4({ routine })).success, JSON.stringify(routine)).toBe(false);
+    }
+  });
+
+  it('names a set beyond the routine\'s count as an invariant problem, and nothing else changes', async () => {
+    const two = (await minimalLog()) as unknown as SessionLog;
+    const ok = { ...two, schemaVersion: 4, routine: { name: 'x', index: 2, count: 2 } } as SessionLog;
+    expect(logInvariantProblems(ok)).toEqual(logInvariantProblems(two));
+    const bad = { ...ok, routine: { name: 'x', index: 3, count: 2 } } as SessionLog;
+    expect(logInvariantProblems(bad)).toEqual([...logInvariantProblems(two), 'routine: set 3 of a routine of 2 sets']);
   });
 });
 

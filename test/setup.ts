@@ -8,6 +8,8 @@ beforeEach(() => {
   if (typeof HTMLCanvasElement !== 'undefined') installCanvasStub();
   // Every test starts on Home (SPEC R-W1): the address is the app's route.
   if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+  // Nothing saved on this computer from an earlier test (SPEC R-W9).
+  if (typeof localStorage !== 'undefined') localStorage.clear();
 });
 
 afterEach(() => {

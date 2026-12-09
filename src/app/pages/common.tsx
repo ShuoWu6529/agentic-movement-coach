@@ -1,4 +1,6 @@
 import type { TargetsConfig } from '../../core/config/schema';
+import type { Choices } from '../components/SetChoices';
+import type { Routine } from '../library/routineSchema';
 import type { Selection } from '../session/phase';
 import styles from './Pages.module.css';
 
@@ -9,6 +11,8 @@ export interface PageProps {
   /** True when sets use values applied from Therapist settings rather than `targets.json`. */
   edited: boolean;
   onChoose: (selection: Selection) => void;
+  /** Runs a routine's sets in order (R-W4). */
+  onStartRoutine: (routine: Routine, choices: Choices) => void;
 }
 
 export function EditedNotice({ edited }: { edited: boolean }) {

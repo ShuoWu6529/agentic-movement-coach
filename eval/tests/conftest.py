@@ -77,6 +77,15 @@ def as_v3(log: dict[str, Any], *, recording: dict[str, Any] | None = None, spoke
     return out
 
 
+def as_v4(log: dict[str, Any], *, routine: dict[str, Any] | None = None, **v3: Any) -> dict[str, Any]:
+    """The same log as the v3 app writes it (session log v4, SPEC R-W10): an optional routine block."""
+    out = as_v3(log, **v3)
+    out["schemaVersion"] = 4
+    if routine is not None:
+        out["routine"] = routine
+    return out
+
+
 def make_labels(video_id: str, *, split="dev", exercise="kneeExtension", side="left", subject="subj-a", consent="consent-a",
                 lighting="bright", camera="standard", manual=0, readings=(), attempts=(), assessed_by="therapist") -> dict[str, Any]:
     lab: dict[str, Any] = {

@@ -15,7 +15,7 @@
 //
 // When a cue starts to be heard, its time on the log clock is kept (`spokenAt`, session log v3).
 
-import type { SessionLogV3 } from '../../core/log/schema';
+import type { SessionLogV4 } from '../../core/log/schema';
 import { getRule, type RuleId } from '../../core/rules/registry';
 import type { BuiltExerciseId, Side } from '../../core/types';
 import type { LiveView } from '../session/liveStore';
@@ -164,7 +164,7 @@ export class CueSpeaker {
  * downloaded, after the set, so a cue whose speech started late in the set is still included. A cue
  * that was cancelled before it was heard has no `spokenAt`.
  */
-export function withSpokenAt(log: SessionLogV3, spokenAt: ReadonlyMap<string, number> | null): SessionLogV3 {
+export function withSpokenAt(log: SessionLogV4, spokenAt: ReadonlyMap<string, number> | null): SessionLogV4 {
   if (!spokenAt || spokenAt.size === 0) return log;
   return {
     ...log,

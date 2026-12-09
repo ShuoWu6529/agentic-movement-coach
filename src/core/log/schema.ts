@@ -6,8 +6,10 @@
 // v3 (v2 app, SPEC R-V8, R-V10; PLANS.md §13.1): an optional `recording` block (when the patient
 // recorded video: when recording started on the log clock, and the video format) and an optional
 // `spokenAt` on cue events (spoken cues, V4). Nothing is removed or renamed, and frame rows, the other
-// events, rule IDs and the delay timestamps are unchanged, so v2 logs still validate as v2. The app
-// writes v3.
+// events, rule IDs and the delay timestamps are unchanged, so v2 logs still validate as v2.
+// v4 (v3 app, SPEC R-W10; PLANS.md §14.1): an optional `routine` block when the set was one of a
+// routine's (its name, which set and how many). Nothing else changes, so v2 and v3 logs still validate.
+// The app writes v4.
 
 import { z } from 'zod';
 import { TargetsConfigSchema, TargetsConfigV1Schema, TargetsConfigV2Schema, TargetsConfigV3Schema } from '../config/schema';
@@ -77,6 +79,16 @@ export const RecordingSchema = z.strictObject({
   mimeType: z.string().min(1),
 });
 
+/**
+ * v4 (R-W10): present when the set was run as part of a routine. `index` is the set's place in the
+ * routine, from 1; `count` how many sets the routine has. A log invariant checks index ≤ count.
+ */
+export const RoutineBlockSchema = z.strictObject({
+  name: z.string().min(1).max(80),
+  index: z.number().int().min(1),
+  count: z.number().int().min(1).max(12),
+});
+
 const SessionLogV2Shape = z.strictObject({
   schemaVersion: z.literal(2),
   app: z.strictObject({ version: z.string(), gitSha: z.string() }),
@@ -111,14 +123,21 @@ export const SessionLogV3Schema = SessionLogV2Shape.extend({
   recording: RecordingSchema.optional(),
 });
 
-/** Any log the tools accept: v3 (written now) or v2 (M1 to v2's V2). */
-export const SessionLogSchema = z.discriminatedUnion('schemaVersion', [SessionLogV3Schema, SessionLogV2Schema]);
+export const SessionLogV4Schema = SessionLogV3Schema.extend({
+  schemaVersion: z.literal(4),
+  routine: RoutineBlockSchema.optional(),
+});
 
-export const SESSION_LOG_SCHEMA_VERSION = 3;
+/** Any log the tools accept: v4 (written now), v3 (v2 app) or v2 (M1 to v2's V2). */
+export const SessionLogSchema = z.discriminatedUnion('schemaVersion', [SessionLogV4Schema, SessionLogV3Schema, SessionLogV2Schema]);
+
+export const SESSION_LOG_SCHEMA_VERSION = 4;
 
 export type FrameRow = z.infer<typeof FrameRowSchema>;
 export type LogEvent = z.infer<typeof LogEventSchema>;
 export type Recording = z.infer<typeof RecordingSchema>;
+export type RoutineBlock = z.infer<typeof RoutineBlockSchema>;
 export type SessionLogV3 = z.infer<typeof SessionLogV3Schema>;
-/** A parsed log of either version. v3's fields are a superset of v2's, so one shape covers both. */
-export type SessionLog = Omit<SessionLogV3, 'schemaVersion'> & { schemaVersion: 2 | 3 };
+export type SessionLogV4 = z.infer<typeof SessionLogV4Schema>;
+/** A parsed log of any version. Each version's fields are a superset of the one before, so one shape covers all. */
+export type SessionLog = Omit<SessionLogV4, 'schemaVersion'> & { schemaVersion: 2 | 3 | 4 };

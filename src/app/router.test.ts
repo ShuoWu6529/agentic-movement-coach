@@ -10,6 +10,9 @@ const ROUTES: Array<[string, Route]> = [
   ['#/exercises/kneeExtension', { name: 'exercise', id: 'kneeExtension' }],
   ['#/routines', { name: 'routines' }],
   ['#/routines/seated-knees', { name: 'routine', id: 'seated-knees' }],
+  ['#/routines/new', { name: 'routineNew' }],
+  ['#/routines/my-1/edit', { name: 'routineEdit', id: 'my-1' }],
+  ['#/saved', { name: 'saved' }],
   ['#/settings', { name: 'settings' }],
   ['#/research', { name: 'research' }],
   ['#/run/kneeExtension?side=left&from=%2Froutines%2Fseated-knees', { name: 'run', target: 'kneeExtension', side: 'left', from: { name: 'routine', id: 'seated-knees' } }],
@@ -36,7 +39,7 @@ describe('hash routes', () => {
     expect(parseHash(formatRoute(route))).toEqual(route);
   });
 
-  it.each(['#/nope', '#exercises', '#/exercises/a/b', '#/routines/%E0%A4%A', '#/run', '#/run/', '#/settings/x'])('%s is Not found', (hash) => {
+  it.each(['#/nope', '#exercises', '#/exercises/a/b', '#/routines/%E0%A4%A', '#/run', '#/run/', '#/settings/x', '#/routines/x/edit/more', '#/saved/x'])('%s is Not found', (hash) => {
     expect(parseHash(hash).name).toBe('notFound');
   });
 

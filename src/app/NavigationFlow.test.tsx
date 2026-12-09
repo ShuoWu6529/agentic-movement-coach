@@ -89,20 +89,20 @@ describe('application shell (AC 41)', () => {
   it('hides the navigation during a set and returns to the page the set started from', async () => {
     serveConfig();
     const user = userEvent.setup();
-    at('#/routines/shoulders');
+    at('#/exercises/shoulderRaise');
     render(<App deps={pending} />);
-    await screen.findByRole('heading', { level: 1, name: /^shoulders$/i });
+    await screen.findByRole('heading', { level: 1, name: /^shoulder raise$/i });
     await user.click(screen.getByRole('button', { name: /shoulder raise, right arm/i }));
     expect(h1()).toHaveTextContent(/how to set up: shoulder raise, right arm/i);
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Steps' })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/run/shoulderRaise?side=right&from=%2Froutines%2Fshoulders');
+    expect(window.location.hash).toBe('#/run/shoulderRaise?side=right&from=%2Fexercises%2FshoulderRaise');
     expect(document.title).toBe('Shoulder raise, right arm · Movement Coach');
     disclaimer();
 
     await user.click(screen.getByRole('button', { name: /back to exercises/i }));
-    expect(h1()).toHaveTextContent(/^shoulders$/i);
-    expect(window.location.hash).toBe('#/routines/shoulders');
+    expect(h1()).toHaveTextContent(/^shoulder raise$/i);
+    expect(window.location.hash).toBe('#/exercises/shoulderRaise');
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
   });
 

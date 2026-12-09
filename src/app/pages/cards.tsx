@@ -29,7 +29,7 @@ export function RoutineCard({ routine, config }: { routine: Routine; config: Tar
   return (
     <article className={`${ui.card} ${styles.card}`} aria-labelledby={`routine-${routine.id}`}>
       <h3 id={`routine-${routine.id}`} className={styles.cardTitle}>{routine.name}</h3>
-      <p className={styles.cardText}>{routine.description}</p>
+      <p className={styles.cardText}>{routine.description ?? 'A routine you made, saved on this computer.'}</p>
       <ul className={styles.tags} aria-label="Details">
         <li className={styles.tag}>{n} {n === 1 ? 'set' : 'sets'}</li>
         <li className={styles.tag}>{minutesText(routineMinutes(routine, config))}</li>

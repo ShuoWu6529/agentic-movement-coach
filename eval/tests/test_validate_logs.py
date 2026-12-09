@@ -4,7 +4,7 @@ import copy
 import json
 
 from coach_eval.invariants import invariant_problems, log_problems
-from conftest import as_v3, attempt, cue, frames, make_log, run_node
+from conftest import as_v3, as_v4, attempt, cue, frames, make_log, run_node
 from validate_logs import main
 
 
@@ -40,6 +40,19 @@ def test_v2_logs_cannot_carry_v3_fields_and_v3_recording_blocks_are_checked():
     for bad in ({"startT": -5, "mimeType": "video/mp4"}, {"startT": 0, "mimeType": ""}, {"startT": 0}):
         found = log_problems(as_v3(good_log(), recording=bad))
         assert found and all(p.startswith("schema: ") for p in found)
+
+
+def test_a_v4_log_with_a_routine_block_has_no_problems_and_v3_cannot_carry_one():
+    """Session log v4 (v3 app, SPEC R-W10): an optional routine block; nothing else changes."""
+    assert log_problems(as_v4(good_log(), routine={"name": "Seated knees", "index": 2, "count": 2})) == []
+    assert log_problems(as_v4(good_log())) == []
+    v3 = as_v3(good_log())
+    v3["routine"] = {"name": "Seated knees", "index": 1, "count": 2}
+    assert log_problems(v3) and all(p.startswith("schema: ") for p in log_problems(v3))
+    for bad in ({"name": "", "index": 1, "count": 1}, {"name": "x", "index": 0, "count": 1}, {"name": "x", "index": 1, "count": 13}, {"name": "x", "index": 1}):
+        found = log_problems(as_v4(good_log(), routine=bad))
+        assert found and all(p.startswith("schema: ") for p in found)
+    assert log_problems(as_v4(good_log(), routine={"name": "x", "index": 3, "count": 2})) == ["routine: set 3 of a routine of 2 sets"]
 
 
 def test_flags_an_advice_rule_id_on_an_unreliable_frame():
@@ -97,6 +110,7 @@ def tampered_logs():
     variant(lambda v: v["events"].append(attempt(1, 900, 800, False)))
     variant(lambda v: v["events"].append({"type": "tracking_lost", "t": 2600, "firstBadT": 2700}))
     variant(lambda v: v["events"].append(attempt(1, 2800, 2900, True)))
+    variant(lambda v: v.update(schemaVersion=4, routine={"name": "Seated knees", "index": 3, "count": 2}))
     return out
 
 

@@ -12,6 +12,9 @@ export type BrowseRoute =
   | { name: 'exercise'; id: string }
   | { name: 'routines' }
   | { name: 'routine'; id: string }
+  | { name: 'routineNew' }
+  | { name: 'routineEdit'; id: string }
+  | { name: 'saved' }
   | { name: 'settings' }
   | { name: 'research' }
   | { name: 'notFound'; path: string };
@@ -65,7 +68,14 @@ function parseBrowse(path: string): BrowseRoute {
         return { name: 'settings' };
       case 'research':
         return { name: 'research' };
+      case 'saved':
+        return { name: 'saved' };
     }
+  }
+  if (parts.length === 2 && parts[0] === 'routines' && parts[1] === 'new') return { name: 'routineNew' };
+  if (parts.length === 3 && parts[0] === 'routines' && parts[1] !== '' && parts[2] === 'edit') {
+    const id = decode(parts[1]!);
+    return id ? { name: 'routineEdit', id } : { name: 'notFound', path };
   }
   if (parts.length === 2 && parts[1] !== '' && parts[0] === 'exercises') return one('exercise');
   if (parts.length === 2 && parts[1] !== '' && parts[0] === 'routines') return one('routine');
@@ -105,6 +115,12 @@ function browsePath(route: BrowseRoute): string {
       return '/routines';
     case 'routine':
       return `/routines/${encodeURIComponent(route.id)}`;
+    case 'routineNew':
+      return '/routines/new';
+    case 'routineEdit':
+      return `/routines/${encodeURIComponent(route.id)}/edit`;
+    case 'saved':
+      return '/saved';
     case 'settings':
       return '/settings';
     case 'research':

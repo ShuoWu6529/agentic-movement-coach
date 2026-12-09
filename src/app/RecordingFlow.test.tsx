@@ -131,8 +131,9 @@ describe('recording off (AC 33)', () => {
     expect(screen.queryByRole('heading', { name: /your video/i })).not.toBeInTheDocument();
     expect(steps()).not.toContain('Review');
     const log = await downloadLog(user);
-    expect(log.schemaVersion).toBe(3);
+    expect(log.schemaVersion).toBe(4);
     expect(log).not.toHaveProperty('recording');
+    expect(log).not.toHaveProperty('routine');
     expect(SessionLogSchema.safeParse(log).success).toBe(true);
   });
 
