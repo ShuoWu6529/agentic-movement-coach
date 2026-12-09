@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extension, kneeTrace, SETTLE, type Segment } from '../../fixtures/synthetic/kneeTrace';
 import { raise, shoulderRaiseTrace, SR_SETTLE } from '../../fixtures/synthetic/shoulderRaiseTrace';
 import { cycle, sitToStandTrace, STS_SETTLE } from '../../fixtures/synthetic/sitToStandTrace';
-import { at, FakeMediaRecorder, fakeStream, manualSource, type ManualSource } from '../../test/fakes';
+import { at, FakeMediaRecorder, FakeSpeechSynthesis, fakeStream, FakeUtterance, fakeVoice, manualSource, type ManualSource } from '../../test/fakes';
 import { logInvariantProblems } from '../core/log/invariants';
 import { SessionLogSchema, type SessionLog } from '../core/log/schema';
 import type { PoseFrame } from '../core/pose';
@@ -167,13 +167,13 @@ describe('running a routine (AC 44)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Routine summary' })).toBeInTheDocument();
   });
 
-  it('counts a set left with Back as skipped, skips the next set, and ends the routine early', async () => {
+  it('skips a set from its guide, skips the next set, and ends the routine early', async () => {
     serve();
     const user = userEvent.setup();
     render(<App deps={traces(kneeSet('left'))} />);
     await startRoutine(user, 'all-three');
-    // Back on the first set's guide: skipped, and no rest is needed.
-    await user.click(screen.getByRole('button', { name: /back to exercises/i }));
+    // Skip on the first set's guide: no rest is needed.
+    await user.click(screen.getByRole('button', { name: 'Skip this set' }));
     expect(h1()).toHaveTextContent('Set skipped');
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Next: Seated knee extension, right leg' })).toBeInTheDocument();
@@ -185,18 +185,55 @@ describe('running a routine (AC 44)', () => {
     expect(screen.getAllByText('Skipped')).toHaveLength(5);
   });
 
-  it('runs with the targets in the config in use (AC 43)', async () => {
-    const changed = structuredClone(file);
-    changed.exercises.shoulderRaise.reps = 2;
-    serve(JSON.stringify(changed));
+  it('uses the targets set in Therapist settings for every set (AC 43)', async () => {
+    serve();
     const user = userEvent.setup();
     at('#/routines/shoulders');
     render(<App deps={traces(shoulderSet('left'), shoulderSet('right'))} />);
-    expect(await screen.findAllByText('2 repetitions per set')).toHaveLength(2);
+    await screen.findByRole('heading', { level: 1, name: 'Shoulders' });
+    await user.click(screen.getByRole('link', { name: /therapist settings/i }));
+    const reps = within(screen.getByRole('group', { name: 'Shoulder raise' })).getByLabelText('Repetitions per set');
+    await user.clear(reps);
+    await user.type(reps, '2');
+    await user.click(screen.getByRole('button', { name: /use these settings/i }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/using settings changed on the settings page/i));
+    expect(h1()).toHaveTextContent('Shoulders');
+    expect(screen.getAllByText('2 repetitions per set')).toHaveLength(2);
+
     await user.click(screen.getByRole('button', { name: 'Start routine' }));
     await user.click(screen.getByRole('button', { name: /start the camera/i }));
     await screen.findByRole('heading', { level: 1, name: 'Rest' });
     expect(screen.getByLabelText('Repetitions completed')).toHaveTextContent('2 of 2 repetitions');
+    await user.click(screen.getByRole('button', { name: 'Start the next set now' }));
+    await screen.findByRole('heading', { level: 1, name: 'Routine summary' });
+    expect(screen.getByRole('list', { name: 'Sets' })).toHaveTextContent('2 of 2 repetitions');
+  });
+});
+
+describe('spoken prompts in a routine (R-V10, R-W4)', () => {
+  it('says the rest and the next set when spoken cues are chosen, and nothing when they are not', async () => {
+    for (const speak of [true, false]) {
+      const synth = new FakeSpeechSynthesis([fakeVoice('en-US', true, 'On-device voice')]);
+      vi.stubGlobal('speechSynthesis', synth);
+      vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+      serve();
+      const user = userEvent.setup();
+      at('#/routines/shoulders');
+      const view = render(<App deps={traces(shoulderSet('left'), shoulderSet('right'))} />);
+      if (speak) await user.click(await screen.findByRole('checkbox', { name: /speak cues aloud/i }));
+      await user.click(await screen.findByRole('button', { name: 'Start routine' }));
+      await user.click(screen.getByRole('button', { name: /start the camera/i }));
+      await screen.findByRole('heading', { level: 1, name: 'Rest' });
+      const said = synth.log.flatMap((e) => (e.op === 'speak' ? [e.text] : []));
+      if (speak) {
+        expect(said).toContain('Rest. Next: Shoulder raise, right arm.');
+        expect(synth.log.filter((e) => e.op === 'speak').every((e) => (e as { voice: { name: string } }).voice.name === 'On-device voice')).toBe(true);
+      } else {
+        expect(said).toEqual([]);
+      }
+      view.unmount();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

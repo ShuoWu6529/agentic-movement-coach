@@ -58,7 +58,13 @@ function GuideBody({ exercise, side, headingId, heading }: GuideProps & { headin
 }
 
 /** The guide as a step of its own, before the camera starts. */
-export function SetupGuide({ exercise, side, onContinue, onBack }: GuideProps & { onContinue: () => void; onBack: () => void }) {
+export function SetupGuide({
+  exercise,
+  side,
+  onContinue,
+  onBack,
+  backLabel = 'Back to exercises',
+}: GuideProps & { onContinue: () => void; onBack: () => void; backLabel?: string }) {
   const id = useId();
   const name = EXERCISE_INFO[exercise].name;
   const what = side ? `, ${side} ${exercise === 'shoulderRaise' ? 'arm' : 'leg'}` : '';
@@ -75,7 +81,7 @@ export function SetupGuide({ exercise, side, onContinue, onBack }: GuideProps & 
           Start the camera
         </button>
         <button type="button" className={ui.secondary} onClick={onBack}>
-          Back to exercises
+          {backLabel}
         </button>
       </div>
     </section>

@@ -8,6 +8,7 @@
 // set-up guide again (R-V11) without stopping anything.
 
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type ReactNode } from 'react';
+import { backLabel } from '../session/backLabel';
 import type { SessionMeta } from '../../core/log/build';
 import { getRule } from '../../core/rules/registry';
 import { CameraStartError } from '../../pose/cameraErrors';
@@ -114,7 +115,7 @@ export function SessionScreen({ state, deps, dispatch }: { state: SessionState; 
         </p>
         <div className={ui.actions}>
           <button type="button" className={ui.secondary} onClick={() => dispatch({ type: 'back' })}>
-            Back to exercises
+            {backLabel(state.selection)}
           </button>
         </div>
       </section>
@@ -241,7 +242,7 @@ function Hud({
   const resuming = view?.resuming ?? false;
   const back = (
     <button type="button" className={`${ui.secondary} ${ui.large}`} onClick={() => dispatch({ type: 'back' })}>
-      Back to exercises
+      {backLabel(state.selection)}
     </button>
   );
   const endSet = (

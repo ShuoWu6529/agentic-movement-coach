@@ -24,13 +24,15 @@ interface Props {
   onDownload: () => void;
   onDelete: () => void;
   onExit: () => void;
+  /** The exit's label: back to the list, or in a routine back to its summary. */
+  exitLabel?: string;
 }
 
 type Item = { kind: 'marker'; m: Marker; s: number } | { kind: 'pause'; p: Pause; s: number; endS: number; recoveredS: number | null };
 
 const LOST_TEXT = getRule('ST-TRACKING-LOST')!.text;
 
-export function Review({ finished, onBack, onDownload, onDelete, onExit }: Props) {
+export function Review({ finished, onBack, onDownload, onDelete, onExit, exitLabel = 'Back to exercises' }: Props) {
   const { video, result, overlay } = finished;
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -209,7 +211,7 @@ export function Review({ finished, onBack, onDownload, onDelete, onExit }: Props
         <button type="button" className={ui.primary} onClick={onBack}>Back to the summary</button>
         <button type="button" className={ui.secondary} onClick={onDownload}>Download video</button>
         <button type="button" className={ui.secondary} onClick={onDelete}>Delete video</button>
-        <button type="button" className={ui.secondary} onClick={onExit}>Back to exercises</button>
+        <button type="button" className={ui.secondary} onClick={onExit}>{exitLabel}</button>
       </div>
       <p className={styles.privacy}>
         The video is kept only on this page, on this computer. It is not uploaded. It is deleted when you go back to the exercises

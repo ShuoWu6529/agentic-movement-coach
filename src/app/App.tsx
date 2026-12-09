@@ -30,6 +30,7 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import type { PageProps } from './pages/common';
 import { navigate, returnOf, routeKey, useRoute, type BrowseRoute, type Route, type RunRoute } from './router';
 import { RoutineRest } from './routine/RoutineRest';
+import { backLabel } from './session/backLabel';
 import { RoutineSummary } from './routine/RoutineSummary';
 import { runReducer, runVideos, selectionFor, startRun, type RoutineRun } from './routine/run';
 import type { Routine } from './library/routineSchema';
@@ -233,7 +234,8 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
     const routeLed = before !== null && before.kind === kind && before.key !== key;
     if (routeLed) {
       if (kind === 'run' && route.name !== 'run') {
-        // Back (or a typed address) out of a set. A recorded video asks first, as Back to exercises does.
+        // Back (or a typed address) out of a set, or out of a routine: back to the page it started
+        // from (R-W1), the whole routine left. A recorded video asks first, as Back to exercises does.
         if (anyVideo && lastRun.current) {
           navigate(lastRun.current, { replace: true });
           setConfirming('leave');
@@ -365,10 +367,11 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
             side={state.selection.side}
             onContinue={() => dispatch({ type: 'guideDone' })}
             onBack={() => dispatch({ type: 'back' })}
+            backLabel={backLabel(state.selection)}
           />
         )}
         {state.phase === 'cameraError' && (
-          <CameraError kind={state.error} onRetry={() => dispatch({ type: 'retry' })} onBack={() => dispatch({ type: 'back' })} />
+          <CameraError kind={state.error} onRetry={() => dispatch({ type: 'retry' })} onBack={() => dispatch({ type: 'back' })} backLabel={backLabel(state.selection)} />
         )}
         {(state.phase === 'permission' ||
           state.phase === 'framing' ||
@@ -415,6 +418,7 @@ export function App({ deps = defaultDeps }: { deps?: AppDeps }) {
             onDownload={() => downloadRunVideo(reviewing)}
             onDelete={() => setConfirming({ setIndex: reviewing })}
             onExit={() => setReviewing(null)}
+            exitLabel="Back to the routine summary"
           />
         )}
         {state.phase === 'review' && (

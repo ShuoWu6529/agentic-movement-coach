@@ -149,6 +149,8 @@ test('screens before the set: loading, config error, library pages, settings (AC
     [() => page.getByRole('link', { name: 'Open Seated knee extension' }).click(), 'Seated knee extension', '03d-exercise'],
     [() => main.getByRole('link', { name: 'Research' }).click(), 'Research: replay a recorded pose trace', '03e-research'],
     [() => page.goto('./#/nowhere'), 'Page not found', '03f-not-found'],
+    [() => page.goto('./#/routines/new'), 'Create a routine', '03g-routine-builder'],
+    [() => main.getByRole('link', { name: 'Saved on this computer' }).click(), 'Saved on this computer', '03h-saved'],
   ] as const) {
     await go();
     await visible(page.getByRole('heading', { level: 1, name: heading }));
@@ -174,6 +176,34 @@ test('screens before the set: loading, config error, library pages, settings (AC
   await page.reload();
   await visible(page.getByRole('alert'));
   await checkPhase(page, '02-config-error', { keyboard: false });
+  await expectNoCspViolation(page);
+});
+
+test('a routine: builder with sets, a saved routine, a skipped set and the routine summary (AC 44, 45)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await watchCsp(page);
+  await page.goto('./#/routines/new');
+  await page.getByLabel('Name').fill('Morning');
+  for (const option of ['kneeExtension:left', 'kneeExtension:right', 'sitToStand:']) {
+    await page.getByLabel('Set to add').selectOption(option);
+    await page.getByRole('button', { name: 'Add set' }).click();
+  }
+  await checkPhase(page, '03i-routine-builder-sets', { fullPage: true });
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await visible(page.getByRole('heading', { level: 1, name: 'Morning' }));
+  await checkPhase(page, '03j-your-routine', { fullPage: true });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
+  await visible(page.getByRole('heading', { name: 'Your routines' }));
+  await checkPhase(page, '03k-home-your-routines', { fullPage: true, keyboard: false });
+
+  await page.goto('./#/routines/knees-and-standing');
+  await page.getByRole('button', { name: 'Start routine' }).click();
+  await page.getByRole('button', { name: 'Skip this set' }).click();
+  await visible(page.getByRole('heading', { level: 1, name: 'Set skipped' }));
+  await checkPhase(page, '15-routine-set-skipped');
+  await page.getByRole('button', { name: 'End the routine' }).click();
+  await visible(page.getByRole('heading', { level: 1, name: 'Routine summary' }));
+  await checkPhase(page, '16-routine-summary', { fullPage: true });
   await expectNoCspViolation(page);
 });
 
