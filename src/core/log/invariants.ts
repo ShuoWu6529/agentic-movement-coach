@@ -45,5 +45,8 @@ export function logInvariantProblems(log: SessionLog): string[] {
 
   const finalRep = log.frames.at(-1)?.rep ?? 0;
   if (finalRep !== counted) problems.push(`final rep count ${finalRep} differs from ${counted} counted attempts`);
+  if (log.routine && log.routine.index > log.routine.count) {
+    problems.push(`routine: set ${log.routine.index} of a routine of ${log.routine.count} sets`);
+  }
   return problems;
 }

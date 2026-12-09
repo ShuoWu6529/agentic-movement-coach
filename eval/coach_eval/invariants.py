@@ -62,6 +62,9 @@ def invariant_problems(log: dict[str, Any]) -> list[str]:
     final_rep = log["frames"][-1]["rep"] if log["frames"] else 0
     if final_rep != counted:
         problems.append(f"final rep count {final_rep} differs from {counted} counted attempts")
+    routine = log.get("routine")
+    if routine and routine["index"] > routine["count"]:
+        problems.append(f"routine: set {routine['index']} of a routine of {routine['count']} sets")
     return problems
 
 
